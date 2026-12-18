@@ -1,0 +1,43 @@
+{
+  "name": "mess-rescue",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "demo": "cross-env DEMO_MODE=1 next build && cross-env DEMO_MODE=1 next start"
+  },
+  "dependencies": {
+    "@astryxdesign/cli": "^0.7.28",
+    "@astryxdesign/core": "^0.7.28",
+    "@astryxdesign/theme-neutral": "^0.7.28",
+    "@stylexjs/stylex": "^0.19.2",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "cross-env": "^10.1.0",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.3",
+    "tailwindcss": "4.3.3",
+    "tsx": "^4.23.16",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "@astryxdesign/cli@0.7.28": true,
+    "@astryxdesign/core@0.7.28": true,
+    "esbuild@0.28.2": true
+  }
+}
