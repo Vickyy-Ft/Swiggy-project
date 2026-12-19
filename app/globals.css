@@ -110,6 +110,17 @@ body {
   scrollbar-color: #e0d3c6 transparent;
 }
 
+/* Striped fill for heatmap cells whose shape is assumed (survey share × day index). */
+.heat-assumed {
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-brand) 26%, transparent) 0,
+    color-mix(in srgb, var(--color-brand) 26%, transparent) 2px,
+    transparent 2px,
+    transparent 7px
+  );
+}
+
 .editorial-surface {
   background-color: var(--color-paper);
   background-image: radial-gradient(rgba(31, 26, 23, 0.075) 1px, transparent 1.2px);

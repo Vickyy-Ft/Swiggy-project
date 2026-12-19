@@ -64,6 +64,19 @@ export function loadDashboardSurvey(): DashboardSurveyResult {
     }
     const parsed = surveyDataSchema.safeParse(raw);
     if (!parsed.success) {
+      const rawVersion =
+        typeof raw === "object" && raw !== null && "version" in raw
+          ? (raw as { version?: unknown }).version
+          : undefined;
+      if (rawVersion === 1) {
+        return {
+          ok: false,
+          error: `${displayPath(dataFile)} uses the old slot-only survey format (version 1).`,
+          detail:
+            'The dashboard now needs individual meal rows like "Mon dinner: <dish>" (schema version 2). Re-run npm run import-survey -- <google-forms.csv> to rewrite data/survey.json.',
+          sourceFile: displayPath(dataFile),
+        };
+      }
       return {
         ok: false,
         error: `${displayPath(dataFile)} is not a valid imported survey.`,

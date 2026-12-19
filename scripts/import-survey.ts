@@ -2,9 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { surveyDataSchema, type SurveyData } from "../lib/dashboard/schema";
 import { importSurveyCsv, SurveyImportError } from "../lib/dashboard/survey";
+import { buildEvidence } from "../lib/dashboard/model";
 import {
-  MEAL_ROWS,
-  MEAL_ROW_LABELS,
   OUTSIDE_LABELS,
   OUTSIDE_OPTIONS,
   SKIP_ACTION_LABELS,
@@ -16,11 +15,14 @@ import {
 
 const USAGE = `Usage: npm run import-survey -- <google-forms.csv> [--out <survey.json>]
 
-Reads a wide-format Google Forms CSV:
+Reads a wide-format Google Forms CSV (survey schema v2):
   - one row per respondent, one column per question
-  - rating grid: columns like "Rate each meal [Breakfast]" with cells 1-5
-  - ordered-outside grid: columns like "Where did you order from? [Dinner]" with cells
-    Swiggy / Another app / Local shop / Didn't order
+  - rating grid: columns like "Rate each dinner 1-5 [Mon dinner: <dish>]" with cells 1-5
+    (7 weekly dinners, or any individual day meals; legacy slot-only rows like [Dinner]
+    also import, but cannot power the lowest-vs-best comparison)
+  - ordered-outside grid: the same meal rows, columns like
+    "On nights you ordered outside the mess, where did you order from? [Mon dinner: <dish>]"
+    with cells Swiggy / Another app / Local shop / Didn't order
   - multiple choice: "On nights you skipped the mess, what did you do?"
   - optional free-text quote column
 Writes the aggregated data to data/survey.json (or --out / MESS_RESCUE_SURVEY_FILE).`;
@@ -55,24 +57,27 @@ function parseArgs(argv: string[]): { input?: string; out?: string; help: boolea
 
 function printSummary(survey: SurveyData, outFile: string) {
   const lines: string[] = [];
-  lines.push(`Imported ${survey.respondentCount} respondents from ${survey.sourceFile} -> ${displayPath(outFile)}`);
+  lines.push(
+    `Imported ${survey.respondentCount} respondents from ${survey.sourceFile} -> ${displayPath(outFile)}`,
+  );
   lines.push("");
-  lines.push("Ratings (1-5, average and n):");
-  for (const meal of MEAL_ROWS) {
-    const r = survey.ratings.byMeal[meal];
+  lines.push("Meal rows (rating 1-5 · ordered-outside answers):");
+  for (const row of survey.rows) {
+    const rating = row.ratings;
+    const outside = row.orderedOutside;
+    const swiggyShare = percentOf(outside.counts.swiggy, outside.n);
+    const outsideCount =
+      outside.counts.swiggy + outside.counts.another_app + outside.counts.local_shop;
+    const outsideShare = percentOf(outsideCount, outside.n);
+    const parts = OUTSIDE_OPTIONS.map(
+      (option) => `${OUTSIDE_LABELS[option]} ${outside.counts[option]}`,
+    ).join(", ");
+    const anyDirectional = isDirectional(rating.n) || isDirectional(outside.n);
+    lines.push(`  ${row.label}`);
     lines.push(
-      `  ${MEAL_ROW_LABELS[meal].padEnd(9)} ${r.average !== null ? `${r.average.toFixed(2)} (n=${r.n})` : `no answers (n=0)`}${isDirectional(r.n) ? "  [Directional]" : ""}`,
+      `    rating ${rating.average !== null ? `${rating.average.toFixed(2)} (n=${rating.n})` : "no answers (n=0)"} · Swiggy ${swiggyShare !== null ? `${swiggyShare}% (${outside.counts.swiggy}/${outside.n})` : "no answers"} · outside ${outsideShare !== null ? `${outsideShare}% (${outsideCount}/${outside.n})` : "no answers"}${anyDirectional ? "  [Directional]" : ""}`,
     );
-  }
-  lines.push("");
-  lines.push("Ordered outside on skipped nights (Swiggy share and n):");
-  for (const meal of MEAL_ROWS) {
-    const row = survey.orderedOutside.byMeal[meal];
-    const pct = percentOf(row.counts.swiggy, row.n);
-    const parts = OUTSIDE_OPTIONS.map((option) => `${OUTSIDE_LABELS[option]} ${row.counts[option]}`).join(", ");
-    lines.push(
-      `  ${MEAL_ROW_LABELS[meal].padEnd(9)} ${pct !== null ? `${pct}% Swiggy` : "no answers"} (n=${row.n})${isDirectional(row.n) ? "  [Directional]" : ""}  · ${parts}`,
-    );
+    lines.push(`    ${parts}`);
   }
   lines.push("");
   lines.push("On nights you skipped the mess, what did you do?");
@@ -80,15 +85,28 @@ function printSummary(survey: SurveyData, outFile: string) {
     const count = survey.skipAction.counts[action];
     const pct = percentOf(count, survey.skipAction.n);
     lines.push(
-      `  ${SKIP_ACTION_LABELS[action].padEnd(24)} ${pct ?? 0}% (${count}) n=${survey.skipAction.n}`,
+      `  ${SKIP_ACTION_LABELS[action].padEnd(24)} ${pct ?? 0}% (${count}) n=${survey.skipAction.n}${isDirectional(survey.skipAction.n) ? "  [Directional]" : ""}`,
     );
   }
   lines.push("");
+  const evidence = buildEvidence(survey);
+  lines.push("Lowest-rated vs best-rated individual meals (outside-order %):");
+  const comparison = evidence.comparison;
+  if (comparison.available && comparison.lowest && comparison.highest) {
+    for (const group of [comparison.lowest, comparison.highest]) {
+      const meals = group.meals
+        .map((meal) => `${meal.shortLabel} (${meal.rating !== null ? meal.rating.toFixed(2) : "—"})`)
+        .join(", ");
+      lines.push(
+        `  ${group.label.padEnd(23)} ${group.outsideShare ?? 0}% outside (${group.outsideCount}/${group.n}, n=${group.n}${group.directional ? ", Directional" : ""}) — ${meals}`,
+      );
+    }
+  } else {
+    lines.push(`  Not available: ${comparison.reason ?? "survey rows are not individual meals"}`);
+  }
+  lines.push("");
   lines.push(`Quotes captured: ${survey.quotes.length}`);
-  if (
-    isDirectional(survey.respondentCount) ||
-    isDirectional(survey.skipAction.n)
-  ) {
+  if (isDirectional(survey.respondentCount) || isDirectional(survey.skipAction.n)) {
     lines.push(
       `Note: n < ${DIRECTIONAL_THRESHOLD} — the dashboard labels these results Directional, not significant.`,
     );

@@ -2,10 +2,13 @@ import { parseCsv, CsvParseError, type ParsedCsv } from "@/lib/dashboard/csv";
 import {
   surveyDataSchema,
   type OutsideCounts,
+  type RatingCounts,
   type SkipActionCounts,
   type SurveyData,
+  type SurveyMealRow,
 } from "@/lib/dashboard/schema";
-import { MEAL_ROWS, type MealRow } from "@/lib/dashboard/types";
+import type { Day } from "@/lib/types";
+import type { SlotRow } from "@/lib/dashboard/types";
 
 /** Raised when a wide-format survey CSV cannot be mapped or parsed. Lists every problem found. */
 export class SurveyImportError extends Error {
@@ -23,9 +26,15 @@ export class SurveyImportError extends Error {
   }
 }
 
+export interface SurveyRowMapping {
+  row: SurveyRowLabel;
+  ratingColumn: number;
+  outsideColumn: number;
+}
+
 export interface SurveyHeaderMapping {
-  ratingColumns: Record<MealRow, number>;
-  outsideColumns: Record<MealRow, number>;
+  /** Individual meal rows (or legacy slot-only rows), in first-appearance order. */
+  rows: SurveyRowMapping[];
   skipActionColumn: number;
   quoteColumn: number | null;
   ignoredColumns: { index: number; header: string }[];
@@ -47,34 +56,99 @@ const QUOTE_RE =
 const METADATA_RE =
   /^(timestamp|submitted at|date|email|email address|name|full name|your name|roll (?:number|no|num)|student id|respondent(?: id)?|entry id|phone(?: number)?|mobile(?: number)?|score)$/i;
 
-/** Labels a Google Forms grid can use for its rows. */
-const MEAL_LABEL_ALIASES: { label: string; meal: MealRow }[] = [
-  { label: "breakfast", meal: "breakfast" },
-  { label: "morning meal", meal: "breakfast" },
-  { label: "lunch", meal: "lunch" },
-  { label: "afternoon meal", meal: "lunch" },
-  { label: "snacks", meal: "snacks" },
-  { label: "snack", meal: "snacks" },
-  { label: "evening snacks", meal: "snacks" },
-  { label: "evening snack", meal: "snacks" },
-  { label: "dinner", meal: "dinner" },
-  { label: "supper", meal: "dinner" },
-  { label: "night meal", meal: "dinner" },
+/* ---------- Row labels: “Mon dinner: <dish>” or slot-only “Dinner” ---------- */
+
+const DAY_TOKEN_RE =
+  /^(mon(?:day)?|tue(?:sday|s)?|wed(?:nesday)?|thu(?:rsday|rs|r)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)(?=$|[\s,.:;|\-–—/])/i;
+
+const SLOT_ALIASES: { label: string; slot: SlotRow }[] = [
+  { label: "evening snacks", slot: "snacks" },
+  { label: "evening snack", slot: "snacks" },
+  { label: "afternoon meal", slot: "lunch" },
+  { label: "morning meal", slot: "breakfast" },
+  { label: "night meal", slot: "dinner" },
+  { label: "breakfast", slot: "breakfast" },
+  { label: "snacks", slot: "snacks" },
+  { label: "snack", slot: "snacks" },
+  { label: "dinner", slot: "dinner" },
+  { label: "supper", slot: "dinner" },
+  { label: "lunch", slot: "lunch" },
 ];
 
-export function mealRowFromLabel(label: string): MealRow | null {
-  const clean = label
-    .toLowerCase()
-    .replace(/[^a-z]+/g, " ")
-    .trim();
-  if (!clean) return null;
-  for (const alias of MEAL_LABEL_ALIASES) {
-    if (clean === alias.label) return alias.meal;
+const SLOT_PREFIX_RE = new RegExp(
+  `^(${SLOT_ALIASES.map((alias) => alias.label.replace(/ /g, "\\s+")).join("|")})(?=$|[\\s:;,.|\\-–—/()])`,
+  "i",
+);
+
+function dayFromToken(token: string): Day {
+  const value = token.toLowerCase();
+  if (value.startsWith("mon")) return "Mon";
+  if (value.startsWith("tue")) return "Tue";
+  if (value.startsWith("wed")) return "Wed";
+  if (value.startsWith("thu")) return "Thu";
+  if (value.startsWith("fri")) return "Fri";
+  if (value.startsWith("sat")) return "Sat";
+  return "Sun";
+}
+
+function slotFromToken(token: string): SlotRow | null {
+  const normalized = token.toLowerCase().replace(/\s+/g, " ").trim();
+  return SLOT_ALIASES.find((alias) => alias.label === normalized)?.slot ?? null;
+}
+
+function slotOnlyFromLabel(label: string): SlotRow | null {
+  const stripped = label
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^[\s,;.:|\-–—/]+|[\s,;.:|\-–—/]+$/g, "")
+    .toLowerCase();
+  const exact = slotFromToken(stripped);
+  if (exact) return exact;
+  const prefixed = SLOT_PREFIX_RE.exec(stripped);
+  return prefixed ? slotFromToken(prefixed[1]) : null;
+}
+
+export interface SurveyRowLabel {
+  /** Canonical identity: `mon-dinner` for day rows, `slot-dinner` for slot-only rows. */
+  id: string;
+  /** Display label: “Mon dinner: Aloo Gobhi + Roti” or “Dinner”. */
+  label: string;
+  /** Day of the week, or null for a slot-only row (no individual meal identity). */
+  day: Day | null;
+  slot: SlotRow;
+  /** Dish named after the colon, or null when absent/slot-only. */
+  dish: string | null;
+}
+
+/**
+ * Parse a survey grid row label. Accepts an individual meal
+ * (“Mon dinner: Aloo Gobhi + Roti”, “Tuesday Dinner - Lauki Kofta + Roti”,
+ * “Mon dinner”) or a legacy slot-only row (“Dinner”, “Evening Snacks”).
+ */
+export function parseSurveyRowLabel(rawLabel: string): SurveyRowLabel | null {
+  const label = rawLabel.replace(/\s+/g, " ").trim();
+  if (!label) return null;
+
+  const dayMatch = DAY_TOKEN_RE.exec(label);
+  if (dayMatch) {
+    const day = dayFromToken(dayMatch[1]);
+    const rest = label.slice(dayMatch[0].length).replace(/^[\s,.:;|\-–—/]+/, "");
+    const slotMatch = SLOT_PREFIX_RE.exec(rest);
+    if (!slotMatch) return null;
+    const slot = slotFromToken(slotMatch[1]);
+    if (!slot) return null;
+    let dishRaw = rest.slice(slotMatch[0].length).replace(/^[\s:;,.|\-–—/]+/, "").trim();
+    if (dishRaw.startsWith("(") && dishRaw.endsWith(")")) {
+      dishRaw = dishRaw.slice(1, -1).trim();
+    }
+    const dish = dishRaw.length > 0 ? dishRaw : null;
+    return { id: `${day.toLowerCase()}-${slot}`, label, day, slot, dish };
   }
-  for (const alias of MEAL_LABEL_ALIASES) {
-    if (new RegExp(`\\b${alias.label}\\b`).test(clean)) return alias.meal;
-  }
-  return null;
+
+  const slot = slotOnlyFromLabel(label);
+  if (!slot) return null;
+  return { id: `slot-${slot}`, label, day: null, slot, dish: null };
 }
 
 function stripPunctuation(header: string): string {
@@ -100,7 +174,7 @@ export interface MappedSurveyHeaders {
 
 /**
  * Inspect a wide-format header row. Returns the mapping and every column it
- * could not map (plus problems such as missing meals or duplicate columns).
+ * could not map (plus problems such as missing grid rows or duplicate columns).
  */
 export function inspectSurveyHeaders(headers: string[]): {
   mapping: SurveyHeaderMapping | null;
@@ -109,11 +183,17 @@ export function inspectSurveyHeaders(headers: string[]): {
 } {
   const unmappedColumns: { index: number; header: string; reason: string }[] = [];
   const issues: string[] = [];
-  const ratingColumns: Partial<Record<MealRow, number>> = {};
-  const outsideColumns: Partial<Record<MealRow, number>> = {};
   const ignoredColumns: { index: number; header: string }[] = [];
   let skipActionColumn: number | null = null;
   let quoteColumn: number | null = null;
+
+  interface RowEntry {
+    row: SurveyRowLabel;
+    ratingColumn?: number;
+    outsideColumn?: number;
+  }
+  const rowOrder: string[] = [];
+  const rowsById = new Map<string, RowEntry>();
 
   headers.forEach((rawHeader, index) => {
     const header = rawHeader.trim();
@@ -127,12 +207,12 @@ export function inspectSurveyHeaders(headers: string[]): {
     const grid = GRID_HEADER_RE.exec(header);
     if (grid) {
       const [, stem, rowLabel] = grid;
-      const meal = mealRowFromLabel(rowLabel);
-      if (!meal) {
+      const row = parseSurveyRowLabel(rowLabel);
+      if (!row) {
         unmappedColumns.push({
           index,
           header,
-          reason: `row label "[${rowLabel.trim()}]" is not Breakfast, Lunch, Snacks or Dinner`,
+          reason: `row label "[${rowLabel.trim()}]" is not an individual meal (like "Mon dinner: <dish>") or a slot-only row (like "Dinner")`,
         });
         return;
       }
@@ -153,15 +233,29 @@ export function inspectSurveyHeaders(headers: string[]): {
         });
         return;
       }
-      const target = kind === "rating" ? ratingColumns : outsideColumns;
-      const existing = target[meal];
-      if (existing !== undefined) {
-        issues.push(
-          `${columnLabel} duplicates the ${kind === "rating" ? "rating" : "ordered-outside"} grid row [${meal}] already mapped from column ${existing + 1}.`,
-        );
-        return;
+      let entry = rowsById.get(row.id);
+      if (!entry) {
+        entry = { row };
+        rowsById.set(row.id, entry);
+        rowOrder.push(row.id);
       }
-      target[meal] = index;
+      if (kind === "rating") {
+        if (entry.ratingColumn !== undefined) {
+          issues.push(
+            `${columnLabel} duplicates the rating grid row "${entry.row.label}" already mapped from column ${entry.ratingColumn + 1}.`,
+          );
+          return;
+        }
+        entry.ratingColumn = index;
+      } else {
+        if (entry.outsideColumn !== undefined) {
+          issues.push(
+            `${columnLabel} duplicates the ordered-outside grid row "${entry.row.label}" already mapped from column ${entry.outsideColumn + 1}.`,
+          );
+          return;
+        }
+        entry.outsideColumn = index;
+      }
       return;
     }
 
@@ -205,26 +299,32 @@ export function inspectSurveyHeaders(headers: string[]): {
     unmappedColumns.push({
       index,
       header,
-      reason: "doesn't match any expected pattern (rating grid, ordered-outside grid, skip-action question, optional quote, or known metadata like Timestamp)",
+      reason:
+        "doesn't match any expected pattern (rating grid, ordered-outside grid, skip-action question, optional quote, or known metadata like Timestamp)",
     });
   });
 
-  for (const meal of MEAL_ROWS) {
-    const title = meal[0].toUpperCase() + meal.slice(1);
-    if (ratingColumns[meal] === undefined) {
+  if (rowOrder.length === 0) {
+    issues.push(
+      'No meal rows found. Grid columns need row labels like "Mon dinner: <dish>" (7 weekly dinners) or slot-only labels like "Dinner".',
+    );
+  }
+  for (const id of rowOrder) {
+    const entry = rowsById.get(id)!;
+    if (entry.ratingColumn === undefined) {
       issues.push(
-        `Rating grid is missing a row for ${meal} (expected a header like "Rate each meal [${title}]").`,
+        `Rating grid is missing a row for "${entry.row.label}" (expected a header like "Rate each dinner [${entry.row.label}]").`,
       );
     }
-    if (outsideColumns[meal] === undefined) {
+    if (entry.outsideColumn === undefined) {
       issues.push(
-        `Ordered-outside grid is missing a row for ${meal} (expected a header like "On nights you ordered outside the mess, where did you order from? [${title}]").`,
+        `Ordered-outside grid is missing a row for "${entry.row.label}" (expected a header like "Where did you order from? [${entry.row.label}]").`,
       );
     }
   }
   if (skipActionColumn === null) {
     issues.push(
-      `Missing the multiple-choice question for skipped nights (expected a header like "On nights you skipped the mess, what did you do?").`,
+      'Missing the multiple-choice question for skipped nights (expected a header like "On nights you skipped the mess, what did you do?").',
     );
   }
 
@@ -238,10 +338,18 @@ export function inspectSurveyHeaders(headers: string[]): {
     return { mapping: null, unmappedColumns, issues: allIssues };
   }
 
+  const rows: SurveyRowMapping[] = rowOrder.map((id) => {
+    const entry = rowsById.get(id)!;
+    return {
+      row: entry.row,
+      ratingColumn: entry.ratingColumn!,
+      outsideColumn: entry.outsideColumn!,
+    };
+  });
+
   return {
     mapping: {
-      ratingColumns: ratingColumns as Record<MealRow, number>,
-      outsideColumns: outsideColumns as Record<MealRow, number>,
+      rows,
       skipActionColumn,
       quoteColumn,
       ignoredColumns,
@@ -337,6 +445,14 @@ export interface SurveyImportOptions {
 
 const MAX_REPORTED_CELL_ISSUES = 25;
 
+function emptyRatingCounts(): RatingCounts {
+  return { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+}
+
+function emptyOutsideCounts(): OutsideCounts {
+  return { swiggy: 0, another_app: 0, local_shop: 0, didnt_order: 0 };
+}
+
 /**
  * Parse a wide-format Google Forms CSV (one row per respondent, one column
  * per question; grids as `Question [Row]` columns) into the aggregated
@@ -365,18 +481,11 @@ export function importSurveyCsv(csvText: string, options: SurveyImportOptions): 
     throw new SurveyImportError(["The CSV has a header row but no respondent rows."]);
   }
 
-  const ratings: Record<MealRow, Record<1 | 2 | 3 | 4 | 5, number>> = {
-    breakfast: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
-    lunch: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
-    snacks: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
-    dinner: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
-  };
-  const outside: Record<MealRow, OutsideCounts> = {
-    breakfast: { swiggy: 0, another_app: 0, local_shop: 0, didnt_order: 0 },
-    lunch: { swiggy: 0, another_app: 0, local_shop: 0, didnt_order: 0 },
-    snacks: { swiggy: 0, another_app: 0, local_shop: 0, didnt_order: 0 },
-    dinner: { swiggy: 0, another_app: 0, local_shop: 0, didnt_order: 0 },
-  };
+  const accumulators = mapping.rows.map((mapped) => ({
+    mapping: mapped,
+    ratings: emptyRatingCounts(),
+    outside: emptyOutsideCounts(),
+  }));
   const skipAction: SkipActionCounts = {
     ordered_swiggy: 0,
     ordered_another_app: 0,
@@ -396,23 +505,22 @@ export function importSurveyCsv(csvText: string, options: SurveyImportOptions): 
 
   for (const row of respondents) {
     let ratedAny = false;
-    for (const meal of MEAL_ROWS) {
-      const ratingIndex = mapping.ratingColumns[meal];
-      const outcome = parseRatingCell(row.cells[ratingIndex] ?? "");
-      if (!outcome.ok) {
-        cellIssue(row.line, ratingIndex, outcome.message);
-      } else if (outcome.value !== null) {
-        ratings[meal][outcome.value] += 1;
+    for (const accumulator of accumulators) {
+      const { ratingColumn, outsideColumn } = accumulator.mapping;
+      const ratingOutcome = parseRatingCell(row.cells[ratingColumn] ?? "");
+      if (!ratingOutcome.ok) {
+        cellIssue(row.line, ratingColumn, ratingOutcome.message);
+      } else if (ratingOutcome.value !== null) {
+        accumulator.ratings[ratingOutcome.value] += 1;
         ratedAny = true;
         ratingCells += 1;
       }
 
-      const outsideIndex = mapping.outsideColumns[meal];
-      const outsideOutcome = parseOutsideCell(row.cells[outsideIndex] ?? "");
+      const outsideOutcome = parseOutsideCell(row.cells[outsideColumn] ?? "");
       if (!outsideOutcome.ok) {
-        cellIssue(row.line, outsideIndex, outsideOutcome.message);
+        cellIssue(row.line, outsideColumn, outsideOutcome.message);
       } else if (outsideOutcome.value !== null) {
-        outside[meal][outsideOutcome.value] += 1;
+        accumulator.outside[outsideOutcome.value] += 1;
       }
     }
     if (ratedAny) respondentsWithAnyRating += 1;
@@ -441,50 +549,52 @@ export function importSurveyCsv(csvText: string, options: SurveyImportOptions): 
     throw new SurveyImportError(["No rating answers were found in the CSV."]);
   }
 
-  const mealRatings = {} as SurveyData["ratings"]["byMeal"];
   let ratingSum = 0;
-  for (const meal of MEAL_ROWS) {
-    const counts = ratings[meal];
+  const outsideOverall = emptyOutsideCounts();
+  let outsideN = 0;
+  const rows: SurveyMealRow[] = accumulators.map(({ mapping: mapped, ratings, outside }) => {
+    const counts = ratings;
     const n = counts[1] + counts[2] + counts[3] + counts[4] + counts[5];
     const sum = counts[1] + counts[2] * 2 + counts[3] * 3 + counts[4] * 4 + counts[5] * 5;
     ratingSum += sum;
-    mealRatings[meal] = {
-      average: n > 0 ? Math.round((sum / n) * 100) / 100 : null,
-      n,
-      counts,
+    const outsideCount =
+      outside.swiggy + outside.another_app + outside.local_shop + outside.didnt_order;
+    outsideOverall.swiggy += outside.swiggy;
+    outsideOverall.another_app += outside.another_app;
+    outsideOverall.local_shop += outside.local_shop;
+    outsideOverall.didnt_order += outside.didnt_order;
+    outsideN += outsideCount;
+    return {
+      id: mapped.row.id,
+      label: mapped.row.label,
+      day: mapped.row.day,
+      slot: mapped.row.slot,
+      dish: mapped.row.dish,
+      ratings: {
+        average: n > 0 ? Math.round((sum / n) * 100) / 100 : null,
+        n,
+        counts,
+      },
+      orderedOutside: { n: outsideCount, counts: outside },
     };
-  }
+  });
 
-  const outsideByMeal = {} as SurveyData["orderedOutside"]["byMeal"];
-  const outsideOverall: OutsideCounts = { swiggy: 0, another_app: 0, local_shop: 0, didnt_order: 0 };
-  let outsideN = 0;
-  for (const meal of MEAL_ROWS) {
-    const counts = outside[meal];
-    const n = counts.swiggy + counts.another_app + counts.local_shop + counts.didnt_order;
-    outsideByMeal[meal] = { n, counts };
-    outsideOverall.swiggy += counts.swiggy;
-    outsideOverall.another_app += counts.another_app;
-    outsideOverall.local_shop += counts.local_shop;
-    outsideOverall.didnt_order += counts.didnt_order;
-    outsideN += n;
-  }
   const skipActionN = Object.values(skipAction).reduce((total, count) => total + count, 0);
 
   const data: SurveyData = {
-    version: 1,
+    version: 2,
     source: options.source,
     sourceFile: options.sourceFile,
     importedAt: options.importedAt ?? new Date().toISOString(),
     respondentCount: respondents.length,
+    rows,
     ratings: {
-      byMeal: mealRatings,
       overall: {
         average: ratingCells > 0 ? Math.round((ratingSum / ratingCells) * 100) / 100 : null,
         n: ratingCells,
       },
     },
     orderedOutside: {
-      byMeal: outsideByMeal,
       overall: { n: outsideN, counts: outsideOverall },
     },
     skipAction: { n: skipActionN, counts: skipAction },

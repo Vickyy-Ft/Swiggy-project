@@ -181,27 +181,47 @@ function DashboardBody({ result }: { result: DashboardSurveyLoaded }) {
             <SurveyPercent percent={baseline.sharePercent} n={baseline.n} size="lg" />
           </KpiCard>
 
-          <KpiCard label="Weakest mess meal" sub="Lowest average rating (1–5) in the survey">
+          <KpiCard
+            label="Weakest mess meal"
+            sub={
+              lowest
+                ? `${lowest.shortLabel} · lowest average rating (1–5)`
+                : "Lowest average rating (1–5) in the survey"
+            }
+          >
             {lowest ? (
               <>
                 <ValueText>
-                  {formatRating(lowest.average)}
+                  {formatRating(lowest.rating)}
                   <span className="text-[15px] font-medium text-muted">/5</span>
                 </ValueText>
-                <span className="text-[11.5px] font-semibold text-ink">{lowest.label}</span>
-                <NPill n={lowest.n} />
-                <DirectionalBadge n={lowest.n} />
+                <span className="text-[11.5px] font-semibold text-ink">{lowest.shortLabel}</span>
+                <NPill n={lowest.ratingN} />
+                <DirectionalBadge n={lowest.ratingN} />
               </>
             ) : (
               <ValueText>—</ValueText>
             )}
           </KpiCard>
 
-          <KpiCard label="Peak Swiggy demand" sub="Highest meal Swiggy share (ordered-outside grid)">
+          <KpiCard
+            label="Peak Swiggy demand"
+            sub={
+              peakMeal
+                ? `${peakMeal.shortLabel} · highest meal Swiggy share (ordered-outside grid)`
+                : "Highest meal Swiggy share (ordered-outside grid)"
+            }
+          >
             {peakMeal ? (
               <>
-                <SurveyPercent percent={peakMeal.swiggyShare} n={peakMeal.n} size="lg" />
-                <span className="text-[11.5px] font-semibold text-ink">{peakMeal.label}</span>
+                <SurveyPercent
+                  percent={peakMeal.swiggyShare}
+                  n={peakMeal.outsideN}
+                  size="lg"
+                />
+                <span className="text-[11.5px] font-semibold text-ink">
+                  {peakMeal.shortLabel}
+                </span>
               </>
             ) : (
               <ValueText>—</ValueText>
@@ -259,9 +279,10 @@ function DashboardBody({ result }: { result: DashboardSurveyLoaded }) {
                 ) : null}
               </div>
               <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
-                Meal ratings, where students ordered outside on skipped nights, the skip-night
-                action, and free-text quotes. Every percentage shows its n; results with n &lt; 30
-                are labelled Directional, not significant.
+                Individual meal ratings and ordered-outside answers (rows like “Mon dinner:
+                &lt;dish&gt;”), the skip-night action, and optional free-text quotes. The demand map
+                uses a per-day survey row directly wherever one exists; every percentage shows its
+                n, and n &lt; 30 is labelled Directional, not significant.
               </p>
             </div>
             <div className="rounded-2xl border border-line bg-paper/60 p-3.5">
@@ -270,11 +291,13 @@ function DashboardBody({ result }: { result: DashboardSurveyLoaded }) {
                 <AssumptionBadge />
               </div>
               <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
-                Day-of-week demand index (mean 1.0), 2,000 students in scope, 28 mess meals per
-                student per week, high-risk share, nudge coverage, open / stage / convert rates,
-                incremental share, ₹160 average order value, batching share and delivery trip costs.
-                Move the sliders to test them — nothing here is measured lift or real Swiggy
-                cost-to-serve data.
+                Day-of-week demand index (mean 1.0), applied only to heatmap cells whose day-level
+                survey data is missing (marked <span className="font-semibold text-ink">assumed shape</span>
+                ); 2,000 students in scope, 28 mess meals per student per week, high-risk share,
+                nudge coverage, open / stage / convert rates, incremental share (the break-even
+                readout is a linear restatement of that share, not a measured threshold), ₹160
+                average order value, batching share and delivery trip costs. Move the sliders to
+                test them — nothing here is measured lift or real Swiggy cost-to-serve data.
               </p>
             </div>
             <div className="rounded-2xl border border-line bg-paper/60 p-3.5">
@@ -319,10 +342,19 @@ function DashboardError({ result }: { result: Extract<DashboardSurveyResult, { o
             <code className="rounded bg-card px-1.5 py-0.5 font-mono text-[11px] text-ink ring-1 ring-line">
               npm run import-survey -- path/to/google-forms.csv
             </code>{" "}
-            and check the column list it prints. The CSV needs one column per grid row using{" "}
-            <code className="font-mono text-[11px]">Question [Breakfast]</code> (also Lunch, Snacks,
-            Dinner) for the ratings grid and the ordered-outside grid, the skip-night multiple-choice
-            column, and optionally one free-text quote column. Remove or fix{" "}
+            and check the column list it prints. The CSV needs one column per grid row using row
+            labels like{" "}
+            <code className="font-mono text-[11px]">
+              Rate each dinner 1-5 [Mon dinner: Aloo Gobhi + Roti]
+            </code>{" "}
+            for the ratings grid and{" "}
+            <code className="font-mono text-[11px]">
+              Where did you order from? [Mon dinner: Aloo Gobhi + Roti]
+            </code>{" "}
+            for the ordered-outside grid (Swiggy / another app / local shop / didn&apos;t order), the
+            skip-night multiple-choice column, and optionally one free-text quote column. One row
+            per individual meal (or legacy slot-only rows like [Dinner], which import but cannot
+            power the lowest-vs-best comparison). Remove or fix{" "}
             <code className="font-mono text-[11px]">{result.sourceFile}</code> to fall back to
             the SAMPLE fixture.
           </p>

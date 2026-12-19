@@ -1,16 +1,17 @@
-/** Shared vocabulary for the M3 Swiggy-side survey evidence. */
+/** Shared vocabulary for the Swiggy-side survey evidence. */
 
-export const MEAL_ROWS = ["breakfast", "lunch", "snacks", "dinner"] as const;
-export type MealRow = (typeof MEAL_ROWS)[number];
+/** Meal slots a survey grid row can describe. */
+export const SLOT_ROWS = ["breakfast", "lunch", "snacks", "dinner"] as const;
+export type SlotRow = (typeof SLOT_ROWS)[number];
 
-export const MEAL_ROW_LABELS: Record<MealRow, string> = {
+export const SLOT_ROW_LABELS: Record<SlotRow, string> = {
   breakfast: "Breakfast",
   lunch: "Lunch",
   snacks: "Snacks",
   dinner: "Dinner",
 };
 
-/** Answers to the “ordered outside?” grid per meal. */
+/** Answers to the “ordered outside?” grid per meal row. */
 export const OUTSIDE_OPTIONS = ["swiggy", "another_app", "local_shop", "didnt_order"] as const;
 export type OutsideOption = (typeof OUTSIDE_OPTIONS)[number];
 

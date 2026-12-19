@@ -281,6 +281,42 @@ export function FunnelCard({
             </div>
           </div>
 
+          <div className="mt-3 rounded-2xl border border-dashed border-brand/45 bg-brand-soft/55 p-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p className="text-[9px] font-bold uppercase tracking-[0.08em] text-brand-deep">
+                  Break-even readout
+                </p>
+                <p className="mt-0.5 text-[11px] font-medium leading-snug text-ink">
+                  “Would have ordered on Swiggy anyway” rate at which incremental orders hit zero
+                </p>
+              </div>
+              <AssumptionBadge label="Linear readout" />
+            </div>
+            <div className="mt-2 flex flex-wrap items-end gap-x-4 gap-y-1.5">
+              <p className="font-display text-[27px] font-semibold leading-none tracking-tight text-ink">
+                {model.breakEvenAnywayPercent !== null ? `${model.breakEvenAnywayPercent}%` : "—"}
+              </p>
+              <p className="text-[10.5px] leading-snug text-muted">
+                Assumed today:{" "}
+                <span className="font-semibold text-ink">{model.anywayRatePercent}%</span> would have
+                ordered anyway ({inputs.incrementality}% incremental)
+                {model.anywayHeadroomPts !== null ? (
+                  <>
+                    {" "}
+                    · <span className="font-semibold text-ink">{model.anywayHeadroomPts} pts</span> of
+                    headroom
+                  </>
+                ) : null}
+              </p>
+            </div>
+            <p className="mt-1.5 text-[9.5px] leading-snug text-muted">
+              {model.breakEvenAnywayPercent !== null
+                ? `Incremental orders = funnel conversions × (1 − anyway rate), so they only reach zero if every nudge conversion would have happened anyway. Each +10 pts of anyway rate removes about ${formatInt(model.ordersLostPerAnywayPoint * 10)} orders/wk (${formatRupees(model.ordersLostPerAnywayPoint * 10 * inputs.aov)} GMV/wk).`
+                : "No nudge-driven conversions at these settings, so there is no break-even rate to show."}
+            </p>
+          </div>
+
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-paper px-3 py-2 text-[10.5px] leading-relaxed text-muted">
             <span>
               <span className="font-semibold text-ink">Orders with Mess Rescue:</span>{" "}

@@ -1,6 +1,6 @@
 import { DAY_LABELS } from "@/lib/types";
 import type { HeatmapCell, HeatmapModel } from "@/lib/dashboard/model";
-import { MEAL_ROW_LABELS } from "@/lib/dashboard/types";
+import { SLOT_ROW_LABELS } from "@/lib/dashboard/types";
 import { Card, SurveySourceBadge, Tag } from "@/components/swiggy/ui";
 import { GridIcon } from "@/components/swiggy/icons";
 
@@ -13,16 +13,50 @@ const HEAT_LEVELS = [
   { min: 0, label: "0–9%", cell: "bg-paper" },
 ] as const;
 
-function heatClass(percent: number | null): string {
-  if (percent === null) return "bg-paper";
+function heatClass(percent: number): string {
   return HEAT_LEVELS.find((level) => percent >= level.min)?.cell ?? "bg-paper";
 }
 
+function placeLabel(cell: HeatmapCell): string {
+  return `${DAY_LABELS[cell.day]} ${SLOT_ROW_LABELS[cell.slot]}`;
+}
+
 function cellLabel(cell: HeatmapCell): string {
-  if (cell.percent === null) {
-    return `${DAY_LABELS[cell.day]} ${MEAL_ROW_LABELS[cell.meal]}: no survey answers.`;
+  const where = placeLabel(cell);
+  if (cell.provenance === "no-data") {
+    return `${where}: No data — the survey has no answers for this day and meal.`;
   }
-  return `${DAY_LABELS[cell.day]} ${MEAL_ROW_LABELS[cell.meal]}: ${cell.percent}% estimated Swiggy demand (survey meal share ${cell.surveyPercent}%, n=${cell.n}${cell.directional ? ", directional" : ""}).`;
+  const directional = cell.directional ? ", Directional (n < 30)" : "";
+  if (cell.provenance === "measured") {
+    return `${where}: ${cell.percent}% measured directly from the survey (${cell.swiggyCount} of ${cell.n} answers chose Swiggy, n=${cell.n}${directional}; no day index applied).`;
+  }
+  return `${where}: ${cell.percent}% assumed shape (survey share ${cell.surveyPercent}%, n=${cell.n}${directional}; day-level data missing, multiplied by the day index ${cell.dayIndexApplied?.toFixed(2) ?? "—"}).`;
+}
+
+function CellProvenanceTag({ cell }: { cell: HeatmapCell }) {
+  if (cell.provenance === "measured") {
+    return (
+      <span
+        className="inline-flex items-center gap-1 rounded-full bg-card/80 px-1.5 py-px text-[7.5px] font-bold uppercase tracking-[0.04em] text-ink/70"
+        title="Measured: the survey has a per-day meal row for this cell; its Swiggy share is shown directly."
+      >
+        <span className="h-1.5 w-1.5 rounded-[2px] bg-brand-deep" aria-hidden="true" />
+        Measured
+      </span>
+    );
+  }
+  return (
+    <span
+      className="inline-flex items-center gap-1 rounded-full border border-dashed border-brand/60 bg-card/85 px-1.5 py-px text-[7.5px] font-bold uppercase tracking-[0.04em] text-brand-deep"
+      title={`Assumed shape: day-level data is missing, so the survey share (${cell.surveyPercent}%) is multiplied by the day index ×${cell.dayIndexApplied?.toFixed(2)}.`}
+    >
+      <span
+        className="heat-assumed h-1.5 w-1.5 rounded-[2px] border border-dashed border-brand/70"
+        aria-hidden="true"
+      />
+      Assumed shape
+    </span>
+  );
 }
 
 export function HeatmapCard({
@@ -43,7 +77,7 @@ export function HeatmapCard({
       id="demand"
       eyebrow="01 · Demand map"
       title="Where rescue demand lands"
-      description="Estimated share of hostel students ordering on Swiggy, by day and mess slot. Meal shares are measured by the survey; the day-of-week spread is a modelling assumption (mean 1.0)."
+      description="Share of hostel students estimated to order on Swiggy, by day and mess slot. Where the survey has an individual meal row for that day, its answer is shown directly (measured). Missing day-level data is filled with the survey share × a day-of-week index and marked assumed shape; cells with no survey answers say No data — never a sample value."
       tags={
         <>
           <SurveySourceBadge origin={origin} />
@@ -51,66 +85,134 @@ export function HeatmapCard({
         </>
       }
     >
-      <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
-        <GridIcon className="h-3.5 w-3.5 text-brand-deep" />
-        Estimated Swiggy demand
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
+        <span className="inline-flex items-center gap-1.5">
+          <GridIcon className="h-3.5 w-3.5 text-brand-deep" />
+          Estimated Swiggy demand
+        </span>
+        <span className="font-medium normal-case tracking-normal text-faint">
+          {heatmap.counts.measured} measured · {heatmap.counts.assumedShape} assumed shape ·{" "}
+          {heatmap.counts.noData} no data
+        </span>
       </div>
 
       <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-paper/60 p-1.5 sm:p-2">
         <div className="grid grid-cols-[34px_repeat(4,minmax(0,1fr))] gap-1 sm:grid-cols-[44px_repeat(4,minmax(0,1fr))] sm:gap-1.5">
           <span aria-hidden="true" />
-          {heatmap.meals.map((meal) => (
+          {heatmap.slots.map((slot) => (
             <span
-              key={meal}
+              key={slot}
               className="pb-1 text-center text-[9.5px] font-bold uppercase tracking-[0.06em] text-muted sm:text-[10px]"
             >
-              {MEAL_ROW_LABELS[meal]}
+              {SLOT_ROW_LABELS[slot]}
             </span>
           ))}
           {heatmap.cells.map((row, dayIndex) => (
             <div key={heatmap.days[dayIndex]} className="contents">
-              <span className="flex flex-col items-center justify-center rounded-lg bg-card/60 px-1 py-1">
+              <span
+                className="flex flex-col items-center justify-center rounded-lg bg-card/60 px-1 py-1"
+                title="Day index is an assumption applied only to assumed-shape cells."
+              >
                 <span className="text-[10px] font-bold text-ink sm:text-[11px]">
                   {heatmap.days[dayIndex]}
                 </span>
-                <span
-                  className="hidden text-[8.5px] font-medium text-faint sm:block"
-                  title="Assumption: day-of-week demand index, mean 1.0"
-                >
+                <span className="hidden text-[8px] font-medium text-faint sm:block">
                   ×{heatmap.dayIndex[heatmap.days[dayIndex]].toFixed(2)}
                 </span>
               </span>
-              {row.map((cell) => (
-                <div
-                  key={`${cell.day}-${cell.meal}`}
-                  title={cellLabel(cell)}
-                  aria-label={cellLabel(cell)}
-                  className={`flex min-h-[62px] flex-col justify-between rounded-lg p-1.5 ring-1 ring-inset ring-card/70 transition-colors sm:min-h-[66px] sm:p-2 ${heatClass(cell.percent)}`}
-                >
-                  <span className="font-display text-[15px] font-semibold leading-none tracking-tight text-ink sm:text-[17px]">
-                    {cell.percent === null ? "—" : `${cell.percent}%`}
-                  </span>
-                  <span className="mt-1 flex flex-wrap items-center gap-1">
-                    <span className="text-[8.5px] font-semibold tabular-nums text-ink/55">
-                      n={cell.n}
-                    </span>
-                    {cell.directional ? (
-                      <span
-                        className="rounded-full bg-card/75 px-1 py-px text-[7.5px] font-bold uppercase tracking-[0.04em] text-risk-mid"
-                        title={`n = ${cell.n} < 30: directional, not significant`}
-                      >
-                        Directional
+              {row.map((cell) => {
+                const base = "flex min-h-[70px] flex-col justify-between rounded-lg p-1.5 transition-colors sm:min-h-[76px] sm:p-2";
+                if (cell.provenance === "no-data") {
+                  return (
+                    <div
+                      key={`${cell.day}-${cell.slot}`}
+                      title={cellLabel(cell)}
+                      aria-label={cellLabel(cell)}
+                      data-provenance="no-data"
+                      className={`${base} items-center justify-center border border-dashed border-line-strong bg-paper/40 text-center`}
+                    >
+                      <span className="text-[10px] font-semibold leading-tight text-faint">
+                        No data
                       </span>
-                    ) : null}
-                  </span>
-                </div>
-              ))}
+                    </div>
+                  );
+                }
+                const isMeasured = cell.provenance === "measured";
+                return (
+                  <div
+                    key={`${cell.day}-${cell.slot}`}
+                    title={cellLabel(cell)}
+                    aria-label={cellLabel(cell)}
+                    data-provenance={cell.provenance}
+                    className={`${base} ${
+                      isMeasured
+                        ? `${heatClass(cell.percent ?? 0)} ring-1 ring-inset ring-card/70`
+                        : "heat-assumed border border-dashed border-brand/60 bg-brand-soft/70"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-1">
+                      <span className="font-display text-[15px] font-semibold leading-none tracking-tight text-ink sm:text-[17px]">
+                        {cell.percent}%
+                      </span>
+                      {!isMeasured && cell.dayIndexApplied !== null ? (
+                        <span
+                          className="mt-px shrink-0 text-[7.5px] font-semibold tabular-nums text-brand-deep/80"
+                          title={`Day index ×${cell.dayIndexApplied.toFixed(2)} (mean 1.00) is a modelling assumption.`}
+                        >
+                          ×{cell.dayIndexApplied.toFixed(2)}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1">
+                      <CellProvenanceTag cell={cell} />
+                      <span className="text-[8.5px] font-semibold tabular-nums text-ink/55">
+                        n={cell.n}
+                      </span>
+                      {cell.directional ? (
+                        <span
+                          className="rounded-full bg-card/75 px-1 py-px text-[7.5px] font-bold uppercase tracking-[0.04em] text-risk-mid"
+                          title={`n = ${cell.n} < 30: directional, not significant`}
+                        >
+                          Directional
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           ))}
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <span className="text-[9.5px] font-bold uppercase tracking-[0.08em] text-muted">
+          Cell provenance
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-[9px] text-muted">
+          <span
+            className="h-3.5 w-3.5 rounded-[4px] bg-brand/40 ring-1 ring-inset ring-line"
+            aria-hidden="true"
+          />
+          Measured · survey value, no day index
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-[9px] text-muted">
+          <span
+            className="heat-assumed h-3.5 w-3.5 rounded-[4px] border border-dashed border-brand/60 bg-brand-soft/70"
+            aria-hidden="true"
+          />
+          Assumed shape · survey share × day index
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-[9px] text-muted">
+          <span
+            className="h-3.5 w-3.5 rounded-[4px] border border-dashed border-line-strong bg-paper/40"
+            aria-hidden="true"
+          />
+          No data · not in survey
+        </span>
+      </div>
+
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
         <span className="text-[9.5px] font-bold uppercase tracking-[0.08em] text-muted">
           Shading
         </span>
@@ -123,20 +225,39 @@ export function HeatmapCard({
             {level.label}
           </span>
         ))}
+        <span className="text-[9px] text-faint">(measured cells)</span>
       </div>
 
       <div className="mt-3 rounded-xl bg-paper px-3 py-2 text-[10.5px] leading-relaxed text-muted">
         {peak ? (
           <>
-            <span className="font-semibold text-ink">Modelled peak:</span>{" "}
-            {DAY_LABELS[peak.day]} {MEAL_ROW_LABELS[peak.meal]} at{" "}
-            <span className="font-semibold text-ink">{peak.percent}%</span> (meal survey share{" "}
-            {peak.surveyPercent}%, n={peak.n}
-            {peak.directional ? ", Directional" : ""}).{" "}
+            <span className="font-semibold text-ink">
+              {peak.provenance === "measured" ? "Measured peak" : "Modelled peak (assumed shape)"}:
+            </span>{" "}
+            {placeLabel(peak)} at <span className="font-semibold text-ink">{peak.percent}%</span>{" "}
+            {peak.provenance === "measured" ? (
+              <>
+                — direct from the survey row ({peak.swiggyCount} of {peak.n} ordered-outside answers
+                chose Swiggy, n={peak.n}
+                {peak.directional ? ", Directional" : ""}). No day index applied.
+              </>
+            ) : (
+              <>
+                — survey share {peak.surveyPercent}% (n={peak.n}
+                {peak.directional ? ", Directional" : ""}) × day index{" "}
+                {peak.dayIndexApplied?.toFixed(2)} because that day has no survey row. Assumption.
+              </>
+            )}{" "}
           </>
-        ) : null}
-        Every cell shows the survey <span className="font-semibold text-ink">n</span> for its meal
-        row; results with n &lt; 30 are labelled Directional. The day index is not survey data.
+        ) : (
+          <span className="font-semibold text-ink">No survey answers yet.</span>
+        )}
+        {" "}
+        <span className="block sm:inline">
+          Every filled cell shows its answer count (n); n &lt; 30 is labelled Directional. The
+          day-of-week index (mean 1.00) is a modelled assumption and is applied only to
+          assumed-shape cells, never to measured survey values.
+        </span>
       </div>
     </Card>
   );

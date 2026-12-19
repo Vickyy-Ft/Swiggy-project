@@ -1,15 +1,15 @@
 import { DAYS, type Day } from "@/lib/types";
-import type { SurveyData } from "@/lib/dashboard/schema";
+import type { SurveyData, SurveyMealRow } from "@/lib/dashboard/schema";
 import {
   DIRECTIONAL_THRESHOLD,
-  MEAL_ROWS,
-  MEAL_ROW_LABELS,
+  SLOT_ROWS,
+  SLOT_ROW_LABELS,
   SKIP_ACTIONS,
   SKIP_ACTION_LABELS,
   isDirectional,
   percentOf,
-  type MealRow,
   type SkipAction,
+  type SlotRow,
 } from "@/lib/dashboard/types";
 
 function clamp(value: number, min: number, max: number): number {
@@ -38,70 +38,176 @@ export const DAY_DEMAND_INDEX: Record<Day, number> = (() => {
   return normalized;
 })();
 
+/**
+ * How a heatmap cell's number was produced:
+ * - `measured`: used the survey's own per-day row value directly (no day index).
+ * - `assumed-shape`: day-level data was missing, so a survey share (slot-only
+ *   or pooled day average) was multiplied by the assumed day-of-week index.
+ * - `no-data`: the survey has no row/answers for this cell — never a sample value.
+ */
+export type HeatmapProvenance = "measured" | "assumed-shape" | "no-data";
+
 export interface HeatmapCell {
   day: Day;
-  meal: MealRow;
-  /** Estimated Swiggy share of all students for this day + meal (survey meal share × day index). */
+  slot: SlotRow;
+  provenance: HeatmapProvenance;
+  /** Displayed Swiggy share (whole %), or null for no-data cells. */
   percent: number | null;
-  /** Survey share for the meal row before the day-index assumption. */
+  /** Survey share before any day-index assumption (null for no-data). */
   surveyPercent: number | null;
   swiggyCount: number;
-  /** Respondents who answered the ordered-outside row for this meal. */
+  /** Answers behind the survey share (0 for no-data). */
   n: number;
   directional: boolean;
+  /** Survey meal row backing this cell, when one exists. */
+  rowId: string | null;
+  rowLabel: string | null;
+  /** The day-index multiplier, applied only to assumed-shape cells. */
+  dayIndexApplied: number | null;
 }
 
 export interface HeatmapModel {
   days: readonly Day[];
-  meals: readonly MealRow[];
+  slots: readonly SlotRow[];
   dayIndex: Record<Day, number>;
-  /** cells[dayIndex][mealIndex] */
+  /** cells[dayIndex][slotIndex] */
   cells: HeatmapCell[][];
   maxPercent: number;
   minPercent: number;
-  /** True when at least one survey row has answers. */
+  /** True when at least one cell is measured or assumed-shape. */
   hasData: boolean;
   directionalThreshold: number;
+  counts: { measured: number; assumedShape: number; noData: number };
 }
 
 /**
- * Heatmap of estimated Swiggy demand by day × meal. Meal-level shares come
- * straight from the survey's ordered-outside grid (each with its n); the
- * day-of-week spread is an explicit assumption (DAY_DEMAND_INDEX, mean 1.0).
+ * Heatmap of Swiggy demand by day × meal slot.
+ * - Wherever the survey has a per-day meal row, its Swiggy share is used directly.
+ * - The day-of-week index assumption is applied only to cells whose day-level
+ *   data is missing (a slot-only row, or days absent from a slot's day rows),
+ *   and those cells are marked `assumed-shape`.
+ * - Cells with no survey answers stay `no-data`, never a sample value.
  */
 export function buildHeatmap(survey: SurveyData): HeatmapModel {
-  const mealShares = MEAL_ROWS.map((meal) => {
-    const summary = survey.orderedOutside.byMeal[meal];
-    return {
-      meal,
-      n: summary.n,
-      swiggyCount: summary.counts.swiggy,
-      surveyPercent: percentOf(summary.counts.swiggy, summary.n),
-      rawFraction: summary.n > 0 ? summary.counts.swiggy / summary.n : null,
-    };
-  });
-
+  const rows = survey.rows;
+  const counts = { measured: 0, assumedShape: 0, noData: 0 };
   let maxPercent = 0;
   let minPercent = 100;
   let hasData = false;
+
+  const track = (percent: number) => {
+    hasData = true;
+    maxPercent = Math.max(maxPercent, percent);
+    minPercent = Math.min(minPercent, percent);
+  };
+
   const cells: HeatmapCell[][] = DAYS.map((day) =>
-    mealShares.map(({ meal, n, swiggyCount, surveyPercent, rawFraction }) => {
-      let percent: number | null = null;
-      if (rawFraction !== null) {
-        hasData = true;
-        percent = clamp(Math.round(rawFraction * 100 * DAY_DEMAND_INDEX[day]), 0, 100);
-        maxPercent = Math.max(maxPercent, percent);
-        minPercent = Math.min(minPercent, percent);
-      }
-      return {
-        day,
-        meal,
-        percent,
-        surveyPercent,
-        swiggyCount,
-        n,
-        directional: isDirectional(n),
+    SLOT_ROWS.map((slot) => {
+      const dayRow = rows.find(
+        (row): row is SurveyMealRow & { day: Day } =>
+          row.day !== null && row.day === day && row.slot === slot,
+      );
+      const slotOnly = rows.find((row) => row.day === null && row.slot === slot);
+
+      const noData = (row?: SurveyMealRow): HeatmapCell => {
+        counts.noData += 1;
+        return {
+          day,
+          slot,
+          provenance: "no-data",
+          percent: null,
+          surveyPercent: null,
+          swiggyCount: 0,
+          n: 0,
+          directional: false,
+          rowId: row?.id ?? null,
+          rowLabel: row?.label ?? null,
+          dayIndexApplied: null,
+        };
       };
+
+      // 1. Per-day survey row with answers: use the measured value directly.
+      if (dayRow && dayRow.orderedOutside.n > 0) {
+        const n = dayRow.orderedOutside.n;
+        const swiggyCount = dayRow.orderedOutside.counts.swiggy;
+        const percent = percentOf(swiggyCount, n);
+        if (percent !== null) {
+          counts.measured += 1;
+          track(percent);
+          return {
+            day,
+            slot,
+            provenance: "measured",
+            percent,
+            surveyPercent: percent,
+            swiggyCount,
+            n,
+            directional: isDirectional(n),
+            rowId: dayRow.id,
+            rowLabel: dayRow.label,
+            dayIndexApplied: null,
+          };
+        }
+      }
+
+      // An explicit per-day row with no answers stays no-data (do not assume).
+      if (dayRow) return noData(dayRow);
+
+      // 2. Missing day-level data: apply the day-index assumption and mark it.
+      // Prefer a legacy slot-only row (e.g. "Dinner"); otherwise pool the
+      // measured day rows for the same slot as the base shape.
+      const slotOnlyBase =
+        slotOnly && slotOnly.orderedOutside.n > 0
+          ? {
+              n: slotOnly.orderedOutside.n,
+              swiggyCount: slotOnly.orderedOutside.counts.swiggy,
+              rowId: slotOnly.id,
+              rowLabel: slotOnly.label,
+            }
+          : null;
+      const base = slotOnlyBase ?? (() => {
+        const measuredRows = rows.filter(
+          (row) =>
+            row.day !== null &&
+            row.slot === slot &&
+            row.orderedOutside.n > 0,
+        );
+        if (measuredRows.length === 0) return null;
+        const n = measuredRows.reduce((total, row) => total + row.orderedOutside.n, 0);
+        const swiggyCount = measuredRows.reduce(
+          (total, row) => total + row.orderedOutside.counts.swiggy,
+          0,
+        );
+        return { n, swiggyCount, rowId: null, rowLabel: null };
+      })();
+
+      if (base && base.n > 0) {
+        const surveyPercent = percentOf(base.swiggyCount, base.n);
+        const dayIndex = DAY_DEMAND_INDEX[day];
+        const percent = clamp(
+          Math.round(((base.swiggyCount / base.n) * 100) * dayIndex),
+          0,
+          100,
+        );
+        counts.assumedShape += 1;
+        track(percent);
+        return {
+          day,
+          slot,
+          provenance: "assumed-shape",
+          percent,
+          surveyPercent,
+          swiggyCount: base.swiggyCount,
+          n: base.n,
+          directional: isDirectional(base.n),
+          rowId: base.rowId,
+          rowLabel: base.rowLabel,
+          dayIndexApplied: dayIndex,
+        };
+      }
+
+      // 3. No survey data for this cell at all.
+      return noData(slotOnly);
     }),
   );
 
@@ -111,13 +217,14 @@ export function buildHeatmap(survey: SurveyData): HeatmapModel {
   }
   return {
     days: DAYS,
-    meals: MEAL_ROWS,
+    slots: SLOT_ROWS,
     dayIndex: DAY_DEMAND_INDEX,
     cells,
     maxPercent,
     minPercent,
     hasData,
     directionalThreshold: DIRECTIONAL_THRESHOLD,
+    counts,
   };
 }
 
@@ -186,8 +293,23 @@ export interface ImpactModel {
   stages: FunnelStage[];
   /** Orders per week driven by the nudge funnel before the incrementality assumption. */
   drivenOrdersPerWeek: number;
+  /** Current share of nudge conversions assumed to have ordered on Swiggy anyway (100 − incrementality). */
+  anywayRatePercent: number;
   /** drivenOrdersPerWeek × incrementality. */
   incrementalOrdersPerWeek: number;
+  /**
+   * “Would have ordered on Swiggy anyway” rate (%) among nudge conversions at
+   * which incremental orders hit zero:
+   *   incremental = driven × (1 − anyway / 100)
+   * so the linear readout is 100% whenever the funnel drives any orders
+   * (every conversion would have to be an order the student would have placed
+   * anyway). Null when driven = 0.
+   */
+  breakEvenAnywayPercent: number | null;
+  /** Percentage points between the assumed anyway rate and break-even (null when driven = 0). */
+  anywayHeadroomPts: number | null;
+  /** Incremental orders removed by +1 percentage point of “would have ordered anyway” (driven / 100). */
+  ordersLostPerAnywayPoint: number;
   baseline: BaselineView;
   /** baseline orders + incremental orders; null when the survey baseline is unavailable. */
   totalOrdersPerWeek: number | null;
@@ -208,7 +330,9 @@ export function computeImpact(survey: SurveyData, inputs: ImpactInputs): ImpactM
   const opened = nudged * clamp(inputs.openRate, 0, 100) / 100;
   const staged = opened * clamp(inputs.stageRate, 0, 100) / 100;
   const ordered = staged * clamp(inputs.convertRate, 0, 100) / 100;
-  const incrementalOrdersPerWeek = ordered * clamp(inputs.incrementality, 0, 100) / 100;
+  const incrementality = clamp(inputs.incrementality, 0, 100);
+  const anywayRatePercent = 100 - incrementality;
+  const incrementalOrdersPerWeek = ordered * incrementality / 100;
 
   const stage = (
     id: FunnelStage["id"],
@@ -246,7 +370,11 @@ export function computeImpact(survey: SurveyData, inputs: ImpactInputs): ImpactM
     highRiskMealsPerWeek,
     stages,
     drivenOrdersPerWeek: ordered,
+    anywayRatePercent,
     incrementalOrdersPerWeek,
+    breakEvenAnywayPercent: ordered > 0 ? 100 : null,
+    anywayHeadroomPts: ordered > 0 ? incrementality : null,
+    ordersLostPerAnywayPoint: ordered > 0 ? ordered / 100 : 0,
     baseline: {
       sharePercent: baselineShare,
       swiggyCount: skip.counts.ordered_swiggy,
@@ -354,21 +482,51 @@ export interface SurveyShare {
   directional: boolean;
 }
 
-export interface MealSwiggyShare {
-  meal: MealRow;
+/** One individual meal row from a survey grid (or a slot-only legacy row). */
+export interface MealSurveyView {
+  id: string;
   label: string;
+  /** Compact title like “Tue dinner · Lauki Kofta + Roti” or “Dinner”. */
+  shortLabel: string;
+  day: Day | null;
+  slot: SlotRow;
+  dish: string | null;
+  rating: number | null;
+  ratingN: number;
+  ratingDirectional: boolean;
+  /** Swiggy share among ordered-outside answers for this meal. */
   swiggyShare: number | null;
   swiggyCount: number;
+  /** Swiggy + another app + local shop (ordered outside, not “didn't order”). */
+  outsideCount: number;
+  outsideShare: number | null;
+  outsideN: number;
+  outsideDirectional: boolean;
+}
+
+export interface RatedGroupView {
+  role: "lowest" | "highest";
+  label: string;
+  meals: MealSurveyView[];
+  /** Simple mean of the selected meals' average ratings. */
+  averageRating: number | null;
+  /** Pooled outside-order answers across the selected meals. */
+  outsideCount: number;
   n: number;
+  outsideShare: number | null;
+  swiggyShare: number | null;
   directional: boolean;
 }
 
-export interface MealRatingView {
-  meal: MealRow;
-  label: string;
-  average: number | null;
-  n: number;
-  directional: boolean;
+export interface EvidenceComparison {
+  /** False for slot-only surveys or fewer than 6 rated individual meals. */
+  available: boolean;
+  /** Plain-language reason when the comparison cannot be computed. */
+  reason: string | null;
+  lowest: RatedGroupView | null;
+  highest: RatedGroupView | null;
+  dayLevelMealCount: number;
+  slotOnlyRowCount: number;
 }
 
 export interface EvidenceModel {
@@ -379,11 +537,13 @@ export interface EvidenceModel {
   baseline: SurveyShare;
   skipActionDistribution: SurveyShare[];
   topSkipAction: SurveyShare | null;
-  outsideByMeal: MealSwiggyShare[];
-  topSwiggyMeal: MealSwiggyShare | null;
-  ratingsByMeal: MealRatingView[];
-  lowestRatedMeal: MealRatingView | null;
-  highestRatedMeal: MealRatingView | null;
+  /** Individual meal rows in survey order. */
+  meals: MealSurveyView[];
+  lowestRatedMeal: MealSurveyView | null;
+  highestRatedMeal: MealSurveyView | null;
+  topSwiggyMeal: MealSurveyView | null;
+  /** Headline: outside-order % on the 3 lowest-rated vs 3 best-rated individual meals. */
+  comparison: EvidenceComparison;
   overallRating: { average: number | null; n: number };
   quotes: string[];
 }
@@ -403,6 +563,87 @@ function topByShare<T extends { sharePercent: number | null; count?: number }>(i
   return best;
 }
 
+function mealShortLabel(row: Pick<SurveyMealRow, "day" | "slot" | "dish">): string {
+  if (row.day === null) return SLOT_ROW_LABELS[row.slot];
+  const base = `${row.day} ${SLOT_ROW_LABELS[row.slot].toLowerCase()}`;
+  return row.dish ? `${base} · ${row.dish}` : base;
+}
+
+function buildRatedGroup(
+  role: RatedGroupView["role"],
+  label: string,
+  meals: MealSurveyView[],
+): RatedGroupView {
+  const outsideCount = meals.reduce((total, meal) => total + meal.outsideCount, 0);
+  const n = meals.reduce((total, meal) => total + meal.outsideN, 0);
+  const swiggyCount = meals.reduce((total, meal) => total + meal.swiggyCount, 0);
+  const rated = meals.filter((meal): meal is MealSurveyView & { rating: number } => meal.rating !== null);
+  const averageRating =
+    rated.length > 0
+      ? Math.round(
+          (rated.reduce((total, meal) => total + meal.rating, 0) / rated.length) * 100,
+        ) / 100
+      : null;
+  return {
+    role,
+    label,
+    meals,
+    averageRating,
+    outsideCount,
+    n,
+    outsideShare: percentOf(outsideCount, n),
+    swiggyShare: percentOf(swiggyCount, n),
+    directional: isDirectional(n),
+  };
+}
+
+function buildComparison(meals: MealSurveyView[]): EvidenceComparison {
+  const dayLevel = meals.filter((meal) => meal.day !== null);
+  const slotOnlyRowCount = meals.filter((meal) => meal.day === null).length;
+  const base = {
+    dayLevelMealCount: dayLevel.length,
+    slotOnlyRowCount,
+  };
+
+  if (dayLevel.length === 0) {
+    return {
+      ...base,
+      available: false,
+      reason:
+        'This survey\'s rows are slot-only (for example "Dinner"), not individual meals, so the 3 lowest-rated vs 3 best-rated outside-order comparison can\'t be computed. Import a form whose rows are individual meals like "Mon dinner: <dish>".',
+      lowest: null,
+      highest: null,
+    };
+  }
+
+  const rated = dayLevel
+    .map((meal, index) => ({ meal, index }))
+    .filter(({ meal }) => meal.rating !== null);
+  if (rated.length < 6) {
+    return {
+      ...base,
+      available: false,
+      reason: `Need at least 6 rated individual meals to compare the 3 lowest-rated with the 3 best-rated (found ${rated.length}).`,
+      lowest: null,
+      highest: null,
+    };
+  }
+
+  const sorted = [...rated]
+    .sort((a, b) => (a.meal.rating ?? 0) - (b.meal.rating ?? 0) || a.index - b.index)
+    .map(({ meal }) => meal);
+  const lowMeals = sorted.slice(0, 3);
+  const highMeals = sorted.slice(-3).reverse();
+
+  return {
+    ...base,
+    available: true,
+    reason: null,
+    lowest: buildRatedGroup("lowest", "3 lowest-rated meals", lowMeals),
+    highest: buildRatedGroup("highest", "3 best-rated meals", highMeals),
+  };
+}
+
 export function buildEvidence(survey: SurveyData): EvidenceModel {
   const skip = survey.skipAction;
   const skipDirectional = isDirectional(skip.n);
@@ -415,36 +656,45 @@ export function buildEvidence(survey: SurveyData): EvidenceModel {
   }));
   const baselineRow = skipActionDistribution[SKIP_ACTIONS.indexOf("ordered_swiggy" as SkipAction)];
 
-  const outsideByMeal: MealSwiggyShare[] = MEAL_ROWS.map((meal) => {
-    const summary = survey.orderedOutside.byMeal[meal];
+  const meals: MealSurveyView[] = survey.rows.map((row) => {
+    const outsideCounts = row.orderedOutside.counts;
+    const outsideN = row.orderedOutside.n;
+    const outsideCount = outsideCounts.swiggy + outsideCounts.another_app + outsideCounts.local_shop;
     return {
-      meal,
-      label: MEAL_ROW_LABELS[meal],
-      swiggyShare: percentOf(summary.counts.swiggy, summary.n),
-      swiggyCount: summary.counts.swiggy,
-      n: summary.n,
-      directional: isDirectional(summary.n),
+      id: row.id,
+      label: row.label,
+      shortLabel: mealShortLabel(row),
+      day: row.day,
+      slot: row.slot,
+      dish: row.dish,
+      rating: row.ratings.average,
+      ratingN: row.ratings.n,
+      ratingDirectional: isDirectional(row.ratings.n),
+      swiggyShare: percentOf(outsideCounts.swiggy, outsideN),
+      swiggyCount: outsideCounts.swiggy,
+      outsideCount,
+      outsideShare: percentOf(outsideCount, outsideN),
+      outsideN,
+      outsideDirectional: isDirectional(outsideN),
     };
   });
 
-  const ratingsByMeal: MealRatingView[] = MEAL_ROWS.map((meal) => {
-    const summary = survey.ratings.byMeal[meal];
-    return {
-      meal,
-      label: MEAL_ROW_LABELS[meal],
-      average: summary.average,
-      n: summary.n,
-      directional: isDirectional(summary.n),
-    };
-  });
-
-  let lowest: MealRatingView | null = null;
-  let highest: MealRatingView | null = null;
-  for (const row of ratingsByMeal) {
-    if (row.average === null) continue;
-    if (lowest === null || row.average < (lowest.average ?? Infinity)) lowest = row;
-    if (highest === null || row.average > (highest.average ?? -Infinity)) highest = row;
+  let lowest: MealSurveyView | null = null;
+  let highest: MealSurveyView | null = null;
+  for (const meal of meals) {
+    if (meal.rating === null) continue;
+    if (lowest === null || meal.rating < (lowest.rating ?? Infinity)) lowest = meal;
+    if (highest === null || meal.rating > (highest.rating ?? -Infinity)) highest = meal;
   }
+
+  const topSwiggyMeal =
+    topByShare(
+      meals.map((meal) => ({
+        ...meal,
+        sharePercent: meal.swiggyShare,
+        count: meal.swiggyCount,
+      })),
+    ) ?? null;
 
   return {
     respondentCount: survey.respondentCount,
@@ -453,17 +703,11 @@ export function buildEvidence(survey: SurveyData): EvidenceModel {
     baseline: baselineRow,
     skipActionDistribution,
     topSkipAction: topByShare(skipActionDistribution),
-    outsideByMeal,
-    topSwiggyMeal: topByShare(
-      outsideByMeal.map((row) => ({
-        ...row,
-        sharePercent: row.swiggyShare,
-        count: row.swiggyCount,
-      })),
-    ),
-    ratingsByMeal,
+    meals,
     lowestRatedMeal: lowest,
     highestRatedMeal: highest,
+    topSwiggyMeal,
+    comparison: buildComparison(meals),
     overallRating: {
       average: survey.ratings.overall.average,
       n: survey.ratings.overall.n,
