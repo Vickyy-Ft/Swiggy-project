@@ -1,4 +1,9 @@
-import { priceCart, quoteCoupon } from "@/lib/budget/coupons";
+import {
+  DEFAULT_PRICING,
+  priceCart,
+  quoteCoupon,
+  type PricingAssumptions,
+} from "@/lib/budget/coupons";
 import {
   CAMPUS,
   MOCK_COUPONS,
@@ -78,6 +83,8 @@ export interface MockAdapterOptions {
   cart?: Cart | null;
   order?: SimulatedOrder | null;
   trackingStep?: number;
+  /** Prototype pricing assumptions (editable delivery/platform fee + 5% tax). */
+  pricing?: PricingAssumptions;
 }
 
 export interface MockSwiggyAdapter extends SwiggyAdapter {
@@ -91,6 +98,7 @@ export interface MockSwiggyAdapter extends SwiggyAdapter {
  * only drives the clearly-labelled simulated order + tracking demo.
  */
 export function createMockSwiggyAdapter(options: MockAdapterOptions = {}): MockSwiggyAdapter {
+  const pricing = options.pricing ?? DEFAULT_PRICING;
   let cart: Cart | null = options.cart ? clone(options.cart) : null;
   let cartSeq = options.cart ? 2 : 1;
 
@@ -183,7 +191,7 @@ export function createMockSwiggyAdapter(options: MockAdapterOptions = {}): MockS
       }
       const subtotal = cart.items.reduce((sum, line) => sum + line.price * line.quantity, 0);
       const allVeg = cart.items.every((line) => line.isVeg);
-      const quote = quoteCoupon(coupon, subtotal, allVeg);
+      const quote = quoteCoupon(coupon, subtotal, allVeg, pricing);
       if (!quote.applicable) {
         return {
           applied: false,
@@ -196,7 +204,7 @@ export function createMockSwiggyAdapter(options: MockAdapterOptions = {}): MockS
       cart = {
         ...cart,
         coupon: clone(coupon),
-        pricing: priceCart(subtotal, coupon, allVeg),
+        pricing: priceCart(subtotal, coupon, allVeg, pricing),
       };
       return {
         applied: true,
@@ -245,7 +253,7 @@ export function createMockSwiggyAdapter(options: MockAdapterOptions = {}): MockS
       const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
       const allVeg = lines.every((line) => line.isVeg);
       const couponApplicable =
-        keepCoupon && quoteCoupon(keepCoupon, subtotal, allVeg).applicable ? keepCoupon : null;
+        keepCoupon && quoteCoupon(keepCoupon, subtotal, allVeg, pricing).applicable ? keepCoupon : null;
 
       const cartId = cart ? cart.cartId : `mock-cart-${cartSeq++}`;
       const addressId = args.addressId ?? cart?.addressId ?? CAMPUS.addressId;
@@ -256,7 +264,7 @@ export function createMockSwiggyAdapter(options: MockAdapterOptions = {}): MockS
         etaMin: restaurant.etaMin,
         items: lines,
         coupon: couponApplicable ? clone(couponApplicable) : null,
-        pricing: priceCart(subtotal, couponApplicable, allVeg),
+        pricing: priceCart(subtotal, couponApplicable, allVeg, pricing),
         addressId,
       };
       return { cart: clone(cart) };

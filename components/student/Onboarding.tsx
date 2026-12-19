@@ -28,6 +28,7 @@ import { MockOnlyNote, SimBadge, VegMark } from "@/components/student/ui";
 
 interface GridCell {
   name: string;
+  originalName?: string;
   isVeg: boolean;
 }
 type MenuGrid = Record<Day, Record<Slot, GridCell>>;
@@ -37,7 +38,11 @@ function toGrid(menu: WeekMenu): MenuGrid {
   for (const day of DAYS) {
     const dayGrid = {} as Record<Slot, GridCell>;
     for (const slot of SLOTS) {
-      dayGrid[slot] = { name: menu[day][slot].name, isVeg: menu[day][slot].isVeg };
+      dayGrid[slot] = {
+        name: menu[day][slot].name,
+        originalName: menu[day][slot].originalName,
+        isVeg: menu[day][slot].isVeg,
+      };
     }
     grid[day] = dayGrid;
   }
@@ -53,7 +58,11 @@ function gridToMenu(grid: MenuGrid): WeekMenu {
   for (const day of DAYS) {
     const dayMenu = {} as WeekMenu[Day];
     for (const slot of SLOTS) {
-      dayMenu[slot] = makeDish(grid[day][slot].name, grid[day][slot].isVeg);
+      dayMenu[slot] = makeDish(
+        grid[day][slot].name,
+        grid[day][slot].isVeg,
+        grid[day][slot].originalName,
+      );
     }
     menu[day] = dayMenu;
   }
@@ -129,24 +138,29 @@ export function Onboarding() {
   const [block, setBlock] = useState<HostelBlock>(initial.profile.hostelBlock);
   const [capText, setCapText] = useState(String(initial.profile.perMealCap));
   const [budgetText, setBudgetText] = useState(String(initial.profile.monthlyBudget));
+  const [feesText, setFeesText] = useState(String(initial.profile.assumedFees));
   const [diet, setDiet] = useState<DietPreference>(initial.profile.diet);
   const [highProtein, setHighProtein] = useState(initial.profile.highProtein);
   const [grid, setGrid] = useState<MenuGrid>(() => toGrid(initial.menu));
   const [menuSource, setMenuSource] = useState<MenuSource>(initial.menuSource);
   const [uploadNote, setUploadNote] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [parsing, setParsing] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const cap = Number(capText);
   const budget = Number(budgetText);
+  const fees = Number(feesText);
   const capValid = Number.isInteger(cap) && cap >= 60 && cap <= 600;
   const budgetValid = Number.isInteger(budget) && budget >= 500 && budget <= 20000;
+  const feesValid = Number.isInteger(fees) && fees >= 0 && fees <= 100;
   const budgetCoversCap = budgetValid && capValid ? budget >= cap : true;
   const nameValid = name.trim().length > 0;
   const menuComplete = DAYS.every((day) =>
     SLOTS.every((slot) => grid[day][slot].name.trim().length > 0),
   );
-  const canSave = nameValid && capValid && budgetValid && budgetCoversCap && menuComplete;
+  const canSave = nameValid && capValid && budgetValid && feesValid && budgetCoversCap && menuComplete;
 
   const nameError =
     submitted && !nameValid ? "Add a name so the nudge knows who it's for." : undefined;
@@ -158,6 +172,8 @@ export function Onboarding() {
       : submitted && !budgetCoversCap
         ? "The monthly budget should be at least your per-meal cap."
         : undefined;
+  const feesError =
+    submitted && !feesValid ? "Use a whole number between ₹0 and ₹100." : undefined;
 
   const setCell = (day: Day, slot: Slot, patch: Partial<GridCell>) => {
     setGrid((current) => ({
@@ -173,22 +189,71 @@ export function Onboarding() {
     setGrid(gridFromSample());
     setMenuSource("sample");
     setUploadNote(note);
+    setUploadError(null);
+  };
+
+  const fallbackToSample = (file: File, detail: string) => {
+    setGrid(gridFromSample());
+    setMenuSource("upload-fallback");
+    setUploadNote(null);
+    setUploadError(
+      `Couldn't read "${file.name}": ${detail} The sample week was loaded instead so you can still edit and save.`,
+    );
   };
 
   const handleFile = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file) return;
-    /*
-     * M2 replaces this fallback with a call to /api/parse-menu (vision model
-     * -> zod-validated WeekMenu). Offline or on failure we keep the sample
-     * week and say so.
-     */
-    setGrid(gridFromSample());
-    setMenuSource("upload-fallback");
-    setUploadNote(
-      `Photo reading isn't available in this offline build, so the sample week was loaded in place of "${file.name}". Edit any dish below.`,
-    );
+    if (!file || parsing) return;
+
+    setParsing(true);
+    setUploadError(null);
+    setUploadNote("Reading the menu photo with the vision model…");
+
+    void (async () => {
+      try {
+        const body = new FormData();
+        body.append("file", file);
+        const response = await fetch("/api/parse-menu", { method: "POST", body });
+        const payload = (await response.json().catch(() => null)) as
+          | {
+              menu?: WeekMenu;
+              source?: "parsed" | "cached";
+              provider?: string;
+              model?: string;
+              durationMs?: number;
+              cachedAt?: string;
+              error?: string;
+              detail?: string;
+            }
+          | null;
+        if (!response.ok || !payload?.menu) {
+          const reason =
+            payload?.detail || payload?.error || `the menu service returned ${response.status}.`;
+          fallbackToSample(file, reason);
+          return;
+        }
+        const parsed = payload.menu;
+        setGrid(toGrid(parsed));
+        setMenuSource(payload.source === "cached" ? "cached" : "parsed");
+        const secs = payload.durationMs != null ? `${(payload.durationMs / 1000).toFixed(1)} s` : null;
+        const tag =
+          payload.source === "cached"
+            ? `Cached from a real run${payload.provider ? ` · ${payload.provider}` : ""}${payload.model ? ` · ${payload.model}` : ""}${secs ? ` · took ${secs}` : ""}`
+            : `Parsed from photo${payload.provider ? ` · ${payload.provider}` : ""}${payload.model ? ` · ${payload.model}` : ""}${secs ? ` · took ${secs}` : ""}`;
+        setUploadNote(
+          `${tag}. 28 dishes read; check any dish below and tap a veg label to switch it.`,
+        );
+        setUploadError(null);
+      } catch (error) {
+        fallbackToSample(
+          file,
+          error instanceof Error ? error.message : "the request failed before a menu came back.",
+        );
+      } finally {
+        setParsing(false);
+      }
+    })();
   };
 
   const handleSave = () => {
@@ -200,6 +265,7 @@ export function Onboarding() {
       hostelBlock: block,
       perMealCap: cap,
       monthlyBudget: budget,
+      assumedFees: fees,
       diet,
       highProtein,
     };
@@ -293,7 +359,7 @@ export function Onboarding() {
 
           <div className="grid grid-cols-2 gap-3">
             <TextInput
-              label="Per-meal cap (₹)"
+              label="Per-meal cap (₹ to pay)"
               value={capText}
               onChange={setCapText}
               inputMode="numeric"
@@ -308,8 +374,20 @@ export function Onboarding() {
             />
           </div>
           <p className="-mt-2 text-xs leading-relaxed text-muted">
-            A pick can never cost more than your per-meal cap, and never eats into
-            what&apos;s left of the monthly budget.
+            Your cap applies to what you actually pay: item price after coupon, plus the
+            delivery/platform fee below and 5% tax. A pick can never come in above your cap
+            or eat into what&apos;s left of the monthly budget.
+          </p>
+          <TextInput
+            label="Delivery + platform fee (₹) · assumption"
+            value={feesText}
+            onChange={setFeesText}
+            inputMode="numeric"
+            status={feesError ? { type: "error", message: feesError } : undefined}
+          />
+          <p className="-mt-2 text-xs leading-relaxed text-muted">
+            One editable prototype assumption, not real Swiggy pricing. Default ₹15; tax is
+            5% of the discounted food total. Every pick card shows the payable total using it.
           </p>
 
           <fieldset>
@@ -373,11 +451,12 @@ export function Onboarding() {
             <div className="mt-3 grid grid-cols-2 gap-2">
               <button
                 type="button"
+                disabled={parsing}
                 onClick={() => fileRef.current?.click()}
-                className="focus-ring inline-flex items-center justify-center gap-2 rounded-2xl border border-dashed border-brand/50 bg-brand-soft px-3 py-3 text-[13px] font-semibold text-brand-deep transition hover:border-brand"
+                className="focus-ring inline-flex items-center justify-center gap-2 rounded-2xl border border-dashed border-brand/50 bg-brand-soft px-3 py-3 text-[13px] font-semibold text-brand-deep transition hover:border-brand disabled:cursor-wait disabled:opacity-70"
               >
                 <UploadIcon className="h-4 w-4" />
-                Upload menu photo
+                {parsing ? "Reading menu photo…" : "Upload menu photo"}
               </button>
               <button
                 type="button"
@@ -404,6 +483,14 @@ export function Onboarding() {
                 className="mt-2 rounded-xl bg-brand-soft px-3 py-2 text-xs leading-relaxed text-brand-deep"
               >
                 {uploadNote}
+              </p>
+            ) : null}
+            {uploadError ? (
+              <p
+                role="alert"
+                className="mt-2 rounded-xl bg-risk-high-soft px-3 py-2 text-xs leading-relaxed text-risk-high"
+              >
+                {uploadError}
               </p>
             ) : null}
 

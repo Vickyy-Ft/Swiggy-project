@@ -10,8 +10,8 @@ An AI agent reads a hostel mess menu, predicts which meals a student will skip, 
 
 - **M0 — Scaffold + Astryx spike** (`done`): Next.js 16 App Router + TS + Tailwind v4 + zod + vitest; Astryx theme built to CSS and layered with Tailwind; themed Astryx controls verified in browser.
 - **M1 — End-to-end student loop without LLM** (`done`): mock Swiggy adapter + trace, explainable skip model, budget guards, seeded personas, rule-based agent, student screens (onboarding, week grid + rating sheet, tonight nudge + picks, cart + simulated order + tracking + trace panel). Unit tests. Commit.
-- **M2 — LLM layer + real-AI replay**: Gemini + one OpenAI-compatible provider; mess-menu photo → validated menu JSON; agent tool loop and nudge copy; `npm run capture` stores one real run in `data/cache/`; `DEMO_MODE=1` replays cache with a **Cached from a real run** tag; floating demo controls (clock jump, personas, reset, `?presenter=0`).
-- **M3 — Swiggy dashboard + survey**: `/swiggy` with survey-driven Block A heatmap, funnel, incrementality baseline, cost-to-serve batching lever, campus evidence from `data/survey.json`; wide-format Google Forms importer (`npm run import-survey`) + `data/survey.example.csv`; every survey % shows `n` and Directional when `n < 30`. Commit.
+- **M2 — LLM layer + real-AI replay** (`done`): Gemini default + one OpenAI-compatible provider; mess-menu photo → validated `WeekMenu`; guarded LLM tool loop + nudge/card copy; `npm run capture` ran a real Gemini run and saved the menu parse + seeded Aarav scenario to `data/cache/real-ai-run.json`; `DEMO_MODE=1` replays it tagged **Cached from a real run**, everything else falls back to the rule agent. `/api/parse-menu` + `/api/agent`, live-mode fallbacks, 4 new test files (90 tests total).
+- **M3 — Swiggy dashboard + survey** (`next`): `/swiggy` with survey-driven Block A heatmap, funnel, incrementality baseline, cost-to-serve batching lever, campus evidence from `data/survey.json`; wide-format Google Forms importer (`npm run import-survey`) + `data/survey.example.csv`; every survey % shows `n` and Directional when `n < 30`. Commit.
 - **M4 — Polish + delivery**: browser QA with agent-browser, responsive screenshots, console check, README, `docs/DEMO_SCRIPT.md` (including "Not in the real API"), `npm run demo`.
 - **M5 — Live MCP** (only if access is confirmed; not planned otherwise).
 
@@ -20,7 +20,8 @@ An AI agent reads a hostel mess menu, predicts which meals a student will skip, 
 - Next.js 16 App Router, React 19, TypeScript strict, Tailwind v4, zod 4, vitest. No DB/auth. localStorage persistence, JSON fixtures.
 - Astryx (`@astryxdesign/core` + built custom theme in `lib/theme/`) for Theme, Button, TextInput, Switch, Badge; Tailwind for layout and product-specific visuals. CSS layers declared first in `app/globals.css` (`reset, theme, base, astryx-base, astryx-theme, components, utilities`).
 - Swiggy adapter mirrors real Food MCP tools: `search_restaurants`, `search_menu`, `get_restaurant_menu`, `fetch_food_coupons`, `apply_food_coupon`, `update_food_cart`, `get_food_cart`, `track_food_order`, `get_food_delivery_status`. No order or payment tool exists in the interface, runtime allowlist, or mock. Simulated order/tracking lives in a separate mock-only simulator, never an MCP tool.
-- Mock-only extras not in the real API: item `proteinG`, `maxEtaMin` and `minProteinG` search filters, arbitrary `maxPrice` filter. Labelled in UI and README.
+- Mock-only extras not in the real API: item `proteinG`, `maxEtaMin` and `minProteinG` search filters, arbitrary `maxPrice` filter, and the prototype payment assumptions (editable delivery/platform fee, fixed 5% tax). Labelled in UI, README and `docs/DEMO_SCRIPT.md`.
+- Per-meal cap applies to the final payable total after the best coupon, delivery/platform fee and tax — never to item price or subtotal. Monthly budget is charged at the payable total.
 - Real flow ends at cart review. "Place order (simulated)" exists only in mock mode and is clearly labelled; live mode hides it.
 - Every generated number that is not measured is tagged Sample / Assumption / Simulated.
 
@@ -49,11 +50,12 @@ lib/
   state/types.ts, state/reducer.ts, state/store.tsx, state/persistence.ts
   theme/theme.ts, theme/mess-rescue.(css|js|d.ts)  # built Astryx theme
 data/
-  survey.json                              # empty template in repo
+  survey.json                              # M3 aggregated survey (SAMPLE until imported)
   survey.example.csv                       # M3 fake wide-format fixture
-  cache/                                   # M2 captured real-AI run
+  cache/real-ai-run.json                   # captured real Gemini run (committed)
+  mess-menu.jpg, mess-menu.png             # mess board photo
 docs/DEMO_SCRIPT.md, PLAN.md, README.md
-scripts/capture.ts, scripts/import-survey.ts   # M2 / M3
+scripts/capture.ts, scripts/import-survey.ts   # M2 done / M3
 tests/                                     # vitest unit tests
 ```
 
@@ -78,20 +80,29 @@ Weighted, explainable blend of available signals (weights renormalise when a sig
 
 ### Budget (`lib/budget/`)
 
-- Per-meal cap applies to food subtotal (item price, before coupon); monthly budget remaining = `monthlyBudget − spentThisMonth`. Effective cap = `min(perMealCap, remainingBudget − estimated fees guard)`. No pick above cap or above remaining budget.
+- Per-meal cap applies to the **final payable total** after the best applicable coupon, the delivery/platform fee assumption and 5% tax (`fitsBudget({ payable, profile, spentThisMonth })`). `effectiveCap = min(perMealCap, remainingMonthlyBudget)`; monthly remaining = `monthlyBudget − spentThisMonth`. No pick above the payable cap or above remaining budget; the monthly budget is charged at the payable total.
+- Delivery + platform fee is one editable assumption in setup (`profile.assumedFees`, ₹0–100, default ₹15); tax is a fixed 5% assumption on the discounted food subtotal (rounded). Both are labelled as assumptions in the UI.
 - Nudge quota: max 2 nudges per student per week (`MAX_NUDGES_PER_WEEK`, configurable); never nudge a meal twice; only when P(skip) ≥ 0.60.
-- Coupons (mock, 3): `MESS50` ₹50 off min subtotal ₹99; `VEG25` 25% off up to ₹40 on fully veg carts, min ₹79; `FREEDEL` delivery fee waived, min ₹60.
-- Pricing (₹, rounded to whole rupees): `discount` from coupon, `taxes = 5% × (subtotal − discount)`, `deliveryFee = 15` unless waived, `savings = discount + waived delivery`, `toPay = subtotal − discount + deliveryFee + taxes`. All values are sample assumptions.
+- Coupons (mock, 3): `MESS50` ₹50 off min subtotal ₹99; `VEG25` 25% off up to ₹40 on fully veg carts, min ₹79; `FREEDEL` waives the fee assumption, min ₹60.
+- Pricing (₹, rounded to whole rupees): `discount` from coupon, `taxes = 5% × (subtotal − discount)`, `deliveryFee = assumedFees` unless waived, `savings = discount + waived delivery`, `toPay = subtotal − discount + deliveryFee + taxes`. All values are sample assumptions.
 
-### Agent (`lib/agent/rescue.ts`)
+### Agent (`lib/agent/rescue.ts`, `lib/llm/`)
 
+Rule-based agent (offline fallback, runs on the client):
 1. If P(skip) < 0.60, quota reached, or meal already nudged → no nudge.
-2. `search_menu({ query: slot, vegFilter, maxPrice, minProteinG?, maxEtaMin? })`.
-3. Filter defensively (cap, diet, protein, ETA, remaining budget), rank deterministically, pick top 3 with restaurant diversity, each with a one-line reason.
-4. `fetch_food_coupons` → `update_food_cart` (top pick) → `apply_food_coupon` (best applicable) → `get_food_cart`.
+2. `search_menu({ query: slot, maxPrice: effectiveCap + 60, maxEtaMin: 35, vegFilter?, minProteinG? })` (coarse price ceiling gives coupon/fee headroom).
+3. `fetch_food_coupons` for up to 8 candidate kitchens, then filter defensively on diet, protein, ETA, payable total ≤ effective cap and remaining monthly budget; rank deterministically, top 3 with restaurant diversity, each with coupon, payable total and one-line reason.
+4. `update_food_cart` (top pick, qty 1) → `apply_food_coupon` (best applicable) → `get_food_cart`.
 5. Return picks, coupon, savings, monthly budget left, staged cart, full trace.
 
-Every adapter call passes through the tracing wrapper and records tool name, args, short result summary, duration, mode (`simulated`/`live`), ok flag, and source (`rules`/`llm`/`simulation`).
+LLM agent (M2, `lib/llm/`, live mode via `/api/agent`):
+- Provider-agnostic `LlmProvider` with Gemini (`generateContent`, function calling + thought signatures, JSON mode) default and one OpenAI-compatible chat-completions alternative; retries/timeouts; readable `LlmHttpError`.
+- Vision parse: photo → JSON → zod `WeekMenu` (7×4, English names, optional `originalName` only when the photo text is non-English), with photo-transcription comparison for capture.
+- Tool loop: max 8 rounds; exactly 5 allowlisted tools (`search_menu`, `fetch_food_coupons`, `update_food_cart`, `apply_food_coupon`, `get_food_cart`); zod-validated args; any other tool (including order/payment names) rejected without execution; guardrails enforce the same payable cap, diet, ETA, coupon and budget rules, and stage the top pick if the model stalls.
+- Copy: separate JSON-mode call → zod `{nudgeCopy, cardCopy}` built from computed facts only.
+- Cache: `data/cache/real-ai-run.json` keyed by image SHA-256 and canonical scenario fingerprint; `DEMO_MODE=1` replays matching menu/scenario tagged **Cached from a real run** (trace `source: "cache"`), otherwise signals fallback.
+
+Every adapter call passes through the tracing wrapper and records tool name, args, short result summary, duration, mode (`simulated`/`live`), ok flag, and source (`rules`/`llm`/`simulation`/`cache`) + `sourceLabel`.
 
 ### Student state
 
@@ -102,10 +113,17 @@ Every adapter call passes through the tracing wrapper and records tool name, arg
 ## Testing
 
 - `tests/skip-model.test.ts` — monotonicity, thresholds, reasons, feedback effects, diet mismatch, persona triggers.
-- `tests/budget.test.ts` — cap and monthly remaining, nudge quota, coupon quote/pricing.
+- `tests/budget.test.ts` — payable cap, editable fee assumption, monthly remaining, nudge quota, coupon quote/pricing.
 - `tests/menu.test.ts` — menu schema, sample menu shape, fixture counts/ranges.
-- `tests/agent.test.ts` — full agent flow against traced mock adapter, filters, picks, trace order, no-order/no-payment assertions.
-- Browser QA with agent-browser (no jsdom smoke test): student flow and `/swiggy`, console clean, desktop + mobile screenshots.
+- `tests/agent.test.ts` — full rule-agent flow against traced mock adapter, filters, picks, trace order, no-order/no-payment assertions.
+- `tests/llm.test.ts` — config, provider mapping (mocked fetch), retries, tool allowlist, scenario keys, menu parse, cache round-trip/replay, committed capture health.
+- `tests/llm-agent.test.ts` — scripted fake provider: tool loop, payable guardrails, rejected order/payment calls + guardrail completion, eligibility guards, copy errors.
+- `tests/api.test.ts` — `/api/agent` and `/api/parse-menu` in `DEMO_MODE=1` (cached replay labels, fallback signals, validation errors).
+- Browser QA with agent-browser: student flow and later `/swiggy`, console clean, desktop + mobile screenshots.
+
+## Milestone notes
+
+- **M2 capture:** real Gemini `gemini-3.8-flash` run: vision parse of `data/mess-menu.jpg` took ~42 s (2,092 tokens; 28/28 cells match the hand transcription after correcting “Tifin (Vada)”), LLM tool loop + copy for the seeded Aarav Tue-dinner scenario (~6 min with `thinkingBudget: 0`, 6 rounds + copy, 3 picks, Butter Chicken Roll ₹77 to pay with MESS50, 12 trace calls). Demo replay is instant and offline.
 
 ## Assumptions (living list for README)
 

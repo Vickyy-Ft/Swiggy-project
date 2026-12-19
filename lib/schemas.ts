@@ -46,6 +46,7 @@ export const clockSchema: z.ZodType<DemoClock> = z.object({
 export const menuDishSchema: z.ZodType<MenuDish> = z.object({
   id: z.string().min(1),
   name: z.string().trim().min(1),
+  originalName: z.string().trim().min(1).optional(),
   isVeg: z.boolean(),
 });
 
@@ -97,6 +98,7 @@ export const profileSchema: z.ZodType<Profile> = z.object({
   hostelBlock: hostelBlockSchema,
   perMealCap: z.number().int().min(60).max(600),
   monthlyBudget: z.number().int().min(500).max(20000),
+  assumedFees: z.number().int().min(0).max(100),
   diet: z.enum(["veg", "any"]),
   highProtein: z.boolean(),
 });
@@ -228,6 +230,10 @@ export const rescueResultSchema: z.ZodType<RescueResult> = z.object({
         tags: z.array(z.string()),
       }),
       reason: z.string(),
+      payable: z.number().min(0),
+      coupon: couponSchema.nullable(),
+      savings: z.number().min(0),
+      pricing: cartPricingSchema,
     }),
   ),
   coupon: couponSchema.nullable(),

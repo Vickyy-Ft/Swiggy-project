@@ -11,6 +11,7 @@ export function createRescueClient(options: RescueClientOptions = {}): RescueCli
     cart: options.cart ?? null,
     order: options.order ?? null,
     trackingStep: options.trackingStep ?? 0,
+    pricing: options.pricing,
   });
   const traced = traceAdapter(mock, {
     mode: "simulated",

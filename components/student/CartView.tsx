@@ -95,8 +95,8 @@ function CartReview({ cart }: { cart: Cart }) {
         </span>
       </div>
       <p className="mt-2 text-sm leading-relaxed text-muted">
-        The real flow stops here. Check the bill, then run the local simulation to see
-        tracking.
+        The real flow stops here. Check the bill (fee and tax are labelled assumptions),
+        then run the local simulation to see tracking.
       </p>
 
       <div className="mt-4 rounded-2xl border border-line bg-card p-4">
@@ -171,11 +171,17 @@ function CartReview({ cart }: { cart: Cart }) {
           </div>
         ) : null}
         <div className="flex justify-between gap-3">
-          <dt className="text-muted">Delivery fee</dt>
+          <dt className="text-muted">
+            Delivery &amp; platform fee{" "}
+            <span className="text-[10.5px] text-faint">(assumption)</span>
+          </dt>
           <dd className="font-medium tabular-nums text-ink">
             {pricing.deliveryFee === 0 ? (
               <span className="font-semibold text-risk-low">
-                Free <span className="font-normal text-faint line-through">₹15</span>
+                Free{" "}
+                <span className="font-normal text-faint line-through">
+                  {formatRupees(state.profile.assumedFees)}
+                </span>
               </span>
             ) : (
               formatRupees(pricing.deliveryFee)
@@ -183,7 +189,9 @@ function CartReview({ cart }: { cart: Cart }) {
           </dd>
         </div>
         <div className="flex justify-between gap-3">
-          <dt className="text-muted">Taxes (5%)</dt>
+          <dt className="text-muted">
+            Taxes (5%) <span className="text-[10.5px] text-faint">(assumption)</span>
+          </dt>
           <dd className="font-medium tabular-nums text-ink">{formatRupees(pricing.taxes)}</dd>
         </div>
         <div className="flex items-baseline justify-between gap-3 border-t border-dashed border-line-strong pt-2.5">
@@ -215,7 +223,7 @@ function CartReview({ cart }: { cart: Cart }) {
           <span className="text-faint">(was {formatRupees(monthlyLeftBefore)})</span>
         </p>
         <p className="mt-1 text-[11px] leading-snug text-muted">
-          Sample budget. Only a simulated order changes this number.
+          Sample budget, charged at the payable total. Only a simulated order changes this number.
         </p>
       </div>
 

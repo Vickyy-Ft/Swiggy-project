@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "capture": "tsx scripts/capture.ts",
     "demo": "cross-env DEMO_MODE=1 next build && cross-env DEMO_MODE=1 next start"
   },
   "dependencies": {

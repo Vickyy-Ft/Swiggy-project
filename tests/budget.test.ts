@@ -44,25 +44,25 @@ describe("budget caps and monthly remaining", () => {
     expect(estimatedPayableNoCoupon(79)).toBe(79 + 15 + 4);
   });
 
-  it("rejects any item above the per-meal cap even when the monthly budget allows it", () => {
-    const profile = { perMealCap: 120, monthlyBudget: 2500 };
-    expect(fitsBudget({ price: 109, profile, spentThisMonth: 1640 })).toBe(true);
-    expect(fitsBudget({ price: 120, profile, spentThisMonth: 1640 })).toBe(true);
-    expect(fitsBudget({ price: 121, profile, spentThisMonth: 1640 })).toBe(false);
+  it("rejects any item whose payable total exceeds the per-meal cap even when the monthly budget allows it", () => {
+    const profile = { perMealCap: 120, monthlyBudget: 2500, assumedFees: 15 };
+    expect(fitsBudget({ payable: 77, profile, spentThisMonth: 1640 })).toBe(true);
+    expect(fitsBudget({ payable: 120, profile, spentThisMonth: 1640 })).toBe(true);
+    // ₹121 payable does not fit even though it is well under the monthly budget.
+    expect(fitsBudget({ payable: 121, profile, spentThisMonth: 1640 })).toBe(false);
   });
 
-  it("rejects items whose no-coupon payable exceeds what is left this month", () => {
-    const profile = { perMealCap: 200, monthlyBudget: 1000 };
-    // Remaining ₹100: price 81 -> 81 + 15 + 4 = 100 fits; price 82 -> 101 does not.
-    expect(fitsBudget({ price: 80, profile, spentThisMonth: 900 })).toBe(true);
-    expect(fitsBudget({ price: 81, profile, spentThisMonth: 900 })).toBe(true);
-    expect(fitsBudget({ price: 82, profile, spentThisMonth: 900 })).toBe(false);
-    // Remaining ₹80: price keeps going down but fees push past the remainder.
-    expect(fitsBudget({ price: 100, profile, spentThisMonth: 920 })).toBe(false);
-    expect(fitsBudget({ price: 60, profile, spentThisMonth: 920 })).toBe(true);
-    expect(fitsBudget({ price: 63, profile, spentThisMonth: 920 })).toBe(false);
+  it("rejects payables above what is left this month even under the per-meal cap", () => {
+    const profile = { perMealCap: 200, monthlyBudget: 1000, assumedFees: 15 };
+    // Remaining ₹100: payable 100 fits; payable 101 does not.
+    expect(fitsBudget({ payable: 80, profile, spentThisMonth: 900 })).toBe(true);
+    expect(fitsBudget({ payable: 100, profile, spentThisMonth: 900 })).toBe(true);
+    expect(fitsBudget({ payable: 101, profile, spentThisMonth: 900 })).toBe(false);
+    // Remaining ₹80: payable 80 fits; payable 81 does not.
+    expect(fitsBudget({ payable: 80, profile, spentThisMonth: 920 })).toBe(true);
+    expect(fitsBudget({ payable: 81, profile, spentThisMonth: 920 })).toBe(false);
     // Nothing fits once the monthly budget is spent.
-    expect(fitsBudget({ price: 60, profile, spentThisMonth: 1000 })).toBe(false);
+    expect(fitsBudget({ payable: 60, profile, spentThisMonth: 1000 })).toBe(false);
   });
 });
 

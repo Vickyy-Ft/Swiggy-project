@@ -1,3 +1,4 @@
+import type { PricingAssumptions } from "@/lib/budget/coupons";
 import type { Cart, SimulatedOrder, TraceEntry } from "@/lib/types";
 import type { SwiggyAdapter } from "@/lib/swiggy/adapter";
 import type { MockSimulator } from "@/lib/swiggy/mock-types";
@@ -7,6 +8,7 @@ export interface RescueClientOptions {
   cart?: Cart | null;
   order?: SimulatedOrder | null;
   trackingStep?: number;
+  pricing?: PricingAssumptions;
 }
 
 export type TraceFlush = () => TraceEntry[];

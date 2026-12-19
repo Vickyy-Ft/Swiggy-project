@@ -150,7 +150,7 @@ function CalmState({ prediction }: { prediction: SkipPrediction }) {
         <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-muted">
           <li>Only when predicted skip risk is {pctOf(NUDGE_THRESHOLD)}% or higher.</li>
           <li>At most {MAX_NUDGES_PER_WEEK} per student per week, once per meal.</li>
-          <li>Every pick fits the per-meal cap and what&apos;s left of the monthly budget.</li>
+          <li>Every pick&apos;s payable total fits the per-meal cap and what&apos;s left of the monthly budget.</li>
         </ul>
       </div>
 
@@ -352,12 +352,22 @@ function PickCard({
             {pick.item.restaurantName} · ★ {pick.item.rating.toFixed(1)} · {pick.item.etaMin} min
           </span>
         </span>
-        <span className="shrink-0 font-display text-[19px] font-semibold leading-none text-ink">
-          {formatRupees(pick.item.price)}
+        <span className="shrink-0 text-right">
+          <span className="block font-display text-[19px] font-semibold leading-none text-ink">
+            {formatRupees(pick.payable)}
+          </span>
+          <span className="mt-1 block text-[9.5px] font-medium leading-none text-muted">
+            to pay · {formatRupees(pick.item.price)} item
+          </span>
         </span>
       </span>
 
       <span className="mt-2 flex flex-wrap gap-1.5">
+        {pick.coupon ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand-deep">
+            {pick.coupon.code} · save {formatRupees(pick.savings)}
+          </span>
+        ) : null}
         {pick.item.proteinG != null ? (
           <span className="inline-flex items-center gap-1 rounded-full bg-paper px-2 py-0.5 text-[11px] text-muted">
             <span className="font-bold text-ink">{pick.item.proteinG} g</span> protein
@@ -492,14 +502,15 @@ function NudgeCard({ rescue }: { rescue: RescueResult }) {
 
       <div className="mt-5">
         <h2 className="font-display text-lg font-semibold tracking-tight text-ink">
-          {pickCount} {pickCount === 1 ? "pick" : "picks"} under {formatRupees(cap)}
+          {pickCount} {pickCount === 1 ? "pick" : "picks"} under {formatRupees(cap)} to pay
         </h2>
         <p className="mt-0.5 text-xs leading-relaxed text-muted">
-          Best first. Each fits your per-meal cap and what&apos;s left of your monthly budget.
+          Best first. The bold total is what you pay after coupon, delivery/platform fee and
+          5% tax. Each fits your per-meal cap and what&apos;s left of your monthly budget.
         </p>
         <MockOnlyNote>
           Protein grams, ETA limits and filtered searches are mock-only; the real Swiggy menu
-          API doesn&apos;t expose them.
+          API doesn&apos;t expose them. The delivery/platform fee is an editable assumption.
         </MockOnlyNote>
 
         <div className="mt-3 space-y-2.5">
@@ -549,8 +560,8 @@ function NudgeCard({ rescue }: { rescue: RescueResult }) {
             {formatRupees(rescue.budgetLeftAfter)}
           </p>
           <p className="mt-1.5 text-[11px] leading-snug text-muted">
-            {formatRupees(rescue.budgetLeftBefore)} before · {formatRupees(state.profile.monthlyBudget)}{" "}
-            monthly
+            {formatRupees(rescue.budgetLeftBefore)} before, minus {formatRupees(cart?.pricing.toPay ?? 0)}{" "}
+            to pay · {formatRupees(state.profile.monthlyBudget)} monthly
           </p>
         </div>
       </div>

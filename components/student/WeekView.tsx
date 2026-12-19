@@ -230,6 +230,9 @@ export function DishSheet({
               <VegMark isVeg={dish.isVeg} className="mt-1.5" />
               <span>{dish.name}</span>
             </h2>
+            {dish.originalName ? (
+              <p className="mt-1 text-xs text-muted">Menu text: {dish.originalName}</p>
+            ) : null}
           </div>
           <button
             type="button"

@@ -58,8 +58,13 @@ export function messDishId(name: string): string {
   return `mess-${slugify(name)}`;
 }
 
-export function makeDish(name: string, isVeg: boolean): MenuDish {
-  return { id: messDishId(name), name: name.trim(), isVeg };
+export function makeDish(name: string, isVeg: boolean, originalName?: string): MenuDish {
+  const dish: MenuDish = { id: messDishId(name), name: name.trim(), isVeg };
+  const original = originalName?.trim();
+  if (original && original.toLowerCase() !== dish.name.toLowerCase()) {
+    dish.originalName = original;
+  }
+  return dish;
 }
 
 export function buildSampleWeekMenu(): WeekMenu {

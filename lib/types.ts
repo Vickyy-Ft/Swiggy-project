@@ -42,7 +42,10 @@ export function isRating(value: number): value is Rating {
 
 export interface MenuDish {
   id: string;
+  /** English name shown in the app. */
   name: string;
+  /** Original wording when the menu photo was not in English. */
+  originalName?: string;
   isVeg: boolean;
 }
 
@@ -57,9 +60,15 @@ export interface Profile {
   id: string;
   name: string;
   hostelBlock: HostelBlock;
-  /** Food-subtotal cap per rescue meal, in whole rupees. */
+  /**
+   * Maximum the student pays per rescue meal, in whole rupees. This is the
+   * payable total after coupon, delivery/platform fee and tax - not the item
+   * price before fees.
+   */
   perMealCap: number;
   monthlyBudget: number;
+  /** Editable prototype assumption for the delivery + platform fee. */
+  assumedFees: number;
   diet: DietPreference;
   highProtein: boolean;
 }
@@ -270,6 +279,11 @@ export interface TraceEntry {
 export interface RescuePick {
   item: MenuItem;
   reason: string;
+  /** What the student actually pays for this one-item rescue cart. */
+  payable: number;
+  coupon: Coupon | null;
+  savings: number;
+  pricing: CartPricing;
 }
 
 export type CopySource = "rules" | "llm" | "cached";

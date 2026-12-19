@@ -1,8 +1,21 @@
 import type { CartPricing, Coupon, CouponQuote } from "@/lib/types";
 
-/** Sample pricing assumptions (whole rupees). */
-export const DELIVERY_FEE = 15;
-export const TAX_RATE = 0.05;
+/**
+ * Prototype pricing assumptions (whole rupees). The fee is editable in the
+ * student's setup; the 5% tax is fixed sample logic. Neither is real Swiggy
+ * pricing and the live adapter would return real fees with the cart.
+ */
+export interface PricingAssumptions {
+  /** Combined delivery + platform fee in rupees. */
+  deliveryFee: number;
+  taxRate: number;
+}
+
+export const DEFAULT_PRICING: PricingAssumptions = { deliveryFee: 15, taxRate: 0.05 };
+
+/** Backwards-compatible defaults used in fixtures and copy. */
+export const DELIVERY_FEE = DEFAULT_PRICING.deliveryFee;
+export const TAX_RATE = DEFAULT_PRICING.taxRate;
 
 const NOT_APPLICABLE: CouponQuote = {
   applicable: false,
@@ -12,7 +25,12 @@ const NOT_APPLICABLE: CouponQuote = {
 };
 
 /** Quote a coupon against a food subtotal. `allVeg` = every cart item is veg. */
-export function quoteCoupon(coupon: Coupon, subtotal: number, allVeg: boolean): CouponQuote {
+export function quoteCoupon(
+  coupon: Coupon,
+  subtotal: number,
+  allVeg: boolean,
+  assumptions: PricingAssumptions = DEFAULT_PRICING,
+): CouponQuote {
   if (subtotal < coupon.minSubtotal) return NOT_APPLICABLE;
   if (coupon.requiresVeg && !allVeg) return NOT_APPLICABLE;
 
@@ -25,7 +43,7 @@ export function quoteCoupon(coupon: Coupon, subtotal: number, allVeg: boolean): 
   }
 
   const deliveryWaived = coupon.waivesDeliveryFee === true;
-  const savings = discount + (deliveryWaived ? DELIVERY_FEE : 0);
+  const savings = discount + (deliveryWaived ? assumptions.deliveryFee : 0);
   if (discount <= 0 && !deliveryWaived) return NOT_APPLICABLE;
 
   return { applicable: true, discount, deliveryWaived, savings };
@@ -36,14 +54,15 @@ export function priceCart(
   itemSubtotal: number,
   coupon: Coupon | null,
   allVeg: boolean,
+  assumptions: PricingAssumptions = DEFAULT_PRICING,
 ): CartPricing {
-  const quote = coupon ? quoteCoupon(coupon, itemSubtotal, allVeg) : NOT_APPLICABLE;
+  const quote = coupon ? quoteCoupon(coupon, itemSubtotal, allVeg, assumptions) : NOT_APPLICABLE;
   const discount = quote.applicable ? quote.discount : 0;
-  const deliveryFee = quote.applicable && quote.deliveryWaived ? 0 : DELIVERY_FEE;
+  const deliveryFee = quote.applicable && quote.deliveryWaived ? 0 : assumptions.deliveryFee;
   const taxable = Math.max(0, itemSubtotal - discount);
-  const taxes = Math.round(taxable * TAX_RATE);
+  const taxes = Math.round(taxable * assumptions.taxRate);
   const toPay = Math.max(0, itemSubtotal - discount + deliveryFee + taxes);
-  const savings = discount + (quote.applicable && quote.deliveryWaived ? DELIVERY_FEE : 0);
+  const savings = discount + (quote.applicable && quote.deliveryWaived ? assumptions.deliveryFee : 0);
 
   return { itemSubtotal, discount, deliveryFee, taxes, toPay, savings };
 }
@@ -58,9 +77,10 @@ export function chooseBestCoupon(
   coupons: Coupon[],
   subtotal: number,
   allVeg: boolean,
+  assumptions: PricingAssumptions = DEFAULT_PRICING,
 ): BestCoupon | null {
   const ranked = coupons
-    .map((coupon) => ({ coupon, quote: quoteCoupon(coupon, subtotal, allVeg) }))
+    .map((coupon) => ({ coupon, quote: quoteCoupon(coupon, subtotal, allVeg, assumptions) }))
     .filter((entry) => entry.quote.applicable)
     .sort(
       (a, b) =>

@@ -105,24 +105,34 @@ describe("rule-based rescue agent", () => {
     expect(result.aiLabel).toBe("Rule-based · simulated adapter");
     expect(result.clockLabel).toBe("Tue 7:30 PM");
 
-    // Top 3 picks: best first, each from a different kitchen, each within the cap and ETA.
+    // Top 3 picks: best first, each from a different kitchen, each payable within the cap.
     expect(result.picks).toHaveLength(3);
     expect(result.picks.every((pick) => pick.reason.length > 0)).toBe(true);
     for (const pick of result.picks) {
-      expect(pick.item.price).toBeLessThanOrEqual(120);
+      // The cap applies to the payable total (after coupon, fee and tax), not item price.
+      expect(pick.payable).toBeLessThanOrEqual(120);
+      expect(pick.payable).toBe(pick.pricing.toPay);
+      expect(pick.coupon).not.toBeNull();
       expect(pick.item.price).toBeGreaterThanOrEqual(60);
       expect(pick.item.etaMin).toBeLessThanOrEqual(MAX_ETA_MIN);
       expect(
-        fitsBudget({ price: pick.item.price, profile: state.profile, spentThisMonth: state.spentThisMonth }),
+        fitsBudget({ payable: pick.payable, profile: state.profile, spentThisMonth: state.spentThisMonth }),
       ).toBe(true);
-      expect(isCandidateForProfile(pick.item, state.profile, state.spentThisMonth)).toBe(true);
+      expect(
+        isCandidateForProfile(pick.item, state.profile, state.spentThisMonth, pick.payable),
+      ).toBe(true);
     }
     expect(new Set(result.picks.map((pick) => pick.item.restaurantId)).size).toBe(3);
     expect(result.picks.map((pick) => pick.item.name)).toEqual([
       "Butter Chicken Roll",
       "Ghee Masala Dosa",
-      "Crispy Chicken Wrap",
+      "Grilled Chicken Protein Bowl",
     ]);
+    // Grilled Chicken Bowl's item price (₹149) is above the cap but its payable total (₹119) fits.
+    expect(result.picks[2].item.price).toBeGreaterThan(120);
+    expect(result.picks[2].payable).toBe(119);
+    expect(result.picks[0].payable).toBe(77);
+    expect(result.picks[1].payable).toBe(85);
     const scores = result.picks.map((pick) => scoreItem(pick.item, state.profile));
     expect(scores[0]).toBeGreaterThan(scores[1]);
     expect(scores[1]).toBeGreaterThan(scores[2]);
@@ -157,31 +167,36 @@ describe("rule-based rescue agent", () => {
     expect(result.budgetLeftAfter).toBe(783);
     expect(result.budgetLeftAfter).toBe(860 - (result.cart?.pricing.toPay ?? 0));
 
-    // Copy is slot-aware and names the staged coupon.
+    // Copy names the payable total, not the item price.
     expect(result.nudgeCopy).toBe(
-      "Tonight's mess is Lauki Kofta + Roti. Your usual roll under ₹120?",
+      "Tonight's mess is Lauki Kofta + Roti. Your usual roll comes to ₹77 to pay with MESS50, inside your ₹120 cap.",
     );
     expect(result.cardCopy).toBe(
-      "Skip the Lauki Kofta + Roti queue — 3 picks under ₹120, with MESS50 already applied.",
+      "Skip the Lauki Kofta + Roti queue - 3 picks under ₹120 to pay, with MESS50 already applied, including fees and tax.",
     );
 
-    // Trace: exact tool order, args, sequential steps and metadata.
-    expect(outcome.trace).toHaveLength(5);
-    expect(outcome.trace.map((entry) => entry.tool)).toEqual([
-      "search_menu",
-      "fetch_food_coupons",
+    // Trace: search first, coupon fetches, then stage/apply/read; sequential steps and metadata.
+    expect(outcome.trace.length).toBeGreaterThanOrEqual(5);
+    expect(outcome.trace[0].tool).toBe("search_menu");
+    const staging = outcome.trace.slice(-3);
+    expect(staging.map((entry) => entry.tool)).toEqual([
       "update_food_cart",
       "apply_food_coupon",
       "get_food_cart",
     ]);
-    expect(outcome.trace.map((entry) => entry.step)).toEqual([1, 2, 3, 4, 5]);
-    expect(outcome.trace.map((entry) => entry.id)).toEqual([
-      "trace-1",
-      "trace-2",
-      "trace-3",
-      "trace-4",
-      "trace-5",
-    ]);
+    const couponFetches = outcome.trace.slice(1, -3);
+    expect(couponFetches.length).toBeGreaterThanOrEqual(3);
+    expect(couponFetches.every((entry) => entry.tool === "fetch_food_coupons")).toBe(true);
+    expect(couponFetches[0].args).toEqual({
+      restaurantId: "r-rolls-co",
+      addressId: DEMO_ADDRESS_ID,
+    });
+    expect(outcome.trace.map((entry) => entry.step)).toEqual(
+      outcome.trace.map((_, index) => index + 1),
+    );
+    expect(outcome.trace.map((entry) => entry.id)).toEqual(
+      outcome.trace.map((_, index) => `trace-${index + 1}`),
+    );
     expect(result.trace).toEqual(outcome.trace);
     for (const entry of outcome.trace) {
       expect(traceEntrySchema.safeParse(entry).success).toBe(true);
@@ -192,30 +207,27 @@ describe("rule-based rescue agent", () => {
       expect(entry.durationMs).toBeGreaterThanOrEqual(0);
       expect(entry.resultSummary.length).toBeGreaterThan(0);
     }
-    expect(outcome.trace[0].args).toEqual({ query: "dinner", maxPrice: 120, maxEtaMin: 35 });
-    expect(outcome.trace[1].args).toEqual({
-      restaurantId: "r-rolls-co",
-      addressId: DEMO_ADDRESS_ID,
-    });
-    expect(outcome.trace[2].args).toEqual({
+    // Coarse search ceiling includes coupon headroom above the ₹120 payable cap (mock-only maxPrice).
+    expect(outcome.trace[0].args).toEqual({ query: "dinner", maxPrice: 180, maxEtaMin: 35 });
+    expect(staging[0].args).toEqual({
       restaurantId: "r-rolls-co",
       addressId: DEMO_ADDRESS_ID,
       cartItems: [{ menuItemId: "butter-chicken-roll", quantity: 1 }],
     });
-    expect(outcome.trace[3].args).toEqual({
+    expect(staging[1].args).toEqual({
       couponCode: "MESS50",
       addressId: DEMO_ADDRESS_ID,
     });
-    expect(outcome.trace[4].args).toEqual({ addressId: DEMO_ADDRESS_ID });
-    expect(outcome.trace[0].resultSummary).toContain("item");
-    expect(outcome.trace[3].resultSummary).toContain("MESS50");
-    expect(outcome.trace[4].resultSummary).toContain("₹77");
+    expect(staging[2].args).toEqual({ addressId: DEMO_ADDRESS_ID });
+    expect(outcome.trace[0].resultSummary).toContain("items matched");
+    expect(staging[1].resultSummary).toContain("MESS50");
+    expect(staging[2].resultSummary).toContain("₹77");
 
     // The traced buffer was flushed by the agent, so a second flush is empty.
     expect(client.flushTrace()).toEqual([]);
   });
 
-  it("filters Meera's picks to veg, 20 g+ protein and her ₹140 cap at Wed lunch", async () => {
+  it("filters Meera's picks to veg, 20 g+ protein and a ₹140 payable cap at Wed lunch", async () => {
     const { state, outcome } = await runSeed("meera");
 
     expect(outcome.status).toBe("nudged");
@@ -235,23 +247,28 @@ describe("rule-based rescue agent", () => {
       expect(pick.item.isVeg).toBe(true);
       expect(pick.item.proteinG).not.toBeNull();
       expect(pick.item.proteinG ?? 0).toBeGreaterThanOrEqual(HIGH_PROTEIN_MIN_G);
-      expect(pick.item.price).toBeLessThanOrEqual(140);
+      expect(pick.payable).toBeLessThanOrEqual(140);
+      expect(pick.item.price).toBeGreaterThanOrEqual(60);
       expect(pick.item.etaMin).toBeLessThanOrEqual(MAX_ETA_MIN);
       expect(
         fitsBudget({
-          price: pick.item.price,
+          payable: pick.payable,
           profile: state.profile,
           spentThisMonth: state.spentThisMonth,
         }),
       ).toBe(true);
-      expect(isCandidateForProfile(pick.item, state.profile, state.spentThisMonth)).toBe(true);
+      expect(
+        isCandidateForProfile(pick.item, state.profile, state.spentThisMonth, pick.payable),
+      ).toBe(true);
     }
     expect(result.picks.map((pick) => pick.item.name)).toEqual([
       "Paneer Quinoa Bowl",
       "Paneer Tikka Roll",
-      "Peri Peri Paneer Wrap",
+      "Paneer Butter Masala + Roti",
     ]);
-    expect(result.picks[0].reason).toBe("31 g protein — a filling lunch under ₹140");
+    expect(result.picks[0].reason).toBe(
+      "31 g protein · ₹108 to pay after MESS50, under your ₹140 cap",
+    );
 
     expect(result.coupon?.code).toBe("MESS50");
     expect(result.cart?.restaurantId).toBe("r-bowl-theory");
@@ -267,27 +284,30 @@ describe("rule-based rescue agent", () => {
     expect(result.budgetLeftBefore).toBe(1750);
     expect(result.budgetLeftAfter).toBe(1642);
 
-    expect(result.nudgeCopy).toBe("Today's lunch is Cabbage Pulao + Raita. Your usual protein bowl under ₹140?");
-    expect(result.cardCopy).toContain("3 picks under ₹140");
+    expect(result.nudgeCopy).toBe(
+      "Today's lunch is Cabbage Pulao + Raita. Your usual protein bowl comes to ₹108 to pay with MESS50, inside your ₹140 cap.",
+    );
+    expect(result.cardCopy).toContain("3 picks under ₹140 to pay");
     expect(result.cardCopy).toContain("MESS50");
+    expect(result.cardCopy).toContain("including fees and tax");
 
-    expect(outcome.trace.map((entry) => entry.tool)).toEqual([
-      "search_menu",
-      "fetch_food_coupons",
+    expect(outcome.trace[0].tool).toBe("search_menu");
+    expect(outcome.trace.slice(-3).map((entry) => entry.tool)).toEqual([
       "update_food_cart",
       "apply_food_coupon",
       "get_food_cart",
     ]);
+    // Coarse search ceiling is cap + ₹60 mock-only headroom, with veg and protein filters.
     expect(outcome.trace[0].args).toEqual({
       query: "lunch",
-      maxPrice: 140,
+      maxPrice: 200,
       maxEtaMin: 35,
       vegFilter: true,
       minProteinG: 20,
     });
   });
 
-  it("keeps Rohan's picks under his ₹99 cap and applies VEG25 when MESS50 does not qualify", async () => {
+  it("keeps Rohan's picks under his ₹99 payable cap and applies MESS50 to his top pick", async () => {
     const { state, outcome } = await runSeed("rohan");
 
     expect(outcome.status).toBe("nudged");
@@ -302,35 +322,41 @@ describe("rule-based rescue agent", () => {
     expect(result.picks).toHaveLength(3);
     expect(new Set(result.picks.map((pick) => pick.item.restaurantId)).size).toBe(3);
     for (const pick of result.picks) {
-      expect(pick.item.price).toBeLessThanOrEqual(99);
-      expect(isCandidateForProfile(pick.item, state.profile, state.spentThisMonth)).toBe(true);
+      expect(pick.payable).toBeLessThanOrEqual(99);
+      expect(pick.item.price).toBeGreaterThanOrEqual(60);
+      expect(
+        isCandidateForProfile(pick.item, state.profile, state.spentThisMonth, pick.payable),
+      ).toBe(true);
     }
     expect(result.picks.map((pick) => pick.item.name)).toEqual([
+      "Butter Chicken Roll",
       "Ghee Masala Dosa",
-      "Paneer Tikka Roll",
-      "Cheese Masala Maggi",
+      "Crispy Chicken Wrap",
     ]);
 
-    // Top pick is ₹89, so MESS50 (min ₹99) drops out and VEG25 (₹22 off) wins over FREEDEL.
-    expect(result.coupon?.code).toBe("VEG25");
-    expect(result.cart?.restaurantId).toBe("r-ammas-tiffin");
+    // ₹109 roll price is above the ₹99 cap, but ₹77 payable after MESS50 fits.
+    expect(result.coupon?.code).toBe("MESS50");
+    expect(result.cart?.restaurantId).toBe("r-rolls-co");
     expect(result.cart?.pricing).toEqual({
-      itemSubtotal: 89,
-      discount: 22,
+      itemSubtotal: 109,
+      discount: 50,
       deliveryFee: 15,
       taxes: 3,
-      toPay: 85,
-      savings: 22,
+      toPay: 77,
+      savings: 50,
     });
-    expect(result.savings).toBe(22);
+    expect(result.savings).toBe(50);
     expect(result.budgetLeftBefore).toBe(820);
-    expect(result.budgetLeftAfter).toBe(735);
+    expect(result.budgetLeftAfter).toBe(743);
 
     expect(result.cardCopy).toBe(
-      "Skip the Fish Curry + Rice queue — 3 picks under ₹99, with VEG25 already applied.",
+      "Skip the Fish Curry + Rice queue - 3 picks under ₹99 to pay, with MESS50 already applied, including fees and tax.",
     );
-    expect(outcome.trace[0].args).toEqual({ query: "dinner", maxPrice: 99, maxEtaMin: 35 });
-    expect(outcome.trace[3].args).toEqual({ couponCode: "VEG25", addressId: DEMO_ADDRESS_ID });
+    expect(outcome.trace[0].args).toEqual({ query: "dinner", maxPrice: 159, maxEtaMin: 35 });
+    expect(outcome.trace[outcome.trace.length - 2].args).toEqual({
+      couponCode: "MESS50",
+      addressId: DEMO_ADDRESS_ID,
+    });
   });
 });
 
@@ -381,7 +407,7 @@ describe("agent guardrails", () => {
     expect(lowered.outcome.trace).toEqual([]);
   });
 
-  it("returns a no-picks result without calling coupon or cart tools when nothing fits the cap", async () => {
+  it("returns a no-picks result without calling cart or coupon-apply tools when nothing fits the cap", async () => {
     const base = createSeedState("aarav");
     const { outcome } = await runSeed("aarav", {
       profile: { ...base.profile, perMealCap: 10 },
@@ -403,12 +429,16 @@ describe("agent guardrails", () => {
       "Tonight's mess is Lauki Kofta + Roti. Nothing fits your ₹10 cap right now.",
     );
     expect(result.cardCopy).toBe(
-      "No rescue fits under ₹10 right now. Raise your per-meal cap in setup or skip the rescue.",
+      "No rescue fits under ₹10 payable right now. Raise your per-meal cap or fee assumption in setup, or skip the rescue.",
     );
-    expect(outcome.trace.map((entry) => entry.tool)).toEqual(["search_menu"]);
+    expect(outcome.trace[0].tool).toBe("search_menu");
     expect(outcome.trace[0].step).toBe(1);
-    expect(outcome.trace[0].args).toEqual({ query: "dinner", maxPrice: 10, maxEtaMin: 35 });
-    expect(outcome.trace[0].resultSummary).toBe("0 items matched the filters");
+    expect(outcome.trace[0].args).toEqual({ query: "dinner", maxPrice: 70, maxEtaMin: 35 });
+    expect(outcome.trace[0].resultSummary).toContain("items matched");
+    // Cheap items exist under the coarse search ceiling, but none has a payable total under ₹10.
+    expect(outcome.trace.slice(1).every((entry) => entry.tool === "fetch_food_coupons")).toBe(true);
+    expect(outcome.trace.map((entry) => entry.tool)).not.toContain("update_food_cart");
+    expect(outcome.trace.map((entry) => entry.tool)).not.toContain("apply_food_coupon");
     expect(result.trace).toEqual(outcome.trace);
   });
 
@@ -423,14 +453,14 @@ describe("agent guardrails", () => {
     expect(tight.outcome.result).not.toBeNull();
     if (!tight.outcome.result) return;
     expect(effectiveMealCap(tight.args.profile, tight.args.spentThisMonth)).toBe(100);
-    expect(tight.outcome.trace[0].args).toEqual({ query: "dinner", maxPrice: 100, maxEtaMin: 35 });
+    expect(tight.outcome.trace[0].args).toEqual({ query: "dinner", maxPrice: 160, maxEtaMin: 35 });
     expect(tight.outcome.result.picks).toHaveLength(3);
     for (const pick of tight.outcome.result.picks) {
-      expect(pick.item.price).toBeLessThanOrEqual(100);
-      // Conservative no-coupon payable must still fit in the remaining budget.
+      expect(pick.payable).toBeLessThanOrEqual(100);
+      // Payable total after coupon, fee and tax must still fit the remaining budget.
       expect(
         fitsBudget({
-          price: pick.item.price,
+          payable: pick.payable,
           profile: tight.args.profile,
           spentThisMonth: tight.args.spentThisMonth,
         }),
@@ -440,57 +470,60 @@ describe("agent guardrails", () => {
     expect(tight.outcome.result.budgetLeftAfter).toBe(
       100 - (tight.outcome.result.cart?.pricing.toPay ?? 0),
     );
-    expect(tight.outcome.result.budgetLeftAfter).toBeGreaterThanOrEqual(0);
+    expect(tight.outcome.result.budgetLeftAfter).toBe(23);
 
-    // Remaining ₹60 (cap ₹60): no dinner item with a no-coupon payable <= 60, so no picks.
+    // Remaining ₹60 -> effective cap ₹60; no payable total fits, so no picks and no staging.
     const exhausted = await runSeed("aarav", {
       profile: { ...base.profile, monthlyBudget: 1700 },
       spentThisMonth: 1640,
     });
     expect(exhausted.outcome.status).toBe("no-picks");
     expect(exhausted.outcome.result?.picks).toEqual([]);
-    expect(exhausted.outcome.trace.map((entry) => entry.tool)).toEqual(["search_menu"]);
+    expect(exhausted.outcome.trace[0].tool).toBe("search_menu");
+    expect(exhausted.outcome.trace.map((entry) => entry.tool)).not.toContain("update_food_cart");
     expect(exhausted.outcome.trace[0].args).toEqual({
       query: "dinner",
-      maxPrice: 60,
+      maxPrice: 120,
       maxEtaMin: 35,
     });
   });
 });
 
 describe("search args and defensive pick selection", () => {
-  it("builds profile-aware search args and lets the monthly remainder lower maxPrice", () => {
+  it("builds profile-aware search args with mock-only coupon headroom and monthly-remainder ceiling", () => {
     const { profile: aarav } = createSeedState("aarav");
     const { profile: meera } = createSeedState("meera");
     const { profile: rohan } = createSeedState("rohan");
 
+    // maxPrice is a coarse mock-only ceiling: effective payable cap + ₹60 coupon headroom.
     expect(buildSearchArgs(aarav, 1640, "dinner")).toEqual({
       query: "dinner",
-      maxPrice: 120,
+      maxPrice: 180,
       maxEtaMin: 35,
     });
     expect(buildSearchArgs(meera, 1250, "lunch")).toEqual({
       query: "lunch",
-      maxPrice: 140,
+      maxPrice: 200,
       maxEtaMin: 35,
       vegFilter: true,
       minProteinG: 20,
     });
     expect(buildSearchArgs(rohan, 980, "dinner")).toEqual({
       query: "dinner",
-      maxPrice: 99,
+      maxPrice: 159,
       maxEtaMin: 35,
     });
     expect(buildSearchArgs(aarav, 2400, "dinner")).toEqual({
       query: "dinner",
-      maxPrice: 100,
+      maxPrice: 160,
       maxEtaMin: 35,
     });
   });
 
-  it("filters out over-cap, off-diet, low-protein, slow and missing-protein items defensively", () => {
+  it("filters out over-cap payables, off-diet, low-protein, slow and missing-protein items defensively", () => {
     const { profile: meera } = createSeedState("meera");
     const spent = 1250;
+    // With no coupons, payable = price + ₹15 fee + 5% tax, so ₹120+ items exceed the ₹140 cap.
     const candidates: MenuItem[] = [
       makeItem({ id: "ok-cheap", restaurantId: "r-a", price: 99, proteinG: 21, rating: 4.4 }),
       makeItem({ id: "too-pricey", restaurantId: "r-b", price: 141, proteinG: 30, rating: 4.9 }),
@@ -498,9 +531,9 @@ describe("search args and defensive pick selection", () => {
       makeItem({ id: "low-protein", restaurantId: "r-d", price: 99, proteinG: 19, rating: 4.9 }),
       makeItem({ id: "null-protein", restaurantId: "r-e", price: 99, proteinG: null, rating: 4.9 }),
       makeItem({ id: "too-slow", restaurantId: "r-f", etaMin: 36, price: 99, proteinG: 30, rating: 4.9 }),
-      makeItem({ id: "same-kitchen-top", restaurantId: "r-a", price: 120, proteinG: 28, rating: 4.8 }),
-      makeItem({ id: "r-b-valid", restaurantId: "r-b", price: 120, proteinG: 24, rating: 4.5 }),
-      makeItem({ id: "r-c-valid", restaurantId: "r-c", price: 130, proteinG: 22, rating: 4.3 }),
+      makeItem({ id: "same-kitchen-top", restaurantId: "r-a", price: 115, proteinG: 28, rating: 4.8 }),
+      makeItem({ id: "r-b-valid", restaurantId: "r-b", price: 110, proteinG: 24, rating: 4.5 }),
+      makeItem({ id: "r-c-valid", restaurantId: "r-c", price: 118, proteinG: 22, rating: 4.3 }),
     ];
 
     const picks = selectPicks(candidates, meera, spent);
@@ -512,7 +545,9 @@ describe("search args and defensive pick selection", () => {
       expect(picks.map((pick) => pick.item.id)).not.toContain(excluded);
     }
     for (const pick of picks) {
-      expect(isCandidateForProfile(pick.item, meera, spent)).toBe(true);
+      expect(pick.payable).toBeLessThanOrEqual(140);
+      expect(pick.payable).toBe(pick.pricing.toPay);
+      expect(isCandidateForProfile(pick.item, meera, spent, pick.payable)).toBe(true);
       expect(pick.reason.length).toBeGreaterThan(0);
     }
     const scores = picks.map((pick) => scoreItem(pick.item, meera));
@@ -537,7 +572,7 @@ describe("search args and defensive pick selection", () => {
     const anyPicks = selectPicks(
       [
         makeItem({ id: "non-veg-ok", restaurantId: "r-x", isVeg: false, price: 99, proteinG: null }),
-        makeItem({ id: "non-veg-ok-2", restaurantId: "r-y", isVeg: false, price: 109, proteinG: 12 }),
+        makeItem({ id: "non-veg-ok-2", restaurantId: "r-y", isVeg: false, price: 100, proteinG: 12 }),
       ],
       aarav,
       1640,

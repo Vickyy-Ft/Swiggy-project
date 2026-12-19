@@ -12,19 +12,21 @@ import {
   type ReactNode,
 } from "react";
 import { restagePick, runRescueAgent } from "@/lib/agent/rescue";
-import { canSendNudge } from "@/lib/budget/budget";
+import { canSendNudge, pricingForProfile } from "@/lib/budget/budget";
 import { formatClock, mealKey, slotForMinutes } from "@/lib/format";
-import type { SeedPersonaId } from "@/lib/seed/personas";
+import { getPersonaSeed, type SeedPersonaId } from "@/lib/seed/personas";
 import { predictMealSkip } from "@/lib/skip/model";
 import { loadState, saveState } from "@/lib/state/persistence";
 import { appReducer } from "@/lib/state/reducer";
 import { createSeedState } from "@/lib/state/seed";
 import type { Action, RescueState, Screen } from "@/lib/state/types";
+import { rescueResultSchema } from "@/lib/schemas";
 import type {
   DemoClock,
   MenuSource,
   Profile,
   Rating,
+  RescueResult,
   SkipFeedback,
   SkipPrediction,
   Slot,
@@ -95,11 +97,13 @@ export function RescueProvider({ children }: { children: ReactNode }) {
         cart: saved.cart,
         order: saved.order,
         trackingStep: saved.trackingStep,
+        pricing: pricingForProfile(saved.profile),
       });
       dispatch({ type: "HYDRATE", state: saved });
     } else {
-      clientRef.current = createRescueClient();
-      dispatch({ type: "HYDRATE", state: createSeedState("aarav", "tonight") });
+      const seeded = createSeedState("aarav", "tonight");
+      clientRef.current = createRescueClient({ pricing: pricingForProfile(seeded.profile) });
+      dispatch({ type: "HYDRATE", state: seeded });
     }
   }, []);
 
@@ -153,7 +157,7 @@ export function RescueProvider({ children }: { children: ReactNode }) {
 
     void (async () => {
       try {
-        const outcome = await runRescueAgent({
+        const requestBody = {
           profile: state.profile,
           menu: state.menu,
           ratings: state.ratings,
@@ -165,19 +169,55 @@ export function RescueProvider({ children }: { children: ReactNode }) {
           clockLabel: formatClock(state.clock),
           nudgesThisWeek: state.nudgesThisWeek,
           nudgedMeals: state.nudgedMeals,
-          traced: client.traced,
-        });
+        };
+        let rescue: RescueResult | null = null;
+        let trace: TraceEntry[] = [];
+
+        // Prefer the server agent: cached real-AI replay in DEMO_MODE, or the
+        // live LLM tool loop when configured. Any failure falls through to the
+        // local rule-based agent (labelled simulated).
+        try {
+          const response = await fetch("/api/agent", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(requestBody),
+          });
+          const payload = (await response.json().catch(() => null)) as {
+            source?: string;
+            result?: unknown;
+          } | null;
+          if (
+            response.ok &&
+            payload &&
+            (payload.source === "cached" || payload.source === "live") &&
+            payload.result
+          ) {
+            const validated = rescueResultSchema.safeParse(payload.result);
+            if (validated.success) {
+              rescue = validated.data;
+              trace = validated.data.trace;
+            }
+          }
+        } catch {
+          /* server unreachable/offline: the local rule-based agent handles it */
+        }
+
+        if (!rescue) {
+          const outcome = await runRescueAgent({ ...requestBody, traced: client.traced });
+          if (outcome.status === "nudged" || outcome.status === "no-picks") {
+            rescue = outcome.result;
+            trace = outcome.trace;
+          }
+        }
+
         if (generation !== generationRef.current) return;
-        if (
-          (outcome.status === "nudged" || outcome.status === "no-picks") &&
-          outcome.result
-        ) {
+        if (rescue) {
           dispatch({
             type: "NUDGE_READY",
             mealKey: key,
-            status: outcome.status,
-            rescue: outcome.result,
-            trace: outcome.trace,
+            status: rescue.picks.length === 0 ? "no-picks" : "nudged",
+            rescue,
+            trace,
           });
         }
       } catch (error) {
@@ -194,11 +234,11 @@ export function RescueProvider({ children }: { children: ReactNode }) {
     })();
   }, [state, livePrediction]);
 
-  const resetClient = useCallback(() => {
+  const resetClient = useCallback((pricing?: ReturnType<typeof pricingForProfile>) => {
     generationRef.current += 1;
     runningRef.current.clear();
     advancingRef.current = false;
-    clientRef.current = createRescueClient();
+    clientRef.current = createRescueClient(pricing ? { pricing } : {});
     setAgentRunningMeal(null);
     setSwapBusyIndex(null);
   }, []);
@@ -213,7 +253,7 @@ export function RescueProvider({ children }: { children: ReactNode }) {
 
   const saveSetup = useCallback(
     (input: SaveSetupInput) => {
-      resetClient();
+      resetClient(pricingForProfile(input.profile));
       dispatch({
         type: "SAVE_SETUP",
         profile: input.profile,
@@ -255,7 +295,7 @@ export function RescueProvider({ children }: { children: ReactNode }) {
 
       setSwapBusyIndex(index);
       try {
-        const outcome = await restagePick(client.traced, pick);
+        const outcome = await restagePick(client.traced, pick, pricingForProfile(state.profile));
         if (generation !== generationRef.current) return;
         if (outcome.cart) {
           dispatch({
@@ -349,7 +389,7 @@ export function RescueProvider({ children }: { children: ReactNode }) {
 
   const resetPersona = useCallback(
     (personaId: SeedPersonaId) => {
-      resetClient();
+      resetClient(pricingForProfile(getPersonaSeed(personaId).profile));
       dispatch({ type: "RESET_PERSONA", personaId, screen: "tonight" });
     },
     [resetClient],

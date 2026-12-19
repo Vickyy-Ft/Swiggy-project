@@ -1,4 +1,8 @@
-import { DELIVERY_FEE, TAX_RATE } from "@/lib/budget/coupons";
+import {
+  DEFAULT_PRICING,
+  priceCart,
+  type PricingAssumptions,
+} from "@/lib/budget/coupons";
 import { NUDGE_THRESHOLD } from "@/lib/skip/model";
 import type { Profile } from "@/lib/types";
 
@@ -11,7 +15,7 @@ export function remainingBudget(monthlyBudget: number, spentThisMonth: number): 
 
 /**
  * Per-meal cap can never exceed what is left of the monthly budget.
- * Applies to the food subtotal before coupons.
+ * The cap is compared with the payable total (after coupon, fee and tax).
  */
 export function effectiveMealCap(
   profile: Pick<Profile, "perMealCap" | "monthlyBudget">,
@@ -20,23 +24,44 @@ export function effectiveMealCap(
   return Math.max(0, Math.min(profile.perMealCap, remainingBudget(profile.monthlyBudget, spentThisMonth)));
 }
 
+/** Pricing assumptions for a student profile (fee is the editable fee). */
+export function pricingForProfile(
+  profile: Pick<Profile, "assumedFees">,
+): PricingAssumptions {
+  return { deliveryFee: Math.max(0, profile.assumedFees), taxRate: DEFAULT_PRICING.taxRate };
+}
+
 /** Conservative no-coupon payable estimate used to keep monthly budget safe. */
-export function estimatedPayableNoCoupon(price: number): number {
-  return price + DELIVERY_FEE + Math.round(price * TAX_RATE);
+export function estimatedPayableNoCoupon(
+  price: number,
+  assumptions: PricingAssumptions = DEFAULT_PRICING,
+): number {
+  const taxes = Math.round(price * assumptions.taxRate);
+  return price + assumptions.deliveryFee + taxes;
 }
 
 export interface CandidateBudgetCheck {
-  price: number;
-  profile: Pick<Profile, "perMealCap" | "monthlyBudget">;
+  /** What the student pays after coupon, delivery/platform fee and tax. */
+  payable: number;
+  profile: Pick<Profile, "perMealCap" | "monthlyBudget" | "assumedFees">;
   spentThisMonth: number;
 }
 
 /** Hard guard used on every candidate before it can become a pick. */
-export function fitsBudget({ price, profile, spentThisMonth }: CandidateBudgetCheck): boolean {
+export function fitsBudget({ payable, profile, spentThisMonth }: CandidateBudgetCheck): boolean {
   const remaining = remainingBudget(profile.monthlyBudget, spentThisMonth);
-  if (price > profile.perMealCap) return false;
-  if (price > remaining) return false;
-  return estimatedPayableNoCoupon(price) <= remaining;
+  const cap = effectiveMealCap(profile, spentThisMonth);
+  return payable <= cap && payable <= remaining;
+}
+
+/** Payable for a one-item cart with an optional coupon, using the profile's fee. */
+export function payableForItem(
+  price: number,
+  coupon: Parameters<typeof priceCart>[1],
+  isVeg: boolean,
+  profile: Pick<Profile, "assumedFees">,
+): number {
+  return priceCart(price, coupon, isVeg, pricingForProfile(profile)).toPay;
 }
 
 export type NudgeBlockReason = "ok" | "below-threshold" | "quota-reached" | "already-nudged";
