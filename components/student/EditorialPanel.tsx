@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { PERSONA_SEEDS } from "@/lib/seed/personas";
 import { useRescue } from "@/lib/state/store";
 import { formatClock } from "@/lib/format";
-import { BrandMark, ShieldIcon } from "@/components/student/icons";
+import { ArrowUpRightIcon, BrandMark, ShieldIcon } from "@/components/student/icons";
 
 const STEPS = [
   {
@@ -135,6 +136,13 @@ export function EditorialPanel() {
             Built with Next.js, Astryx and a mock Swiggy Food MCP adapter. Use the demo
             controls to jump between students.
           </p>
+          <Link
+            href="/swiggy"
+            className="focus-ring mt-1.5 inline-flex w-fit items-center gap-1.5 rounded-full border border-line bg-card px-3 py-1.5 text-[11px] font-semibold text-ink transition hover:border-line-strong"
+          >
+            Open the Swiggy-side dashboard
+            <ArrowUpRightIcon className="h-3 w-3" />
+          </Link>
         </footer>
       </div>
     </section>

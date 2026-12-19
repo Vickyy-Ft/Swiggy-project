@@ -180,3 +180,11 @@ export function ArrowLeftIcon(props: IconProps) {
     </Svg>
   );
 }
+
+export function ArrowUpRightIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M7 17 17 7M8.5 7H17v8.5" />
+    </Svg>
+  );
+}

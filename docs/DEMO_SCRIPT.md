@@ -9,7 +9,7 @@
 1. `npm run demo` (builds and serves with `DEMO_MODE=1`; offline, no keys needed). Open `http://localhost:3000/?presenter=0`.
 2. Use a fresh profile: DevTools → Application → Local Storage → clear `mess-rescue:state:*`, or click **Reset persona** in the Demo pill on a clean run. Without `?presenter=0`, the Demo pill is visible at bottom-left on desktop.
 3. Have `data/mess-menu.jpg` handy for the photo-upload beat.
-4. Optional backup: `http://localhost:3000/swiggy` in a second tab, so a reload never breaks the flow.
+4. Optional backup: `http://localhost:3000/swiggy` in a second tab, so a reload never breaks the flow. If the survey is still collecting, the dashboard shows **SAMPLE SURVEY** from `data/survey.example.csv` — say that out loud. Once real responses exist, run `npm run import-survey -- <google-forms.csv>` (writes `data/survey.json`) and reload `/swiggy`.
 5. Do **not** rely on network. Do not show `.env`.
 
 ## Beat sheet
@@ -51,14 +51,14 @@
 
 ### 1:15–1:50 — Swiggy side: `/swiggy` dashboard (M3)
 
-> Fill in exact click/scroll moments against the built dashboard; keep the labels visible.
-
-- Open `/swiggy` (or switch tabs).
-- **Demand heatmap:** day × meal slot skip/order demand — "where and when students skip the mess and order in." Say the data source tag out loud: **SAMPLE** if no survey import has run, or the imported `data/survey.json` with its sample size.
-- **Nudge funnel:** move one slider and read the live change in nudged → cart → orders. **Say:** "Every number tied to the survey shows **n**; below n = 30 it's badged **Directional**, not significant."
-- **Impact calculator:** change an assumption (e.g. redemption or average order value) and state that these are assumptions, not measured lift.
-- **Batching lever:** show how grouping nearby orders lowers cost-to-serve; call it a what-if, not a Swiggy claim.
-- **Campus evidence card:** quotes/percentages from the survey (`data/survey.json`) with n and Directional badges; if still on the fixture, say "this is sample data" plainly.
+- Open `/swiggy` (↗ in the student phone header, the “Open the Swiggy-side dashboard” link in the left panel, or the direct URL). Point at the persistent **SIMULATED DATA** badge and the **Evidence source** card in the hero: it names `data/survey.example.csv`, badges **SAMPLE SURVEY** and says it is a fake fixture until `npm run import-survey` writes `data/survey.json`. **Say:** “Every survey figure here comes with its sample size n, and while the real form is still collecting, this is the fake 10-respondent fixture, clearly labelled SAMPLE.”
+- **KPI row:** 10 respondents · baseline **40%** on skipped nights (n=10, Directional) · weakest mess meal **Dinner 1.90/5** (n=10) · peak Swiggy demand **Dinner 50%** (n=10).
+- **01 Demand map:** 7 days × 4 meals; point at cells carrying `n=9` / `n=10` and **Directional**. **Say:** “The meal shares come from the survey question ‘where did you order from on nights you ordered outside the mess?’. The day-of-week spread is a labelled assumption (index mean ×1.00).” Modelled peak: **Saturday Dinner 61%** (survey share 50% × 1.26).
+- **02 Campus evidence:** dark baseline card **40%** (4 of 10 · n=10 · Directional); skip-night behaviour bars **Ordered on Swiggy 40%**, another app 20%, local shop 20%, Maggi/snacks 10%, skipped 10%, each with n and Directional; weakest meal **Dinner 1.90/5** (n=10) and peak Swiggy share **Dinner 50%** (n=10); tap **Next quote** once (e.g. “Dinner is the one meal I can't do…”). **Say:** “With n=10 every row is badged Directional — not statistically significant — and that badge disappears only when a row has n ≥ 30.”
+- **03 Nudge funnel & impact calculator:** drag or keyboard the **Nudge coverage** slider from **60% → 70%** (two ArrowRight presses). Read the live change: *Nudged* **10,080 → 11,760**, *Orders converted* 776 → 906, **Incremental orders +543 → +634/wk** (**+8.1% → +9.4% vs baseline**), **Incremental GMV ₹86,930 → ₹1,01,418/wk**, **Orders with Mess Rescue 7,263 → 7,354/wk**. **Say:** “Only the baseline share and its n come from the survey. Every funnel rate, the 2,000-student scope, 28 meals a week, incrementality and ₹160 average order value are labelled assumptions — this is a calculator, not measured lift.”
+- **04 Batching lever:** point at the what-if defaults — 45% of nudge-driven orders batched, 3 orders/trip, **₹35 per trip + ₹6 per extra stop**: **543 trips vs 776 solo** (233 fewer), **₹20,413 vs ₹27,166/week**, **Weekly delivery saving ₹6,753** (~25% lower cost-to-serve). Optionally nudge *Orders per batched trip* to 4 and watch it fall further. **Say:** “This is a planning what-if with invented trip costs — not Swiggy cost-to-serve data.”
+- **Read me:** “What's measured, what's assumed” — survey ratings/outside-ordering/skip action/quotes vs modelled assumptions vs deliberately absent (real Swiggy orders, payments, accounts, live MCP). Footer: **Prototype, not affiliated with Swiggy.**
+- *(If the real survey has been imported before the demo: say “Imported from `<file>` on `<date>`”, point at **Imported survey**, and show a row that now has n ≥ 30 and no Directional badge.)*
 
 ### 1:50–2:00 — Close
 
@@ -76,7 +76,8 @@ These are prototype assumptions or mock-only fields. They are labelled in the UI
 - **Coupons** — three fictional sample coupons (`MESS50`, `VEG25`, `FREEDEL`) served by the mock adapter.
 - **Restaurants, menus, ratings, students and histories** — fictional fixtures (10 restaurants, 64 items).
 - **LLM tools** — only the 5 allowed tools exist: `search_menu`, `fetch_food_coupons`, `update_food_cart`, `apply_food_coupon`, `get_food_cart`. There is **no order, confirmation, checkout or payment tool** anywhere. The LLM in live mode still talks only to the mock Swiggy adapter (`mode: "simulated"`); live MCP is not built.
-- **Demo cache** — `data/cache/real-ai-run.json` holds one real Gemini run (`gemini-3.8-flash`): vision parse of `data/mess-menu.jpg` (28/28 cells matched the transcription; typo "Tifin (Vada)" is what the board prints) and the LLM agent loop for the seeded Aarav Tuesday-dinner scenario. Anything outside that exact photo/scenario replays from rules and is labelled simulated.
+- **Demo cache** — `data/cache/real-ai-run.json` holds one real Gemini run (`gemini-3.8-flash`): vision parse of `data/mess-menu.jpg` (28/28 cells match the transcription; typo "Tifin (Vada)" is what the board prints) and the LLM agent loop for the seeded Aarav Tuesday-dinner scenario. Anything outside that exact photo/scenario replays from rules and is labelled simulated.
+- **Dashboard assumptions (not Swiggy data)** — day-of-week demand index (Mon 0.86 … Sat 1.26, mean 1.00); 2,000 students in scope; 28 mess meals/student/week; 30% high-risk; 60% nudge coverage; 55% open; 40% stage a cart; 35% convert; 70% incremental; ₹160 AOV; 45% of orders batched at 3 per trip; ₹35 per delivery trip and ₹6 per extra stop. All are sliders or labelled assumptions on `/swiggy`. Only the baseline Swiggy share, meal ratings, ordered-outside shares, skip-night action split and quotes come from the survey — and each survey percentage shows its `n` (Directional when n < 30).
 
 ## Reset between takes
 

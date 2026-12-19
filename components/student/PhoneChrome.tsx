@@ -1,11 +1,13 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { SLOT_LABELS } from "@/lib/types";
 import { formatClock } from "@/lib/format";
 import { useRescue } from "@/lib/state/store";
 import type { Screen } from "@/lib/state/types";
 import {
+  ArrowUpRightIcon,
   BagIcon,
   BellIcon,
   BrandMark,
@@ -56,6 +58,14 @@ export function AppHeader() {
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
         <SimBadge />
+        <Link
+          href="/swiggy"
+          aria-label="Swiggy-side dashboard"
+          title="Swiggy-side dashboard"
+          className="focus-ring grid h-8 w-8 place-items-center rounded-full border border-line bg-card text-ink transition hover:border-line-strong"
+        >
+          <ArrowUpRightIcon className="h-3.5 w-3.5" />
+        </Link>
         <button
           type="button"
           onClick={() => startOnboarding("edit")}

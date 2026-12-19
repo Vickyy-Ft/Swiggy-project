@@ -5,7 +5,7 @@
 
 An AI agent reads a hostel mess menu, predicts which meals a student is likely to skip, and nudges a budget-fit rescue order from Swiggy — then stops at cart review (or a clearly labelled local simulation).
 
-**Status:** Milestone 2 of 5 — the student loop runs end to end with a real LLM layer (Gemini default + one OpenAI-compatible provider): vision menu parsing, a guarded tool-calling agent and generated nudge copy. `npm run capture` recorded a real run into `data/cache/real-ai-run.json`; `DEMO_MODE=1` replays it tagged **Cached from a real run** with rule-based fallback everywhere else. The Swiggy-side dashboard + survey importer (M3) and final polish (M4) are next. Live MCP (M5) stays out of scope unless access is confirmed. See [PLAN.md](./PLAN.md).
+**Status:** Milestone 3 of 5 — the student loop runs end to end with a real LLM layer (Gemini default + one OpenAI-compatible provider): vision menu parsing, a guarded tool-calling agent and generated nudge copy, replayed offline in `DEMO_MODE=1` from a real captured run. The Swiggy-side dashboard now lives at `/swiggy` (demand heatmap, nudge funnel & impact calculator, batching cost-to-serve lever, campus evidence) with a wide-format Google Forms survey importer (`npm run import-survey`); it shows the fake `data/survey.example.csv` fixture labelled **SAMPLE** until real responses are imported into `data/survey.json`. Final polish (M4) is next. Live MCP (M5) stays out of scope unless access is confirmed. See [PLAN.md](./PLAN.md).
 
 ## Run it
 
@@ -21,17 +21,18 @@ npm run dev
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Next.js dev server at http://localhost:3000 |
-| `npm run test` | Vitest unit tests (7 files, 90 tests) |
+| `npm run test` | Vitest unit tests (8 files, 115 tests) |
 | `npm run test:watch` | Vitest in watch mode |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint |
 | `npm run build` | Production build |
 | `npm run demo` | Builds and starts production with `DEMO_MODE=1` (offline replay, no keys) |
 | `npm run capture` | Runs the real LLM once (needs a key in `.env`): vision-parses `data/mess-menu.jpg`, runs the LLM tool loop for the seeded Aarav Tuesday-dinner scenario against the mock adapter, writes `data/cache/real-ai-run.json`, and prints the parsed menu, photo match, provider/model and elapsed time |
+| `npm run import-survey -- <csv>` | Parses a wide-format Google Forms CSV (one row per respondent, grids as `Question [Breakfast]` etc.), prints the summary with `n` per share, and writes `data/survey.json` (use `--out <file>` to write elsewhere). Hard-errors non-zero listing every unmapped column or bad cell and writes nothing |
 
 **Environment:** copy `.env.example` to `.env` (gitignored; never commit real keys). `DEMO_MODE=1` needs no keys and makes no network calls. For live LLM calls set `DEMO_MODE=0` with `GEMINI_API_KEY` (default provider `gemini`, model `gemini-3.8-flash`) or `LLM_PROVIDER=openai-compatible` with `OPENAI_COMPAT_API_KEY` / `OPENAI_COMPAT_BASE_URL` / `OPENAI_COMPAT_MODEL`. Optional: `LLM_TIMEOUT_MS` (default 120000) and `GEMINI_THINKING_BUDGET` (`0` keeps Gemini Flash fast; the capture uses a 180 s timeout and 2 retries). Keys are read only in server route handlers and scripts — never sent to the browser.
 
-Open `http://localhost:3000/?presenter=0` to hide the floating **Demo** pill for a clean presentation.
+Open `http://localhost:3000/?presenter=0` to hide the floating **Demo** pill for a clean presentation. Open `http://localhost:3000/swiggy` (↗ button in the phone header, the left-panel dashboard link, or the link inside Demo controls) for the Swiggy-side dashboard.
 
 ### What runs where
 
@@ -56,8 +57,26 @@ Open `http://localhost:3000/?presenter=0` to hide the floating **Demo** pill for
    - **Rohan** · Fri 8:00 PM dinner → nudged (68%), cap ₹99. Top pick Butter Chicken Roll is ₹109 before coupon but **₹77 to pay** with MESS50, so it fits the ₹99 payable cap. (Rule-based agent, labelled simulated.)
    - **New student** opens onboarding; **Reset persona** / **Edit setup** restores or edits the active profile.
 9. **Reload.** State persists in `localStorage` (`mess-rescue:state:v1`), validated with zod. A corrupt entry falls back to the Aarav seed.
+10. **Swiggy side.** Open `/swiggy` (the ↗ dashboard button in the student phone header, the “Open the Swiggy-side dashboard” link in the left panel / Demo controls, or the direct URL; the dashboard header’s **Student app** link comes back). It loads in a second, server-rendered with `force-dynamic`:
+    - Until a real import exists, every survey figure comes from the fake `data/survey.example.csv` fixture and is labelled **SAMPLE** / **Sample survey**; the **Evidence source** card names the file and says so.
+    - **Demand map (01):** 7 days × 4 meals. Meal shares are from the survey's ordered-outside grid; the day-of-week index (mean ×1.00) is a labelled assumption. Each cell shows its modelled percent, survey `n` and **Directional** when `n < 30`; the default fixture peaks at **Saturday Dinner 61%** (survey share 50%, n=10).
+    - **Campus evidence (02):** the skip-night baseline **40%** (4 of 10 → n=10, Directional), the skip-night action breakdown (Ordered on Swiggy 40%, another app 20%, local shop 20%, Maggi/snacks 10%, skipped 10%, each with n and Directional), weakest meal **Dinner 1.90/5** (n=10), peak Swiggy share **Dinner 50%** (n=10) and an 8-quote carousel (**Next quote**). With the fixture every row is Directional because n < 30.
+    - **Nudge funnel & impact (03):** move **Nudge coverage** from 60% → 70% and watch *Nudged* go 10,080 → 11,760, incremental orders +543 → +634/wk, orders with Mess Rescue 7,263 → 7,354 and incremental GMV ₹86,930 → ₹1,01,418/wk. Only the baseline share (40%, n=10, Directional) is from the survey; every rate, the 2,000-student scope, 28 meals/student/week, incrementality and ₹160 AOV are labelled assumptions.
+    - **Batching lever (04):** default what-if with 45% of nudge-driven orders batched at 3 orders/trip, ₹35/trip and ₹6 per extra stop: 776 solo trips → 543 batched trips a week, ₹27,166 → ₹20,413, saving **₹6,753/week** (~25% lower cost-to-serve). Call it a what-if; costs are invented.
+    - **Read me:** what's measured vs assumed vs deliberately absent; footer **Prototype, not affiliated with Swiggy.**
+    - After the real survey closes: `npm run import-survey -- path/to/google-forms.csv` writes `data/survey.json`; `/swiggy` switches the source badge to **Imported survey**, shows the real respondent count and only drops **Directional** when that row's `n ≥ 30`.
 
-## What works now (M2)
+## What works now (M3)
+
+- **Swiggy dashboard (`/swiggy`, `force-dynamic`)** — four cards plus a read-me, server-rendered from `lib/dashboard/load.ts`:
+  - **Demand map** — 7 days × 4 meals heatmap: survey Swiggy share from the ordered-outside grid multiplied by a normalised day-of-week demand index (mean ×1.00, labelled assumption). Every cell shows a percent, the survey `n` for its meal row and a **Directional** badge when `n < 30`; rows with no answers render `—`, never 0%. Modelled peak is called out with its survey share and `n`.
+  - **Campus evidence** — skip-night baseline share (survey skip-action column) shown as a large dark stat with count/n/Directional, skip-action distribution bars, weakest rated meal, peak Swiggy share, and a quote carousel (**Next quote**). Every survey percentage carries its `n` pill and **Directional** when `n < 30`.
+  - **Nudge funnel & impact calculator** — sliders for students in scope, high-risk share, nudge coverage, open / stage / convert rates, incremental share and AOV. Shows the weekly funnel, baseline orders (from the survey Swiggy share × high-risk meals), incremental orders/week, incremental GMV/week and 4-week month, modelled orders with Mess Rescue, and lift vs baseline. Only the baseline share is survey data; all rates are labelled **Assumption** / **Not measured lift**.
+  - **Batching cost-to-serve lever** — what-if sliders for share of nudge-driven orders batched and orders per batched trip; shows trips/week, trips saved, cost per order, weekly saving, and trips/cost bars. Trip cost assumptions (₹35 per trip + ₹6 per extra stop) are labelled assumptions; base volume is the funnel's modelled orders/week before the incrementality discount.
+  - **Read me** — “What's measured, what's assumed”: survey items vs modelled assumptions vs deliberately absent (no real Swiggy orders, payments, accounts or live MCP).
+  - **Source states** — `data/survey.json` if present (keeps **SAMPLE** if its `source` is `"sample"`, otherwise **Imported survey**, with import date and respondent count); otherwise parses `data/survey.example.csv` labelled **SAMPLE**; corrupt/missing data renders a clear error card with the reason and fix. `app/swiggy/loading.tsx` provides a loading skeleton. Links both ways: the student phone header has an ↗ dashboard button (plus links in the left editorial panel and Demo controls), and the dashboard header’s **Student app** link returns to `/`.
+- **Survey importer (`npm run import-survey -- <csv>`)** — reads a wide-format Google Forms export: one row per respondent, one column per question, grid questions as one column per row with the row label in square brackets. Matches headers by pattern (not exact text), accepts reworded/reordered headers, ignores known metadata columns (Timestamp, Roll number, Name, Email, …), normalises answer wording, skips blank optional cells, and requires the ratings grid (Breakfast/Lunch/Snacks/Dinner), the ordered-outside grid (Swiggy / another app / local shop / didn't order), the skip-night multiple-choice question and optionally one free-text quote column. Unknown columns, duplicate rows, missing grid rows, malformed quotes and unexpected cell values are hard errors (exit 1) listing every column/cell problem; nothing is written on failure. `data/survey.example.csv` is a 10-respondent fake export used for the SAMPLE fallback.
+- **Survey data model (`lib/dashboard/`)** — `csv.ts` (RFC 4180 reader: quoted fields with commas, CRLF, BOM), `survey.ts` (header classifier, cell parsers, aggregation, `SurveyImportError`), `schema.ts` (zod `SurveyData` v1), `model.ts` (heatmap, impact funnel, batching, evidence builders), `load.ts` (server loader), `types.ts` (meal rows, skip actions, `DIRECTIONAL_THRESHOLD = 30`, `percentOf`).
 
 - **Onboarding** — name, hostel block A/B/C, per-meal cap (₹60–600, applied to the final payable total), monthly budget (₹500–20,000, must cover the cap), editable delivery + platform fee assumption (₹0–100, default ₹15), veg / any, high-protein toggle, editable 7-day × 4-slot mess menu. **Upload menu photo** posts to `/api/parse-menu`: in `DEMO_MODE=1` it replays the captured real vision parse of `data/mess-menu.jpg` (28 dishes, typo-for-typo as printed) and labels it **Cached from a real run**; any failure shows the exact reason and loads the sample week with a visible fallback note. English dish names only; non-English cells keep `originalName`, shown in the dish sheet.
 - **This week** — 7 days × 4 meal slots colour-coded by skip risk (green / amber / red), with the reasons on each cell. Tap a dish to open the rating sheet: rate 1–5 stars or clear the rating. Changes recalculate predictions and can cross the 60% nudge threshold live.
@@ -84,7 +103,7 @@ Open `http://localhost:3000/?presenter=0` to hide the floating **Demo** pill for
 | **Tracking** | Simulated locally; `track_food_order` / `get_food_delivery_status` respond from the mock order record. |
 | **Skip prediction** | A transparent weighted heuristic (`lib/skip/model.ts`), not trained ML. Ratings, skip history, day/slot prior and tonight's feedback drive it. |
 | **Personas & histories** | Fictional seeded students (Aarav, Meera, Rohan) with made-up ratings and skip histories. |
-| **Swiggy dashboard (`/swiggy`)** | Not built yet (M3): demand heatmap, nudge funnel/impact calculator, batching lever and survey-driven evidence, plus the wide-format survey importer. |
+| **Swiggy dashboard (`/swiggy`)** | Built (M3): server-rendered from `data/survey.json` or the fake `data/survey.example.csv` fixture (**SAMPLE**). Modelled assumptions (day-of-week index, funnel rates, 2,000 students, AOV, incrementality, batching shares and trip costs) are labelled; no real Swiggy demand, GMV or cost-to-serve data is used. |
 | **Storage / auth** | Browser `localStorage` + two stateless server routes. No database, accounts or analytics. |
 | **Pricing assumptions** | The delivery/platform fee is an editable whole-rupee assumption (default ₹15, not real Swiggy pricing); tax is a fixed 5% assumption rounded on the discounted food subtotal. |
 
@@ -147,6 +166,22 @@ Weighted, explainable blend; weights renormalise when a signal is absent:
 - The 7:30 PM "demo clock" is a seeded scenario time (Tue dinner), not the wall clock. Switching personas resets to that persona's trigger meal.
 - `localStorage` can be cleared at any time; there is no server-side state. `.env` is the only place for real keys, and it is gitignored.
 
+### Swiggy dashboard assumptions (`/swiggy`)
+
+- **Survey fixture:** `data/survey.example.csv` holds 10 invented respondents. `data/survey.json` does not exist until `npm run import-survey -- <csv>` is run; until then `/swiggy` parses the fixture and labels everything **SAMPLE**. Any imported file other than the example fixture is marked `imported` and badged **Imported survey**.
+- **Small samples:** every survey percentage is rendered with its `n` (answers to that question/cell) and a **Directional** badge when `n < 30`. With the 10-respondent fixture, every survey row is Directional.
+- **Day-of-week demand index (assumption, mean 1.00):** Mon 0.86, Tue 0.90, Wed 0.92, Thu 0.96, Fri 1.14, Sat 1.26, Sun 1.16. Heatmap cell = survey Swiggy share for the meal × day index, rounded to a whole percent. The day index is not survey data.
+- **Funnel defaults (assumptions):** 2,000 hostel students in scope, 28 mess meals per student per week, 30% high-risk → 16,800 high-risk meals/week; 60% nudge coverage → 10,080 nudged; 55% open → 5,544; 40% stage a cart → 2,218; 35% convert → 776 nudge-driven orders/week; 70% incremental → +543 incremental orders/week at ₹160 AOV → ₹86,930/week (4-week month ₹3,47,720); baseline orders = high-risk meals × survey Swiggy baseline share (40%, n=10, Directional) = 6,720/week. Only the baseline share comes from survey answers.
+- **Batching defaults (what-if assumptions):** 45% of nudge-driven orders batched, 3 orders per batched trip, ₹35 per delivery trip and ₹6 per extra stop. Everything is computed from the funnel's nudge-driven orders/week (before the incrementality discount); default 776 orders → 543 trips vs 776 solo, ₹20,413 vs ₹27,166/week, saving ₹6,753/week. Not Swiggy cost-to-serve data.
+
+## Survey import (Google Forms CSV)
+
+1. In Google Forms, open **Responses → Link to Sheets**, then **File → Download → Comma-separated values (.csv, current sheet)**.
+2. Run `npm run import-survey -- path/to/responses.csv`. Add `--out path/to/survey.json` to write somewhere other than `data/survey.json`.
+3. The importer expects one row per respondent and one column per question. Grid questions appear as one column per row with the row label in square brackets: a meal ratings grid (`… [Breakfast]`, `[Lunch]`, `[Snacks]`, `[Dinner]`, values 1–5) and an ordered-outside grid for the same four meals (Swiggy / another app / local shop / didn't order). It also needs the multiple-choice “On nights you skipped the mess, what did you do?” column and accepts one optional free-text quote column. Headers are matched by pattern and wording variants are normalised; known Google Forms metadata columns (Timestamp, Roll number, Name, Email, etc.) are ignored.
+4. If any header cannot be mapped or any cell value is unexpected, the command exits non-zero, prints every offending column/cell (row, column, value) and writes nothing. Fix the sheet/CSV and re-run.
+5. On success it writes `data/survey.json` (`SurveyData` v1, validated with zod). Reload `/swiggy`: the source card shows **Imported survey** with the file and date, and rows with `n ≥ 30` lose their **Directional** badge.
+
 ## Not in the real Swiggy API (mock-only fields)
 
 The adapter mirrors the real Swiggy Food MCP tool names, but these pieces are **mock-only simulations of an API gap** and are labelled as such in the UI (protein and ETA chips say "mock only"; the nudge card carries a **MOCK ONLY** note):
@@ -159,7 +194,7 @@ The adapter mirrors the real Swiggy Food MCP tool names, but these pieces are **
 
 ## Tests & QA
 
-`npm run test` runs 90 Vitest tests in Node:
+`npm run test` runs 115 Vitest tests in 8 files in Node:
 
 - `tests/skip-model.test.ts` — weights, risk thresholds, rating monotonicity, unrated fallback, feedback effects and history reversals, diet-mismatch floor, persona triggers.
 - `tests/budget.test.ts` — remaining budget, effective payable cap, purchase guard boundaries, nudge eligibility/quota, coupon quotes, pricing, editable fee assumption, best-coupon tie-break.
@@ -168,20 +203,24 @@ The adapter mirrors the real Swiggy Food MCP tool names, but these pieces are **
 - `tests/llm.test.ts` — config defaults/overrides, provider request/response mapping for Gemini (tools, thought signatures, usage) and OpenAI-compatible (network mocked), retry/error details, tool allowlist (5 tools, no order/payment names), zod tool args, scenario fingerprint stability, menu parse validation + `originalName` handling, photo comparison (`&`/`+` tolerance), capture cache round-trip/corruption/replay tagging, and that the committed capture matches the photo (28/28) and replays the seeded Aarav scenario offline.
 - `tests/llm-agent.test.ts` — scripted fake provider, no network: 6-round tool loop + copy, payable cap enforced on picks/cart, order/payment tool calls rejected and guardrail completion, eligibility guards skip the LLM, bad copy fails with `LlmCopyError`.
 - `tests/api.test.ts` — route handlers in `DEMO_MODE=1`: `/api/agent` replays a cached scenario tagged "Cached from a real run" with trace source `cache`, returns `fallback` for other scenarios / missing cache / malformed input; `/api/parse-menu` replays only the captured photo, returns clear 404/400/415 details otherwise.
+- `tests/dashboard.test.ts` — pattern-based header mapping (reordered/reworded/lower-case, metadata ignored, unknown columns listed, duplicate rows/skip action/unknown row label rejected), RFC 4180 fixture import and exact fixture aggregates (ratings, outside grid, skip action, 8 quotes), wording normalisation, bad-cell error details, empty/header-only/malformed CSV errors, n ≥ 30 import clearing Directional, heatmap (7×4, day index mean 1, n/Directional, empty rows as null), funnel math (default baseline 6,720 and incremental 543; slider monotonicity; zero scope; n≥30 baseline), batching math and zero volume, evidence ranking, loader SAMPLE/imported/corrupt/missing states, and the `import-survey` CLI (exit non-zero + no output on bad headers; exit 0 + written JSON + summary with n on a valid CSV).
 
-Browser QA (M1 + M2) uses `agent-browser` with Chrome at 1440×950 and 390×844: onboarding grid and save, photo upload cached replay, nudge → cart → simulated order → tracking to Delivered, feedback changes, week ratings, persona switching, `?presenter=0`, persistence across reload, and clean console/page errors.
+Browser QA (M1–M3) uses `agent-browser` with Chrome at 1440×950 and 390×844: onboarding grid and save, photo upload cached replay, nudge → cart → simulated order → tracking to Delivered, feedback changes, week ratings, persona switching, `?presenter=0`, persistence across reload, and `/swiggy` (heatmap, evidence quote carousel, funnel sliders updating nudged/incremental/GMV/batching live, no horizontal overflow at 390 px, persistent SIMULATED DATA badge, clean console/page errors).
 
 ## Project structure
 
 ```text
 app/
   layout.tsx, globals.css, page.tsx      # app shell, fonts, layer setup, student entry
+  swiggy/page.tsx, swiggy/loading.tsx    # M3 dashboard (force-dynamic) + loading skeleton
   api/parse-menu/route.ts                # POST photo -> zod WeekMenu (cached replay or live vision)
   api/agent/route.ts                     # POST scenario -> rescue (cached replay, live LLM loop, or fallback)
 components/
   providers.tsx                          # Astryx ThemeProvider + RescueProvider
   student/                               # Onboarding, WeekView, TonightView, CartView,
                                          # TracePanel, DemoControls, EditorialPanel, PhoneChrome, ui
+  swiggy/                                # DashboardView, HeatmapCard, EvidenceCard, FunnelCard,
+                                         # BatchingCard, ui (SurveyPercent/n badges), icons
 lib/
   types.ts, schemas.ts, format.ts        # shared types, zod schemas, formatters
   skip/model.ts                          # explainable P(skip) model
@@ -192,26 +231,28 @@ lib/
     menu-parse.ts, menu-photo.ts                # photo -> WeekMenu + expectation comparison
     tools.ts, scenario.ts                       # 5-tool allowlist + arg schemas; scenario fingerprint
     agent-loop.ts, copy.ts, cache.ts            # guarded tool loop, nudge/card copy, capture cache & replay
+  dashboard/
+    types.ts, schema.ts, csv.ts, survey.ts      # survey vocabulary/schema, RFC 4180 CSV reader, header mapper + importer
+    model.ts, load.ts                           # heatmap/funnel/impact/batching/evidence + server loader
   swiggy/adapter.ts, mock.ts, traced.ts, client.ts, *-types.ts
   seed/menu.ts, personas.ts, swiggy.ts   # sample mess week, 3 personas, mock Swiggy fixtures
   state/types.ts, reducer.ts, seed.ts, persistence.ts, store.tsx
   theme/                                 # built Astryx theme (mess-rescue.css/.js)
 data/
+  survey.example.csv, survey.json        # M3 fake 10-respondent fixture; survey.json only exists after a real import
   mess-menu.jpg, mess-menu.png           # mess menu board photo used for capture / upload
   cache/real-ai-run.json                 # captured real Gemini run (menu parse + Aarav scenario)
 scripts/
-  capture.ts                             # `npm run capture`
-tests/                                   # Vitest unit tests (7 files)
+  capture.ts, import-survey.ts           # `npm run capture`, `npm run import-survey`
+tests/                                   # Vitest unit tests (8 files, 115 tests)
 docs/DEMO_SCRIPT.md                      # presenter script and appendix
-# planned for M3: data/survey.example.csv, data/survey.json, scripts/import-survey.ts,
-# lib/dashboard/, components/swiggy/, app/swiggy/page.tsx
 ```
 
 ## Roadmap
 
 - **M2 — LLM layer + real-AI replay (`done`):** Gemini (default) + one OpenAI-compatible provider; mess-menu photo → validated menu JSON; guarded agent tool loop and nudge copy; `npm run capture` stores one real run in `data/cache/`; `DEMO_MODE=1` replays the cache tagged "Cached from a real run" with rule-based fallback.
-- **M3 — Swiggy dashboard + survey:** `/swiggy` demand heatmap, nudge funnel, impact calculator, batching lever, campus evidence card; wide-format survey importer with `n` and "Directional" badges when `n < 30`; `data/survey.example.csv` sample + `import-survey` script.
-- **M4 — Polish + delivery:** full browser QA, final screenshots, demo video script, final README.
+- **M3 — Swiggy dashboard + survey (`done`):** `/swiggy` demand heatmap, nudge funnel, impact calculator, batching lever, campus evidence card; wide-format survey importer with `n` and "Directional" badges when `n < 30`; `data/survey.example.csv` sample + `import-survey` script. Dashboard reads `data/survey.json` once real responses are imported; until then it labels the fixture SAMPLE.
+- **M4 — Polish + delivery (`next`):** full browser QA, final screenshots, demo video script, final README.
 - **M5 — Live MCP (only if access is confirmed):** optional live client against the real Food MCP with an allowlist and no order/payment tools.
 
 ## Dependencies

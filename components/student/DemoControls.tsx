@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import { PERSONA_SEEDS } from "@/lib/seed/personas";
 import { useRescue } from "@/lib/state/store";
 import { formatClock } from "@/lib/format";
-import { SparkleIcon } from "@/components/student/icons";
+import { ArrowUpRightIcon, SparkleIcon } from "@/components/student/icons";
 
 function PanelBody({ onPicked }: { onPicked?: () => void }) {
   const { state, resetPersona, startOnboarding } = useRescue();
@@ -91,6 +92,15 @@ function PanelBody({ onPicked }: { onPicked?: () => void }) {
           {state?.personaId === "custom" ? "Edit setup" : "Reset persona"}
         </button>
       </div>
+
+      <Link
+        href="/swiggy"
+        onClick={() => onPicked?.()}
+        className="focus-ring mt-1.5 flex items-center justify-between gap-2 rounded-xl border border-line bg-card px-2.5 py-2 text-[11px] font-semibold text-ink transition hover:border-line-strong"
+      >
+        Swiggy-side dashboard
+        <ArrowUpRightIcon className="h-3 w-3" />
+      </Link>
     </div>
   );
 }

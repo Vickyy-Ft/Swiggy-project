@@ -11,8 +11,8 @@ An AI agent reads a hostel mess menu, predicts which meals a student will skip, 
 - **M0 — Scaffold + Astryx spike** (`done`): Next.js 16 App Router + TS + Tailwind v4 + zod + vitest; Astryx theme built to CSS and layered with Tailwind; themed Astryx controls verified in browser.
 - **M1 — End-to-end student loop without LLM** (`done`): mock Swiggy adapter + trace, explainable skip model, budget guards, seeded personas, rule-based agent, student screens (onboarding, week grid + rating sheet, tonight nudge + picks, cart + simulated order + tracking + trace panel). Unit tests. Commit.
 - **M2 — LLM layer + real-AI replay** (`done`): Gemini default + one OpenAI-compatible provider; mess-menu photo → validated `WeekMenu`; guarded LLM tool loop + nudge/card copy; `npm run capture` ran a real Gemini run and saved the menu parse + seeded Aarav scenario to `data/cache/real-ai-run.json`; `DEMO_MODE=1` replays it tagged **Cached from a real run**, everything else falls back to the rule agent. `/api/parse-menu` + `/api/agent`, live-mode fallbacks, 4 new test files (90 tests total).
-- **M3 — Swiggy dashboard + survey** (`next`): `/swiggy` with survey-driven Block A heatmap, funnel, incrementality baseline, cost-to-serve batching lever, campus evidence from `data/survey.json`; wide-format Google Forms importer (`npm run import-survey`) + `data/survey.example.csv`; every survey % shows `n` and Directional when `n < 30`. Commit.
-- **M4 — Polish + delivery**: browser QA with agent-browser, responsive screenshots, console check, README, `docs/DEMO_SCRIPT.md` (including "Not in the real API"), `npm run demo`.
+- **M3 — Swiggy dashboard + survey** (`done`): `/swiggy` (`force-dynamic`) with survey-driven demand heatmap (ordinal day-index assumption), campus evidence (skip-night baseline, action breakdown, ratings, quotes), nudge funnel + impact calculator, cost-to-serve batching lever, and a "what's measured / assumed / absent" card. Wide-format Google Forms importer (`npm run import-survey -- <csv>`, `lib/dashboard/survey.ts`) matching headers by pattern and hard-failing on unmapped columns/bad cells; `data/survey.example.csv` fake 10-respondent fixture. Every survey percentage shows `n` and **Directional** when `n < 30`; modelled numbers carry assumption labels. `data/survey.json` is only created by a real import. 25 new tests (115 total). Commit.
+- **M4 — Polish + delivery** (`next`): browser QA with agent-browser, responsive screenshots, console check, README, `docs/DEMO_SCRIPT.md` (including "Not in the real API"), `npm run demo`.
 - **M5 — Live MCP** (only if access is confirmed; not planned otherwise).
 
 ## Stack & constraints
@@ -30,14 +30,15 @@ An AI agent reads a hostel mess menu, predicts which meals a student will skip, 
 ```
 app/
   layout.tsx, globals.css, page.tsx        # student app shell
-  swiggy/page.tsx                          # M3 dashboard (force-dynamic)
+  swiggy/page.tsx, swiggy/loading.tsx       # M3 dashboard (force-dynamic) + loading skeleton
   api/parse-menu/route.ts, api/agent/route.ts  # M2 server routes (LLM keys stay server-side)
 components/
   providers.tsx                            # Theme + app store providers
   student/                                 # PhoneShell, Onboarding, WeekGrid, DishSheet,
                                            # TonightView, NudgeCard, TracePanel, CartView,
                                            # TrackingTimeline, BottomNav
-  swiggy/                                  # M3 cards/charts
+  swiggy/                                  # M3 dashboard: DashboardView, HeatmapCard, EvidenceCard,
+                                           # FunnelCard, BatchingCard, shared n/Directional/SAMPLE badges
 lib/
   types.ts, schemas.ts, format.ts
   seed/menu.ts, seed/personas.ts, seed/swiggy.ts
@@ -46,16 +47,16 @@ lib/
   swiggy/adapter.ts, swiggy/mock.ts, swiggy/traced.ts, swiggy/client.ts
   agent/rescue.ts                          # rule-based tool loop (M2: LLM loop shares adapter + validation)
   llm/                                     # M2 provider-agnostic layer
-  dashboard/                               # M3 heatmap, funnel, impact, survey reader
+  dashboard/                               # M3 survey schema/csv/import, heatmap/funnel/impact/batching/evidence, loader
   state/types.ts, state/reducer.ts, state/store.tsx, state/persistence.ts
   theme/theme.ts, theme/mess-rescue.(css|js|d.ts)  # built Astryx theme
 data/
-  survey.json                              # M3 aggregated survey (SAMPLE until imported)
-  survey.example.csv                       # M3 fake wide-format fixture
+  survey.example.csv                       # M3 fake 10-respondent wide-format fixture (SAMPLE fallback)
+  survey.json                              # created only by `npm run import-survey` (not committed until real data)
   cache/real-ai-run.json                   # captured real Gemini run (committed)
   mess-menu.jpg, mess-menu.png             # mess board photo
 docs/DEMO_SCRIPT.md, PLAN.md, README.md
-scripts/capture.ts, scripts/import-survey.ts   # M2 done / M3
+scripts/capture.ts, scripts/import-survey.ts   # real LLM capture / wide-format survey CSV importer
 tests/                                     # vitest unit tests
 ```
 
@@ -119,11 +120,14 @@ Every adapter call passes through the tracing wrapper and records tool name, arg
 - `tests/llm.test.ts` — config, provider mapping (mocked fetch), retries, tool allowlist, scenario keys, menu parse, cache round-trip/replay, committed capture health.
 - `tests/llm-agent.test.ts` — scripted fake provider: tool loop, payable guardrails, rejected order/payment calls + guardrail completion, eligibility guards, copy errors.
 - `tests/api.test.ts` — `/api/agent` and `/api/parse-menu` in `DEMO_MODE=1` (cached replay labels, fallback signals, validation errors).
-- Browser QA with agent-browser: student flow and later `/swiggy`, console clean, desktop + mobile screenshots.
+- `tests/dashboard.test.ts` — header pattern mapping (reword/reorder/metadata/duplicates/unknown columns), RFC 4180 fixture import + exact aggregates, cell normalisation + error details, n≥30 clears Directional, heatmap/funnel/batching/evidence math, loader SAMPLE/imported/corrupt/missing, `import-survey` CLI success + failure exit codes.
+- Browser QA with agent-browser: student flow and `/swiggy` at 1440×950 and 390×844, console clean, desktop + mobile screenshots.
 
 ## Milestone notes
 
 - **M2 capture:** real Gemini `gemini-3.8-flash` run: vision parse of `data/mess-menu.jpg` took ~42 s (2,092 tokens; 28/28 cells match the hand transcription after correcting “Tifin (Vada)”), LLM tool loop + copy for the seeded Aarav Tue-dinner scenario (~6 min with `thinkingBudget: 0`, 6 rounds + copy, 3 picks, Butter Chicken Roll ₹77 to pay with MESS50, 12 trace calls). Demo replay is instant and offline.
+- **M3 survey fixture (`data/survey.example.csv`):** 10 fake respondents, 12 columns (Timestamp, Roll number metadata ignored; 4 ratings; 4 ordered-outside rows; skip action; optional quote). Aggregates: ratings Breakfast 3.90 / Lunch 3.10 / Snacks 2.67 (n=9) / Dinner 1.90; Swiggy share of ordered-outside Breakfast 2/9 = 22%, Lunch 3/10 = 30%, Snacks 2/10 = 20%, Dinner 5/10 = 50%; skip-night action Ordered on Swiggy 4/10 = 40%, another app 2/10 = 20%, local shop 2/10 = 20%, room/snacks 1/10 = 10%, skipped 1/10 = 10%; 8 quotes. Every survey row is Directional at n < 30. Heatmap peak Saturday Dinner = 50% × 1.26 = 61% (day index is an assumption). Dashboard defaults: 2,000 students × 28 meals × 30% high-risk = 16,800 high-risk meals/week → 776 nudge-driven orders/week → 543 incremental (+8.1% vs 6,720 baseline), ₹86,930 incremental GMV/week; batching 45% at 3/trip saves 233 trips and ₹6,753/week.
+- **M3 dashboard QA:** `/swiggy` at 1440×950 and 390×844 via agent-browser: quote carousel, keyboard-driven Astryx sliders (Nudge coverage 60% → 70%: nudged 10,080 → 11,760, incremental +543 → +634/wk, total 7,263 → 7,354), batching slider (orders/trip 3), no horizontal overflow (scrollWidth 390 = innerWidth), persistent SIMULATED DATA badge, clean console/page errors. `npm run build` with `DEMO_MODE=1` clean (`/swiggy` reported dynamic ƒ); `astryx doctor --built .next` 0 failures.
 
 ## Assumptions (living list for README)
 
