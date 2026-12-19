@@ -6,7 +6,13 @@ import { POST as postAgent } from "@/app/api/agent/route";
 import { POST as postParseMenu } from "@/app/api/parse-menu/route";
 import { runRescueAgent } from "@/lib/agent/rescue";
 import { formatClock, slotForMinutes } from "@/lib/format";
-import { sha256Hex, writeCaptureCache, type CaptureCache } from "@/lib/llm/cache";
+import {
+  sha256Hex,
+  writeAgentCache,
+  writeMenuCache,
+  type AgentCacheFile,
+  type MenuCacheFile,
+} from "@/lib/llm/cache";
 import { computeScenarioKey } from "@/lib/llm/scenario";
 import { createSeedState } from "@/lib/state/seed";
 import { createRescueClient } from "@/lib/swiggy/client";
@@ -62,7 +68,7 @@ async function cachedScenario() {
     nudgesThisWeek: 0,
   };
   const scenarioKey = computeScenarioKey(scenarioInput);
-  const cache: CaptureCache = {
+  const menuCache: MenuCacheFile = {
     version: 1,
     capturedAt: "2026-12-19T10:00:00.000Z",
     provider: "gemini",
@@ -81,6 +87,12 @@ async function cachedScenario() {
       totalCells: 28,
       mismatches: [],
     },
+  };
+  const agentCache: AgentCacheFile = {
+    version: 1,
+    capturedAt: "2026-12-19T10:00:00.000Z",
+    provider: "gemini",
+    model: "gemini-3.8-flash",
     scenarios: [
       {
         scenarioKey,
@@ -95,13 +107,14 @@ async function cachedScenario() {
       },
     ],
   };
-  writeCaptureCache(cache);
+  writeMenuCache(menuCache);
+  writeAgentCache(agentCache);
   const requestBody = {
     ...scenarioInput,
     clockLabel: "Tue 8:10 PM",
     nudgedMeals: [] as string[],
   };
-  return { state, cache, scenarioKey, requestBody };
+  return { state, cache: { menu: menuCache, agent: agentCache }, scenarioKey, requestBody };
 }
 
 function jsonRequest(url: string, body: unknown): Request {
@@ -123,7 +136,7 @@ describe("POST /api/agent in DEMO_MODE", () => {
     expect(payload.provider).toBe("gemini");
     expect(payload.model).toBe("gemini-3.8-flash");
     expect(payload.scenarioKey).toBe(scenarioKey);
-    expect(payload.cachedAt).toBe(cache.capturedAt);
+    expect(payload.cachedAt).toBe(cache.agent.capturedAt);
 
     const result = payload.result;
     expect(result.copySource).toBe("cached");
@@ -198,10 +211,10 @@ describe("POST /api/parse-menu in DEMO_MODE", () => {
     expect(payload.source).toBe("cached");
     expect(payload.provider).toBe("gemini");
     expect(payload.model).toBe("gemini-3.8-flash");
-    expect(payload.durationMs).toBe(cache.menu.durationMs);
-    expect(payload.cachedAt).toBe(cache.capturedAt);
-    expect(payload.menu).toEqual(cache.menu.menu);
-    expect(payload.menu.Tue.dinner.name).toBe(cache.menu.menu.Tue.dinner.name);
+    expect(payload.durationMs).toBe(cache.menu.menu.durationMs);
+    expect(payload.cachedAt).toBe(cache.menu.capturedAt);
+    expect(payload.menu).toEqual(cache.menu.menu.menu);
+    expect(payload.menu.Tue.dinner.name).toBe(cache.menu.menu.menu.Tue.dinner.name);
     expect(payload.photoNote).toContain("Replayed from the captured real vision run");
   });
 

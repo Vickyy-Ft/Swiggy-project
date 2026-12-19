@@ -5,16 +5,21 @@ import { afterEach, describe, expect, it } from "vitest";
 import { formatClock, slotForMinutes } from "@/lib/format";
 import { runRescueAgent } from "@/lib/agent/rescue";
 import {
-  CACHE_FILE_NAME,
+  AGENT_CACHE_FILE_NAME,
   CacheReadError,
-  cacheFilePath,
+  MENU_CACHE_FILE_NAME,
+  agentCacheFilePath,
   findCachedMenu,
-  findCachedScenarios,
-  readCaptureCache,
+  findCachedScenario,
+  menuCacheFilePath,
+  readAgentCache,
+  readMenuCache,
   replayCachedScenario,
   sha256Hex,
-  writeCaptureCache,
-  type CaptureCache,
+  writeAgentCache,
+  writeMenuCache,
+  type AgentCacheFile,
+  type MenuCacheFile,
 } from "@/lib/llm/cache";
 import {
   CACHED_RUN_LABEL,
@@ -548,10 +553,8 @@ describe("LLM providers", () => {
 /* Cache: write / read / replay                                                */
 /* -------------------------------------------------------------------------- */
 
-describe("captured real-AI cache", () => {
-  it("round-trips a captured run and replays it tagged 'Cached from a real run'", async () => {
-    const dir = makeTempDir();
-    process.env.MESS_RESCUE_CACHE_DIR = dir;
+describe("captured real-AI cache (menu.json + agent.json)", () => {
+  async function makeSplitCache() {
     const { state, slot, result } = await makeRealResult();
     const scenarioKey = computeScenarioKey({
       profile: state.profile,
@@ -565,7 +568,7 @@ describe("captured real-AI cache", () => {
       nudgesThisWeek: 0,
     });
     const image = Buffer.from("fake menu image bytes");
-    const cache: CaptureCache = {
+    const menuCache: MenuCacheFile = {
       version: 1,
       capturedAt: "2026-12-19T10:00:00.000Z",
       provider: "gemini",
@@ -584,6 +587,12 @@ describe("captured real-AI cache", () => {
         totalCells: 28,
         mismatches: [],
       },
+    };
+    const agentCache: AgentCacheFile = {
+      version: 1,
+      capturedAt: "2026-12-19T10:00:00.000Z",
+      provider: "gemini",
+      model: "gemini-3.8-flash",
       scenarios: [
         {
           scenarioKey,
@@ -598,24 +607,45 @@ describe("captured real-AI cache", () => {
         },
       ],
     };
+    return { state, image, scenarioKey, result, menuCache, agentCache };
+  }
 
-    expect(readCaptureCache(dir)).toBeNull();
-    const file = writeCaptureCache(cache, dir);
-    expect(file).toBe(cacheFilePath(dir));
-    expect(path.basename(file)).toBe(CACHE_FILE_NAME);
-    expect(fs.existsSync(file)).toBe(true);
+  it("round-trips separate menu.json + agent.json files and replays tagged 'Cached from a real run'", async () => {
+    const dir = makeTempDir();
+    process.env.MESS_RESCUE_CACHE_DIR = dir;
+    const { state, image, scenarioKey, result, menuCache, agentCache } =
+      await makeSplitCache();
 
-    const loaded = readCaptureCache(dir);
-    expect(loaded).not.toBeNull();
-    if (!loaded) return;
-    expect(loaded.model).toBe("gemini-3.8-flash");
-    expect(findCachedMenu(loaded, sha256Hex(image))?.menu.Tue.dinner.name).toBe(
+    expect(readMenuCache(dir)).toBeNull();
+    expect(readAgentCache(dir)).toBeNull();
+
+    const menuFile = writeMenuCache(menuCache, dir);
+    expect(menuFile).toBe(menuCacheFilePath(dir));
+    expect(path.basename(menuFile)).toBe(MENU_CACHE_FILE_NAME);
+    expect(MENU_CACHE_FILE_NAME).toBe("menu.json");
+    expect(fs.existsSync(menuFile)).toBe(true);
+
+    const agentFile = writeAgentCache(agentCache, dir);
+    expect(agentFile).toBe(agentCacheFilePath(dir));
+    expect(path.basename(agentFile)).toBe(AGENT_CACHE_FILE_NAME);
+    expect(AGENT_CACHE_FILE_NAME).toBe("agent.json");
+    expect(fs.existsSync(agentFile)).toBe(true);
+
+    const loadedMenu = readMenuCache(dir);
+    expect(loadedMenu).not.toBeNull();
+    if (!loadedMenu) return;
+    expect(loadedMenu.model).toBe("gemini-3.8-flash");
+    expect(findCachedMenu(loadedMenu, sha256Hex(image))?.menu.Tue.dinner.name).toBe(
       state.menu.Tue.dinner.name,
     );
-    expect(findCachedMenu(loaded, "other-hash")).toBeNull();
-    const scenario = findCachedScenarios(loaded, scenarioKey);
+    expect(findCachedMenu(loadedMenu, "other-hash")).toBeNull();
+
+    const loadedAgent = readAgentCache(dir);
+    expect(loadedAgent).not.toBeNull();
+    if (!loadedAgent) return;
+    const scenario = findCachedScenario(loadedAgent, scenarioKey);
     expect(scenario).not.toBeNull();
-    expect(findCachedScenarios(loaded, "nope")).toBeNull();
+    expect(findCachedScenario(loadedAgent, "nope")).toBeNull();
 
     if (!scenario) return;
     const replayed = replayCachedScenario(scenario, { clockLabel: "Tue 8:05 PM" });
@@ -641,18 +671,25 @@ describe("captured real-AI cache", () => {
     expect(scenario.result.picks[0].reason).not.toBe("changed");
   });
 
-  it("committed capture: vision menu matches the photo and replays the seeded Aarav scenario offline", () => {
-    const cache = readCaptureCache(path.join(process.cwd(), "data", "cache"));
-    expect(cache).not.toBeNull();
-    if (!cache) return;
-    expect(cache.provider).toBe("gemini");
-    expect(cache.model).toBeTruthy();
-    expect(cache.menu.durationMs).toBeGreaterThan(0);
-    expect(cache.menu.mismatches).toEqual([]);
-    const comparison = compareMenuToPhoto(cache.menu.menu);
+  it("committed capture: menu.json matches the photo and agent.json replays the seeded Aarav scenario offline", () => {
+    const cacheDir = path.join(process.cwd(), "data", "cache");
+    const menuCache = readMenuCache(cacheDir);
+    expect(menuCache).not.toBeNull();
+    if (!menuCache) return;
+    expect(menuCache.provider).toBe("gemini");
+    expect(menuCache.model).toBe("gemini-3.8-flash");
+    expect(menuCache.menu.durationMs).toBeGreaterThan(0);
+    expect(menuCache.menu.mismatches).toEqual([]);
+    const comparison = compareMenuToPhoto(menuCache.menu.menu);
     expect(comparison.matches).toBe(true);
     expect(comparison.matchedCells).toBe(28);
-    expect(cache.menu.matchesPhoto).toBe(true);
+    expect(menuCache.menu.matchesPhoto).toBe(true);
+
+    const agentCache = readAgentCache(cacheDir);
+    expect(agentCache).not.toBeNull();
+    if (!agentCache) return;
+    expect(agentCache.provider).toBe("gemini");
+    expect(agentCache.model).toBe("gemini-3.8-flash");
 
     const state = createSeedState("aarav");
     const slot = slotForMinutes(state.clock.minutes);
@@ -667,12 +704,12 @@ describe("captured real-AI cache", () => {
       slot,
       nudgesThisWeek: state.nudgesThisWeek,
     });
-    const scenario = findCachedScenarios(cache, scenarioKey);
+    const scenario = findCachedScenario(agentCache, scenarioKey);
     expect(scenario).not.toBeNull();
     if (!scenario) return;
     const replayed = replayCachedScenario(scenario, { clockLabel: formatClock(state.clock) });
     expect(replayed.copySource).toBe("cached");
-    expect(replayed.aiLabel).toMatch(/^Cached from a real run · /);
+    expect(replayed.aiLabel).toMatch(/^Cached from a real run · Gemini · gemini-3.8-flash$/);
     expect(replayed.picks.length).toBeGreaterThan(0);
     for (const pick of replayed.picks) {
       expect(pick.payable).toBeLessThanOrEqual(state.profile.perMealCap);
@@ -683,12 +720,17 @@ describe("captured real-AI cache", () => {
     expect(replayed.trace.every((entry) => entry.source === "cache")).toBe(true);
   });
 
-  it("throws CacheReadError for corrupt or invalid cache files", () => {
+  it("throws CacheReadError for corrupt or invalid menu.json and agent.json", () => {
     const dir = makeTempDir();
     process.env.MESS_RESCUE_CACHE_DIR = dir;
-    fs.writeFileSync(cacheFilePath(dir), "{ nope", "utf8");
-    expect(() => readCaptureCache(dir)).toThrow(CacheReadError);
-    fs.writeFileSync(cacheFilePath(dir), JSON.stringify({ version: 2 }), "utf8");
-    expect(() => readCaptureCache(dir)).toThrow(/failed validation/);
+    fs.writeFileSync(menuCacheFilePath(dir), "{ nope", "utf8");
+    expect(() => readMenuCache(dir)).toThrow(CacheReadError);
+    fs.writeFileSync(menuCacheFilePath(dir), JSON.stringify({ version: 2 }), "utf8");
+    expect(() => readMenuCache(dir)).toThrow(/menu\.json failed validation/);
+
+    fs.writeFileSync(agentCacheFilePath(dir), "{ nope", "utf8");
+    expect(() => readAgentCache(dir)).toThrow(CacheReadError);
+    fs.writeFileSync(agentCacheFilePath(dir), JSON.stringify({ version: 2 }), "utf8");
+    expect(() => readAgentCache(dir)).toThrow(/agent\.json failed validation/);
   });
 });

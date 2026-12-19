@@ -10,9 +10,10 @@
  *      against the mock Swiggy adapter,
  *   3. generate the nudge/card copy.
  *
- * Saves everything to data/cache/real-ai-run.json. `DEMO_MODE=1` replays this
- * file tagged "Cached from a real run"; rule-based fallbacks keep working even
- * if this script fails. Never places an order or calls a real Swiggy API.
+ * Saves the results to data/cache/menu.json (vision parse) and
+ * data/cache/agent.json (agent scenario). `DEMO_MODE=1` replays these files
+ * tagged "Cached from a real run"; rule-based fallbacks keep working even if
+ * this script fails. Never places an order or calls a real Swiggy API.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -21,8 +22,10 @@ import { formatClock, slotForMinutes } from "../lib/format";
 import { runLlmRescueAgent } from "../lib/llm/agent-loop";
 import {
   sha256Hex,
-  writeCaptureCache,
-  type CaptureCache,
+  writeAgentCache,
+  writeMenuCache,
+  type AgentCacheFile,
+  type MenuCacheFile,
 } from "../lib/llm/cache";
 import { llmSourceLabel, readLlmConfig } from "../lib/llm/config";
 import { loadEnvFiles } from "../lib/llm/env";
@@ -171,7 +174,7 @@ async function main(): Promise<void> {
   /* ---------- Save the captured run ---------- */
 
   const capturedAt = new Date().toISOString();
-  const cache: CaptureCache = {
+  const menuCache: MenuCacheFile = {
     version: 1,
     capturedAt,
     provider: config.provider,
@@ -191,6 +194,12 @@ async function main(): Promise<void> {
       mismatches: comparison.mismatches,
       ...(parsed.usage ? { usage: parsed.usage } : {}),
     },
+  };
+  const agentCache: AgentCacheFile = {
+    version: 1,
+    capturedAt,
+    provider: config.provider,
+    model: provider.model,
     scenarios: [
       {
         scenarioKey,
@@ -205,10 +214,12 @@ async function main(): Promise<void> {
       },
     ],
   };
-  const savedPath = writeCaptureCache(cache);
+  const savedMenuPath = writeMenuCache(menuCache);
+  const savedAgentPath = writeAgentCache(agentCache);
   const totalSeconds = ((parsed.durationMs + agentWallMs) / 1000).toFixed(1);
 
-  console.log(`→ [3/3] Saved captured run to ${path.relative(process.cwd(), savedPath)}`);
+  console.log(`→ [3/3] Saved captured menu parse to ${path.relative(process.cwd(), savedMenuPath)}`);
+  console.log(`        Saved captured agent run to ${path.relative(process.cwd(), savedAgentPath)}`);
   console.log("");
   console.log("Capture report");
   console.log(`  Provider + model: ${label}`);

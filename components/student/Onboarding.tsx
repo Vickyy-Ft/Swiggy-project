@@ -15,6 +15,7 @@ import type {
   WeekMenu,
 } from "@/lib/types";
 import { DAY_LABELS, HOSTEL_BLOCKS, SLOT_LABELS, SLOT_SHORT } from "@/lib/types";
+import { llmSourceLabel } from "@/lib/llm/config";
 import { buildSampleWeekMenu, makeDish } from "@/lib/seed/menu";
 import { defaultOnboardingProfile } from "@/lib/seed/personas";
 import { useRescue } from "@/lib/state/store";
@@ -237,10 +238,12 @@ export function Onboarding() {
         setGrid(toGrid(parsed));
         setMenuSource(payload.source === "cached" ? "cached" : "parsed");
         const secs = payload.durationMs != null ? `${(payload.durationMs / 1000).toFixed(1)} s` : null;
-        const tag =
-          payload.source === "cached"
-            ? `Cached from a real run${payload.provider ? ` · ${payload.provider}` : ""}${payload.model ? ` · ${payload.model}` : ""}${secs ? ` · took ${secs}` : ""}`
-            : `Parsed from photo${payload.provider ? ` · ${payload.provider}` : ""}${payload.model ? ` · ${payload.model}` : ""}${secs ? ` · took ${secs}` : ""}`;
+        const providerLabel =
+          payload.provider === "gemini" || payload.provider === "openai-compatible"
+            ? llmSourceLabel({ provider: payload.provider, model: payload.model ?? "" })
+            : [payload.provider, payload.model].filter(Boolean).join(" · ");
+        const sourceTag = payload.source === "cached" ? "Cached from a real run" : "Parsed from photo";
+        const tag = `${sourceTag}${providerLabel ? ` · ${providerLabel}` : ""}${secs ? ` · took ${secs}` : ""}`;
         setUploadNote(
           `${tag}. 28 dishes read; check any dish below and tap a veg label to switch it.`,
         );

@@ -4,8 +4,8 @@ import { pricingForProfile } from "@/lib/budget/budget";
 import { runLlmRescueAgent } from "@/lib/llm/agent-loop";
 import {
   CacheReadError,
-  findCachedScenarios,
-  readCaptureCache,
+  findCachedScenario,
+  readAgentCache,
   replayCachedScenario,
 } from "@/lib/llm/cache";
 import { llmSourceLabel, readLlmConfig } from "@/lib/llm/config";
@@ -91,17 +91,17 @@ export async function POST(request: Request) {
   if (config.demoMode) {
     let cache;
     try {
-      cache = readCaptureCache();
+      cache = readAgentCache();
     } catch (error) {
       const detail = error instanceof CacheReadError ? error.message : errorMessage(error);
       return fallback(`Captured real-AI run is unreadable: ${detail}`);
     }
     if (!cache) {
       return fallback(
-        "DEMO_MODE=1 but no captured run exists yet. Run `npm run capture` online, or use the rule-based fallback.",
+        "DEMO_MODE=1 but no captured run exists yet (data/cache/agent.json). Run `npm run capture` online, or use the rule-based fallback.",
       );
     }
-    const cached = findCachedScenarios(cache, scenarioKey);
+    const cached = findCachedScenario(cache, scenarioKey);
     if (!cached) {
       return fallback(
         "No cached real-AI run matches this student/meal. Rule-based fallback is simulated.",

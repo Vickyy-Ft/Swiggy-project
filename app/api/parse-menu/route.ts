@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import {
   CacheReadError,
   findCachedMenu,
-  readCaptureCache,
+  readMenuCache,
   sha256Hex,
 } from "@/lib/llm/cache";
 import { readLlmConfig } from "@/lib/llm/config";
@@ -81,7 +81,7 @@ export async function POST(request: Request) {
   if (config.demoMode) {
     let cache;
     try {
-      cache = readCaptureCache();
+      cache = readMenuCache();
     } catch (error) {
       const detail =
         error instanceof CacheReadError ? error.message : errorMessage(error);
@@ -90,7 +90,7 @@ export async function POST(request: Request) {
     if (!cache) {
       return jsonError(
         "No cached menu parse",
-        "DEMO_MODE=1 replays the captured real-AI run in data/cache/real-ai-run.json. Run `npm run capture` while online once, or set DEMO_MODE=0 with an API key in .env.",
+        "DEMO_MODE=1 replays the captured real-AI menu parse in data/cache/menu.json. Run `npm run capture` while online once, or set DEMO_MODE=0 with an API key in .env.",
         404,
       );
     }

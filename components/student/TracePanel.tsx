@@ -29,6 +29,9 @@ export function TracePanel({
   if (entries.length === 0) return null;
 
   const hasLive = entries.some((entry) => entry.mode === "live");
+  const cachedEntry = entries.find((entry) => entry.source === "cache");
+  const hasCached = Boolean(cachedEntry);
+  const cachedSourceLabel = cachedEntry?.sourceLabel ?? null;
 
   return (
     <section className="mt-5 overflow-hidden rounded-2xl border border-line bg-card">
@@ -44,10 +47,20 @@ export function TracePanel({
           </span>
           <span className="min-w-0">
             <span className="block text-[13px] font-semibold text-ink">{title}</span>
-            <span className="block text-[11px] text-muted">
-              {entries.length} {entries.length === 1 ? "call" : "calls"} ·{" "}
-              {hasLive ? "live Swiggy adapter" : "simulated adapter"}
+            <span className="mt-1 flex flex-wrap items-center gap-2">
+              <span className="text-[11px] text-muted">
+                {entries.length} {entries.length === 1 ? "call" : "calls"} ·{" "}
+                {hasLive ? "live Swiggy adapter" : "simulated adapter"}
+              </span>
+              {hasCached ? (
+                <Badge label="Cached from a real run" variant="orange" />
+              ) : null}
             </span>
+            {cachedSourceLabel ? (
+              <span className="mt-1 block text-[11px] font-medium text-ink/80">
+                {cachedSourceLabel.replace(/^Cached from a real run · /, "")}
+              </span>
+            ) : null}
           </span>
         </span>
         <ChevronDownIcon

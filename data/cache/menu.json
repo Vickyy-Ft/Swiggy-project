@@ -1,0 +1,180 @@
+{
+  "version": 1,
+  "capturedAt": "2026-12-19T05:01:10.976Z",
+  "provider": "gemini",
+  "model": "gemini-3.8-flash",
+  "menu": {
+    "imageSha256": "7d07a50ab33d3409852334ae057b1b6f90ad2b29c34d340488bf45fa5d92e580",
+    "imageFile": "data/mess-menu.jpg",
+    "imageBytes": 393874,
+    "parsedAt": "2026-12-19T04:55:32.030Z",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "durationMs": 42000,
+    "menu": {
+      "Mon": {
+        "breakfast": {
+          "id": "mess-idli-chutney",
+          "name": "Idli + Chutney",
+          "isVeg": true
+        },
+        "lunch": {
+          "id": "mess-sambar-rice-poriyal",
+          "name": "Sambar Rice + Poriyal",
+          "isVeg": true
+        },
+        "snacks": {
+          "id": "mess-tea-biscuit",
+          "name": "Tea + Biscuit",
+          "isVeg": true
+        },
+        "dinner": {
+          "id": "mess-chapathi-dal",
+          "name": "Chapathi + Dal",
+          "isVeg": true
+        }
+      },
+      "Tue": {
+        "breakfast": {
+          "id": "mess-dosa-chutney",
+          "name": "Dosa + Chutney",
+          "isVeg": true
+        },
+        "lunch": {
+          "id": "mess-veg-pulao-raita",
+          "name": "Veg Pulao + Raita",
+          "isVeg": true
+        },
+        "snacks": {
+          "id": "mess-evening-snacks-samosa",
+          "name": "Evening Snacks (Samosa)",
+          "isVeg": true
+        },
+        "dinner": {
+          "id": "mess-rice-sambar",
+          "name": "Rice + Sambar",
+          "isVeg": true
+        }
+      },
+      "Wed": {
+        "breakfast": {
+          "id": "mess-pongal-chutney",
+          "name": "Pongal + Chutney",
+          "isVeg": true
+        },
+        "lunch": {
+          "id": "mess-curd-rice-pickle",
+          "name": "Curd Rice + Pickle",
+          "isVeg": true
+        },
+        "snacks": {
+          "id": "mess-tea-bun",
+          "name": "Tea + Bun",
+          "isVeg": true
+        },
+        "dinner": {
+          "id": "mess-chapathi-mixed-veg",
+          "name": "Chapathi + Mixed Veg",
+          "isVeg": true
+        }
+      },
+      "Thu": {
+        "breakfast": {
+          "id": "mess-idli-sambar",
+          "name": "Idli + Sambar",
+          "isVeg": true
+        },
+        "lunch": {
+          "id": "mess-tomato-rice-raitha",
+          "name": "Tomato Rice + Raitha",
+          "isVeg": true
+        },
+        "snacks": {
+          "id": "mess-tea-cookies",
+          "name": "Tea + Cookies",
+          "isVeg": true
+        },
+        "dinner": {
+          "id": "mess-rice-rasam",
+          "name": "Rice + Rasam",
+          "isVeg": true
+        }
+      },
+      "Fri": {
+        "breakfast": {
+          "id": "mess-dosa-chutney",
+          "name": "Dosa + Chutney",
+          "isVeg": true
+        },
+        "lunch": {
+          "id": "mess-veg-biryani-raita",
+          "name": "Veg Biryani + Raita",
+          "isVeg": true
+        },
+        "snacks": {
+          "id": "mess-tifin-vada",
+          "name": "Tifin (Vada)",
+          "isVeg": true
+        },
+        "dinner": {
+          "id": "mess-chapathi-dal-fry",
+          "name": "Chapathi + Dal Fry",
+          "isVeg": true
+        }
+      },
+      "Sat": {
+        "breakfast": {
+          "id": "mess-pongal-chutney",
+          "name": "Pongal + Chutney",
+          "isVeg": true
+        },
+        "lunch": {
+          "id": "mess-sambar-rice-poriyal",
+          "name": "Sambar Rice + Poriyal",
+          "isVeg": true
+        },
+        "snacks": {
+          "id": "mess-tea-biscuits",
+          "name": "Tea + Biscuits",
+          "isVeg": true
+        },
+        "dinner": {
+          "id": "mess-rice-curd",
+          "name": "Rice + Curd",
+          "isVeg": true
+        }
+      },
+      "Sun": {
+        "breakfast": {
+          "id": "mess-idli-chutney",
+          "name": "Idli + Chutney",
+          "isVeg": true
+        },
+        "lunch": {
+          "id": "mess-curd-rice-pickle",
+          "name": "Curd Rice + Pickle",
+          "isVeg": true
+        },
+        "snacks": {
+          "id": "mess-tea-bun",
+          "name": "Tea + Bun",
+          "isVeg": true
+        },
+        "dinner": {
+          "id": "mess-chapathi-sambar",
+          "name": "Chapathi + Sambar",
+          "isVeg": true
+        }
+      }
+    },
+    "matchesPhoto": true,
+    "matchedCells": 28,
+    "totalCells": 28,
+    "mismatches": [],
+    "usage": {
+      "inputTokens": 1402,
+      "outputTokens": 690,
+      "totalTokens": 2092
+    }
+  }
+}

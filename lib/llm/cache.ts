@@ -6,7 +6,9 @@ import { llmSourceLabel } from "@/lib/llm/config";
 import { rescueResultSchema, weekMenuSchema } from "@/lib/schemas";
 import type { RescueResult, WeekMenu } from "@/lib/types";
 
-export const CACHE_FILE_NAME = "real-ai-run.json";
+/** Split cache files written by `npm run capture` and replayed in DEMO_MODE=1. */
+export const MENU_CACHE_FILE_NAME = "menu.json";
+export const AGENT_CACHE_FILE_NAME = "agent.json";
 
 const providerIdSchema = z.enum(["gemini", "openai-compatible"]);
 
@@ -57,25 +59,39 @@ export const cachedScenarioRunSchema = z.object({
   result: rescueResultSchema,
 });
 
-export const captureCacheSchema = z.object({
+/** `data/cache/menu.json`: the captured real vision parse of the mess-menu photo. */
+export const menuCacheSchema = z.object({
   version: z.literal(1),
   capturedAt: z.string().min(1),
   provider: providerIdSchema,
   model: z.string().min(1),
   menu: cachedMenuRunSchema,
+});
+
+/** `data/cache/agent.json`: captured real LLM agent runs keyed by scenario fingerprint. */
+export const agentCacheSchema = z.object({
+  version: z.literal(1),
+  capturedAt: z.string().min(1),
+  provider: providerIdSchema,
+  model: z.string().min(1),
   scenarios: z.array(cachedScenarioRunSchema).min(1),
 });
 
 export type CachedMenuRun = z.infer<typeof cachedMenuRunSchema>;
 export type CachedScenarioRun = z.infer<typeof cachedScenarioRunSchema>;
-export type CaptureCache = z.infer<typeof captureCacheSchema>;
+export type MenuCacheFile = z.infer<typeof menuCacheSchema>;
+export type AgentCacheFile = z.infer<typeof agentCacheSchema>;
 
 export function cacheDir(override?: string): string {
   return override ?? process.env.MESS_RESCUE_CACHE_DIR ?? path.join(process.cwd(), "data", "cache");
 }
 
-export function cacheFilePath(override?: string): string {
-  return path.join(cacheDir(override), CACHE_FILE_NAME);
+export function menuCacheFilePath(override?: string): string {
+  return path.join(cacheDir(override), MENU_CACHE_FILE_NAME);
+}
+
+export function agentCacheFilePath(override?: string): string {
+  return path.join(cacheDir(override), AGENT_CACHE_FILE_NAME);
 }
 
 export class CacheReadError extends Error {
@@ -85,9 +101,11 @@ export class CacheReadError extends Error {
   }
 }
 
-/** Returns null when no capture exists; throws CacheReadError when it is corrupt. */
-export function readCaptureCache(override?: string): CaptureCache | null {
-  const file = cacheFilePath(override);
+function readCacheFile<T>(
+  file: string,
+  schema: z.ZodType<T>,
+  displayPath: string,
+): T | null {
   let text: string;
   try {
     text = fs.readFileSync(file, "utf8");
@@ -100,36 +118,66 @@ export function readCaptureCache(override?: string): CaptureCache | null {
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new CacheReadError(`${file} is not valid JSON.`);
+    throw new CacheReadError(`${displayPath} is not valid JSON.`);
   }
-  const parsed = captureCacheSchema.safeParse(raw);
+  const parsed = schema.safeParse(raw);
   if (!parsed.success) {
     const issues = parsed.error.issues
       .slice(0, 3)
       .map((issue) => `${issue.path.join(".") || "root"}: ${issue.message}`)
       .join("; ");
-    throw new CacheReadError(`${file} failed validation (${issues}). Re-run npm run capture.`);
+    throw new CacheReadError(
+      `${displayPath} failed validation (${issues}). Re-run npm run capture.`,
+    );
   }
   return parsed.data;
 }
 
-export function writeCaptureCache(cache: CaptureCache, override?: string): string {
-  const file = cacheFilePath(override);
-  const validated = captureCacheSchema.parse(cache);
+function writeCacheFile<T>(file: string, schema: z.ZodType<T>, cache: T): string {
+  const validated = schema.parse(cache);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(validated, null, 2)}\n`, "utf8");
   return file;
+}
+
+/** Returns null when no menu capture exists; throws CacheReadError when it is corrupt. */
+export function readMenuCache(override?: string): MenuCacheFile | null {
+  return readCacheFile(
+    menuCacheFilePath(override),
+    menuCacheSchema,
+    `data/cache/${MENU_CACHE_FILE_NAME}`,
+  );
+}
+
+/** Returns null when no agent capture exists; throws CacheReadError when it is corrupt. */
+export function readAgentCache(override?: string): AgentCacheFile | null {
+  return readCacheFile(
+    agentCacheFilePath(override),
+    agentCacheSchema,
+    `data/cache/${AGENT_CACHE_FILE_NAME}`,
+  );
+}
+
+export function writeMenuCache(cache: MenuCacheFile, override?: string): string {
+  return writeCacheFile(menuCacheFilePath(override), menuCacheSchema, cache);
+}
+
+export function writeAgentCache(cache: AgentCacheFile, override?: string): string {
+  return writeCacheFile(agentCacheFilePath(override), agentCacheSchema, cache);
 }
 
 export function sha256Hex(bytes: Uint8Array | Buffer): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-export function findCachedScenarios(cache: CaptureCache, scenarioKey: string): CachedScenarioRun | null {
+export function findCachedScenario(
+  cache: AgentCacheFile,
+  scenarioKey: string,
+): CachedScenarioRun | null {
   return cache.scenarios.find((scenario) => scenario.scenarioKey === scenarioKey) ?? null;
 }
 
-export function findCachedMenu(cache: CaptureCache, imageSha256: string): CachedMenuRun | null {
+export function findCachedMenu(cache: MenuCacheFile, imageSha256: string): CachedMenuRun | null {
   return cache.menu.imageSha256 === imageSha256 ? cache.menu : null;
 }
 
