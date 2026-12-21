@@ -1096,13 +1096,13 @@ function LocationModal({ location, onClose, onSelect }) {
           limit: '12',
           'accept-language': 'en',
         })
-        const response = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, {
+        const response = await fetch(`/api/location?type=search&q=${encodeURIComponent(query.trim())}`, {
           signal: controller.signal,
           headers: { Accept: 'application/json' },
         })
         if (!response.ok) throw new Error('Location search unavailable')
         const places = await response.json()
-        setRemoteLocations(places.map(formatRemoteLocation))
+        setRemoteLocations(Array.isArray(places) ? places : [])
       } catch (error) {
         if (error.name !== 'AbortError') setRemoteLocations([])
       } finally {
@@ -1151,10 +1151,10 @@ function LocationModal({ location, onClose, onSelect }) {
         setPinnedPlace(null)
         setLocationStatus(`Resolving pinned location: ${lat.toFixed(5)}, ${lng.toFixed(5)}...`)
         setIsResolvingPin(true)
-        fetch(`https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&lat=${lat}&lon=${lng}&accept-language=en`)
+        fetch(`/api/location?type=reverse&lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`)
           .then(response => response.ok ? response.json() : Promise.reject(new Error('Reverse geocoding unavailable')))
-          .then(place => {
-            const formatted = formatRemoteLocation(place)
+          .then(formatted => {
+            if (!formatted?.main) throw new Error('Location name unavailable')
             setPinnedPlace(formatted)
             setLocationStatus(`${formatted.main}, ${formatted.detail}`)
           })
