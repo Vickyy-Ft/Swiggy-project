@@ -298,6 +298,7 @@ function App() {
   const [location, setLocation] = useState({ main: 'Choose location', detail: 'Set your delivery location', lat: null, lng: null })
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [orderPlaced, setOrderPlaced] = useState(false)
+  const [budgetBuddyOpen, setBudgetBuddyOpen] = useState(false)
   const [accountSection, setAccountSection] = useState('')
   const [demoUser, setDemoUser] = useState(() => window.localStorage.getItem('swiggy-demo-user'))
   const [addressEditOpen, setAddressEditOpen] = useState(false)
@@ -456,6 +457,11 @@ function App() {
         setCheckoutOpen(false)
       }} />}
       {orderPlaced && <OrderModal onClose={() => setOrderPlaced(false)} onTrack={() => { setOrderPlaced(false); setAccountSection('Tracking'); navigate('account') }} />}
+      <BudgetBuddy
+        open={budgetBuddyOpen}
+        onToggle={() => setBudgetBuddyOpen(value => !value)}
+        cartTotal={cartTotal}
+      />
     </div>
   )
 }
@@ -1193,6 +1199,73 @@ function CheckoutModal({ total, location, address, onClose, onPlace }) {
         <button className="place-order" onClick={() => onPlace(payment, coupon, discount)}>Place Order</button>
       </div>
     </div>
+  )
+}
+
+function BudgetBuddy({ open, onToggle, cartTotal }) {
+  const [message, setMessage] = useState('')
+  const [reply, setReply] = useState('Tell me your budget and I’ll help you find the best meal.')
+
+  const sendMessage = (text) => {
+    const input = text || message
+    if (!input.trim()) return
+    const question = input.toLowerCase()
+    let answer = 'Try a combo with Free Delivery or SWIGGY60 to get the best value.'
+    if (question.includes('budget') || /\d/.test(question)) {
+      const amount = Number(question.match(/\d+/)?.[0])
+      if (amount > 0) {
+        answer = amount >= 499
+          ? `With ₹${amount}, use FLAT125 — you can add a starter or dessert too.`
+          : amount >= 249
+            ? `With ₹${amount}, SWIGGY60 can save up to ₹120 on your order.`
+            : `With ₹${amount}, choose a value meal or add Free Delivery when your cart qualifies.`
+      }
+    } else if (question.includes('coupon') || question.includes('offer')) {
+      answer = 'SWIGGY60 works above ₹249, FLAT125 above ₹499, and FREEDEL saves the ₹49 delivery fee.'
+    } else if (question.includes('cart') || question.includes('order')) {
+      answer = cartTotal
+        ? `Your current cart is ₹${cartTotal}. Add an eligible coupon at Checkout to reduce the total.`
+        : 'Your cart is empty. Add a value meal and I’ll help you save.'
+    }
+    setReply(answer)
+    setMessage('')
+  }
+
+  return (
+    <>
+      {open && (
+        <aside className="budget-buddy-panel" aria-label="Swiggy BudgetBuddy AI">
+          <div className="budget-buddy-header">
+            <div className="budget-buddy-title"><span>🤖</span><div><b>BudgetBuddy AI</b><small>Smart saving assistant</small></div></div>
+            <button onClick={onToggle} aria-label="Close BudgetBuddy"><X size={18} /></button>
+          </div>
+          <div className="budget-buddy-body">
+            <div className="buddy-message">{reply}</div>
+            <div className="buddy-prompts">
+              <button onClick={() => sendMessage('What coupons can I use?')}>Best coupons</button>
+              <button onClick={() => sendMessage('My budget is 300')}>Budget ₹300</button>
+              <button onClick={() => sendMessage('Check my cart')}>My cart</button>
+            </div>
+          </div>
+          <div className="budget-buddy-input">
+            <input value={message} onChange={event => setMessage(event.target.value)} onKeyDown={event => event.key === 'Enter' && sendMessage()} placeholder="Ask for a deal..." />
+            <button onClick={() => sendMessage()} aria-label="Send message">→</button>
+          </div>
+        </aside>
+      )}
+      <button
+        className={`budget-buddy-fab ${open ? 'open' : ''}`}
+        onClick={onToggle}
+        aria-label={open ? 'Close Swiggy BudgetBuddy AI' : 'Open Swiggy BudgetBuddy AI'}
+        title="Swiggy BudgetBuddy AI"
+      >
+        <span className="buddy-robot" aria-hidden="true">
+          <span className="buddy-antennna">•</span>
+          <span className="buddy-face"><i></i><i></i></span>
+          <span className="buddy-wallet">₹</span>
+        </span>
+      </button>
+    </>
   )
 }
 
