@@ -52,8 +52,25 @@ ${JSON.stringify(context).slice(0, 18000)}`
     }
 
     const data = await groqResponse.json()
+    const choice = data.choices?.[0]
+    const messageContent = choice?.message?.content
+    let reply = ''
+    if (typeof messageContent === 'string') {
+      reply = messageContent
+    } else if (Array.isArray(messageContent)) {
+      reply = messageContent
+        .map(part => typeof part === 'string' ? part : part?.text || '')
+        .filter(Boolean)
+        .join('\n')
+    } else if (typeof choice?.text === 'string') {
+      reply = choice.text
+    } else if (typeof data.output_text === 'string') {
+      reply = data.output_text
+    } else if (typeof choice?.message?.reasoning === 'string') {
+      reply = choice.message.reasoning
+    }
     return response.status(200).json({
-      reply: data.choices?.[0]?.message?.content || 'I could not generate a recommendation right now.',
+      reply: reply.trim() || 'I could not generate a recommendation right now.',
     })
   } catch (error) {
     console.error('BudgetBuddy server error:', error)
