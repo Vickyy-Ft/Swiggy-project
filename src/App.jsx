@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   BadgePercent, ChevronDown, CircleUserRound, Heart, Home,
-  MapPin, Search, ShoppingBag, Star, User, Utensils,
+  MapPin, Search, ShoppingBag, ShieldCheck, Star, User, Utensils,
   X, Plus, Minus, ArrowLeft, SlidersHorizontal, Clock3, Navigation
 } from 'lucide-react'
+import BuddyMarkdown from './BuddyMarkdown.jsx'
+import { H2CBanner, H2CPage, H2CParentPage, H2CProfilePanel, LunchboxIcon } from './H2C.jsx'
+import {
+  H2C_STORAGE_KEYS, advanceH2CBookings, applyH2CBudgetEntry, applyParentActionToBooking,
+  isActiveBooking, loadH2CBookings, loadH2CProfile, normalizeH2CProfile, summarizeH2CForAssistant,
+} from './h2cLogic.js'
 import './App.css'
 
 const categories = [
@@ -18,7 +24,7 @@ const categories = [
   { name: 'Rolls', image: 'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?auto=format&fit=crop&w=300&q=80' },
   { name: 'Desserts', image: 'https://images.unsplash.com/photo-1551024506-0bccd828d307?auto=format&fit=crop&w=300&q=80' },
   { name: 'Healthy', image: 'https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=300&q=80' },
-  { name: 'Shakes', image: 'https://images.unsplash.com/photo-1579954115563-e72bf138fc8d?auto=format&fit=crop&w=300&q=80' },
+  { name: 'Shakes', image: '/shakes.jpg' },
 ]
 
 const homeOffers = [
@@ -209,7 +215,7 @@ const baseMenuItems = [
   { id: 120, category: 'Cake', name: 'Red Velvet Pastry', desc: 'Creamy red velvet sponge pastry', price: 149, image: 'https://images.unsplash.com/photo-1586788680434-30d324b2d46f?auto=format&fit=crop&w=300&q=80', veg: true },
   { id: 121, category: 'Cake', name: 'Chocolate Truffle Cake', desc: 'Rich chocolate cake with truffle frosting', price: 199, image: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=300&q=80', veg: true },
   { id: 122, category: 'Coffee', name: 'Cappuccino', desc: 'Fresh espresso with steamed milk foam', price: 149, image: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=300&q=80', veg: true },
-  { id: 123, category: 'Shakes', name: 'Chocolate Shake', desc: 'Creamy chocolate shake topped with cocoa', price: 179, image: 'https://images.unsplash.com/photo-1579954115563-e72bf138fc8d?auto=format&fit=crop&w=300&q=80', veg: true },
+  { id: 123, category: 'Shakes', name: 'Chocolate Shake', desc: 'Creamy chocolate shake topped with cocoa', price: 179, image: '/shakes.jpg', veg: true },
   { id: 124, category: 'Shakes', name: 'Mango Shake', desc: 'Fresh mango shake blended with chilled milk', price: 169, image: 'https://images.unsplash.com/photo-1623065422902-30a2d299bbe4?auto=format&fit=crop&w=300&q=80', veg: true },
 ]
 
@@ -284,30 +290,206 @@ const demoOrders = [
   { id: 'SWG10244', date: '18 Dec, 1:10 PM', restaurant: 'Dosa Adda', items: ['Masala Dosa', 'Filter Coffee'], total: 228, status: 'Delivered', payment: 'Cash' },
 ]
 
-const recipeSuggestions = [
-  { name: 'Budget Masala Dosa', time: '25 min', cost: 45, category: 'South Indian', ingredients: 'Dosa batter, potato, onion, mustard seeds, curry leaves', steps: 'Cook spiced potato, fill in crisp dosa, serve with chutney.' },
-  { name: 'Veg Fried Rice', time: '20 min', cost: 55, category: 'Chinese', ingredients: 'Cooked rice, carrot, capsicum, beans, soy sauce', steps: 'Saute vegetables, add rice and soy sauce, toss on high heat.' },
-  { name: 'Paneer Tawa Roll', time: '15 min', cost: 65, category: 'Rolls', ingredients: 'Roti, paneer, onion, capsicum, tikka masala', steps: 'Cook paneer filling, roll in a warm roti, toast and serve.' },
-  { name: 'Tomato Egg Bhurji', time: '12 min', cost: 35, category: 'Healthy', ingredients: 'Eggs, tomato, onion, chilli, bread', steps: 'Scramble eggs with sauteed vegetables, serve with toast.' },
-  { name: 'One-Pot Veg Khichdi', time: '30 min', cost: 40, category: 'North Indian', ingredients: 'Rice, moong dal, vegetables, turmeric, cumin', steps: 'Cook rice, dal and vegetables together until soft.' },
-  { name: 'Rajma Rice Bowl', time: '35 min', cost: 70, category: 'North Indian', ingredients: 'Rajma, rice, onion, tomato, spices', steps: 'Prepare rajma masala and serve over cooked rice.' },
-  { name: 'Peanut Banana Shake', time: '5 min', cost: 30, category: 'Shakes', ingredients: 'Banana, peanut butter, milk, ice', steps: 'Blend all ingredients until smooth and chilled.' },
-  { name: 'Bread Pizza', time: '10 min', cost: 50, category: 'Pizza', ingredients: 'Bread, pizza sauce, cheese, vegetables', steps: 'Top bread, cheese and vegetables, toast until crispy.' },
-]
-
 const defaultBudget = {
   period: 'monthly',
   amount: 3000,
   periodStart: new Date().toISOString().slice(0, 10),
   spent: 0,
   history: [],
-  mealPlan: [
-    { day: 'Monday', meal: 'Masala Dosa', cost: 110 },
-    { day: 'Tuesday', meal: 'Veg Biryani', cost: 150 },
-    { day: 'Wednesday', meal: 'Paneer Bowl', cost: 180 },
-    { day: 'Thursday', meal: 'Chicken Roll', cost: 190 },
-    { day: 'Friday', meal: 'Pizza Slice', cost: 160 },
-  ],
+}
+
+const DELIVERY_FEE = 49
+
+const BUDDY_OFFERS = [
+  { code: 'SWIGGY60', title: '60% OFF up to ₹120', minimum: 249 },
+  { code: 'FLAT125', title: 'Flat ₹125 OFF', minimum: 499 },
+  { code: 'FREEDEL', title: 'Free delivery', minimum: 0, saving: DELIVERY_FEE },
+  { code: 'BOGO', title: 'Buy 1 Get 1', minimum: 299 },
+]
+
+const demoOrderIds = new Set(demoOrders.map(order => order.id))
+
+const planDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+const snackCategories = ['Desserts', 'Cake', 'Coffee', 'Shakes']
+
+function isRealMenuPrice(item) {
+  return item && typeof item.name === 'string' && Number.isFinite(Number(item.price))
+}
+
+function sortMenuByPrice(menuItems) {
+  return (Array.isArray(menuItems) ? menuItems : [])
+    .filter(isRealMenuPrice)
+    .map(item => ({ ...item, price: Math.round(Number(item.price)) }))
+    .sort((a, b) => a.price - b.price || a.name.localeCompare(b.name))
+}
+
+function uniqueByName(items) {
+  return [...new Map(items.map(item => [item.name, item])).values()]
+}
+
+function getLiveMenuPicks(menuItems, dailyLimit, count = 4) {
+  const sorted = sortMenuByPrice(menuItems)
+  const mains = sorted.filter(item => !snackCategories.includes(item.category))
+  const pool = uniqueByName(mains.length ? mains : sorted)
+  const affordable = pool.filter(item => item.price <= dailyLimit)
+  return (affordable.length ? affordable : pool).slice(0, count)
+}
+
+function buildMealPlan(menuItems, metrics) {
+  const sorted = sortMenuByPrice(menuItems)
+  const mains = sorted.filter(item => !snackCategories.includes(item.category))
+  const pool = uniqueByName(mains.length ? mains : sorted)
+  if (!pool.length) return []
+  const dailyBudget = Math.max(Number(metrics?.safePerDay) || 0, 0)
+  const affordable = pool.filter(item => item.price <= dailyBudget)
+  const choices = affordable.length ? affordable : pool
+  const seed = new Date().getDate()
+  const used = new Set()
+  return planDays.map((day, index) => {
+    const start = (seed + index * 3) % choices.length
+    let item = null
+    for (let offset = 0; offset < choices.length; offset++) {
+      const candidate = choices[(start + offset) % choices.length]
+      if (!used.has(candidate.name)) { item = candidate; break }
+    }
+    if (!item) {
+      used.clear()
+      item = choices[start]
+    }
+    used.add(item.name)
+    return {
+      day,
+      meal: item.name,
+      category: item.category,
+      cost: item.price,
+      withinDailyBudget: item.price <= dailyBudget,
+    }
+  })
+}
+
+function buildRecipePicks(menuItems, metrics) {
+  const sorted = sortMenuByPrice(menuItems)
+  const baseItems = sorted.filter(item => Number(item.id) < 300)
+  const pool = baseItems.length >= 4 ? baseItems : sorted
+  const dailyBudget = Math.max(Number(metrics?.safePerDay) || 0, 0)
+  const affordable = pool.filter(item => item.price <= Math.max(dailyBudget, 100))
+  const source = affordable.length >= 4 ? affordable : pool
+  const seenCategories = new Set()
+  const picks = []
+  for (const item of source) {
+    if (seenCategories.has(item.category)) continue
+    seenCategories.add(item.category)
+    picks.push(item)
+    if (picks.length === 6) break
+  }
+  return picks
+}
+
+const H2C_OPTION_LABELS = { express: 'Express', scheduled: 'Scheduled', pooled: 'Smart Pooled' }
+
+function readAppRoute() {
+  try {
+    const path = window.location.pathname.replace(/\/+$/, '') || '/'
+    const search = window.location.search || ''
+    if (path === '/h2c/parent') return { name: 'h2c-parent', search }
+    if (path === '/h2c') {
+      const params = new URLSearchParams(search)
+      return {
+        name: 'h2c',
+        search,
+        mode: params.get('mode') || '',
+        booking: params.get('booking') || '',
+        rebook: params.get('rebook') || '',
+      }
+    }
+    return { name: 'home', search: '' }
+  } catch {
+    return { name: 'home', search: '' }
+  }
+}
+
+function buildBuddyLocalReply(rawQuestion, { menuItems, metrics, cart, cartTotal, mealPlan, h2cSummary }) {
+  const question = String(rawQuestion || '').toLowerCase()
+  const menu = sortMenuByPrice(menuItems)
+  const remaining = Number(metrics.remaining) || 0
+  const safePerDay = Number(metrics.safePerDay) || 0
+  const picks = getLiveMenuPicks(menu, safePerDay > 0 ? safePerDay : 0, 4)
+  const allWithinDailyBudget = safePerDay > 0 && picks.length > 0 && picks.every(item => item.price <= safePerDay)
+  const dishList = picks.map(item => `${item.name} ₹${item.price}`).join(', ')
+  const cartItems = Array.isArray(cart) ? cart : []
+  const cartSubtotal = Number(cartTotal) || 0
+  const deliveryFee = cartItems.length ? DELIVERY_FEE : 0
+  const offers = BUDDY_OFFERS
+  const rupee = value => `₹${Math.round(Number(value) || 0)}`
+  const h2c = h2cSummary || {}
+  const comparison = h2c.comparison
+  const asksH2C = /h2c|lunchbox|lunch box|bring my lunch|homemade lunch|home 2 campus/.test(question)
+  const asksCompare = question.includes('compare') && Boolean(comparison)
+
+  if (comparison && (asksH2C || asksCompare)) {
+    const c = comparison
+    const parts = []
+    parts.push(`Cheapest guaranteed H2C option: ${c.cheapestGuaranteedH2COption.label} at ${rupee(c.cheapestGuaranteedH2COption.fee)} (${c.distanceKm} km, about ${c.travelMinutes} min).`)
+    if (c.restaurant) {
+      parts.push(`Cheapest live restaurant meal: ${c.restaurant.dishName} ${rupee(c.restaurant.dishPrice)} + ${rupee(c.restaurant.deliveryFee)} delivery = ${rupee(c.restaurant.total)}.`)
+    }
+    parts.push(`Recommended for your budget: ${c.recommended.label} at ${rupee(c.recommended.fee)}. Budget remaining after it: ${rupee(c.budgetAfterRecommended)} (${rupee(c.dailySafeAfterRecommended)}/day safe).`)
+    if (c.poolSuggestion) {
+      parts.push(`Smart Pooled: ${rupee(c.poolSuggestion.feePerStudentWithOneBuddy)} per student with 1 nearby student and ${rupee(c.poolSuggestion.feePerStudentWithTwoBuddies)} with 2, saving up to ${rupee(c.poolSuggestion.savingsVsExpressWithOneBuddy)} vs Express (pool match is not guaranteed).`)
+    }
+    parts.push(`Express ${rupee(c.expressFee)} · Scheduled ${rupee(c.scheduledFee)}.`)
+    return parts.map(part => `- ${part}`).join('\n')
+  }
+  if (asksH2C) {
+    const activeCount = Array.isArray(h2c.activeBookings) ? h2c.activeBookings.length : 0
+    return `No saved H2C route is available yet to compare lunchbox charges with restaurant meal totals.${activeCount ? ` You have ${activeCount} active H2C booking(s).` : ''} Add your home pickup and college drop in H2C, or use Bring My Lunch to start. Budget remaining: ${rupee(remaining)} (${rupee(safePerDay)}/day).`
+  }
+
+  if (question.includes('recipe') || question.includes('cook') || question.includes('ingredients')) {
+    const pick = picks[0]
+    return pick
+      ? `${pick.name} is on the live menu for ${rupee(pick.price)} — ${pick.desc}`
+      : 'No live menu items are available right now.'
+  }
+  if (question.includes('pool') || question.includes('hostel') || question.includes('share')) {
+    if (!cartItems.length) {
+      return `Add items to your cart to see the live delivery fee split. Live picks within your budget: ${dishList || 'none available'}.`
+    }
+    return `Your cart has ${cartItems.reduce((sum, item) => sum + Number(item.qty), 0)} item(s) with a ${rupee(deliveryFee)} delivery fee. Splitting it across your hostel or group lowers the per-person share. Live value picks: ${dishList}.`
+  }
+  if (question.includes('coupon') || question.includes('offer')) {
+    return `Live offers: ${offers.map(item => `${item.code} — ${item.title} (min ${rupee(item.minimum)})`).join('; ')}.`
+  }
+  if (question.includes('plan') || question.includes('week')) {
+    if (!mealPlan?.length) return 'No live menu items are available to plan meals right now.'
+    const planTotal = mealPlan.reduce((sum, item) => sum + item.cost, 0)
+    return `Live 7-day plan from the current menu (total ${rupee(planTotal)}): ${mealPlan.map(item => `${item.day.slice(0, 3)} ${item.meal} ${rupee(item.cost)}`).join(', ')}. Safe/day: ${rupee(safePerDay)}.`
+  }
+  if (question.includes('cheap') || question.includes('alternative') || question.includes('meal') || question.includes('affordable') || question.includes('suggest')) {
+    return picks.length
+      ? allWithinDailyBudget
+        ? `Live affordable picks: ${dishList}. Each pick is within your ${rupee(safePerDay)}/day safe-to-spend (${rupee(remaining)} total remaining).`
+        : `Lowest live menu picks: ${dishList}. Your safe-to-spend is ${rupee(safePerDay)}/day and ${rupee(remaining)} total remaining.`
+      : 'No live menu items are available right now.'
+  }
+  if (question.includes('cart') || question.includes('order')) {
+    if (!cartItems.length) {
+      return `Your cart is empty. Budget remaining: ${rupee(remaining)} (${rupee(safePerDay)}/day). Live picks: ${dishList || 'none available'}.`
+    }
+    return `Your cart: ${cartItems.map(item => `${item.qty} × ${item.name} at ${rupee(item.price)} each`).join(', ')}. Subtotal ${rupee(cartSubtotal)}, delivery ${rupee(deliveryFee)}, estimated total ${rupee(cartSubtotal + deliveryFee)}. Budget remaining: ${rupee(remaining)}.`
+  }
+  const amount = Number(question.match(/\d+/)?.[0])
+  if (Number.isFinite(amount) && amount > 0) {
+    const eligible = offers.filter(item => amount >= item.minimum)
+    const nextOffer = offers.filter(item => amount < item.minimum).sort((a, b) => a.minimum - b.minimum)[0]
+    if (eligible.length) {
+      return `With ${rupee(amount)}, live offers you qualify for: ${eligible.map(item => `${item.code} (${item.title})`).join('; ')}.`
+    }
+    if (nextOffer) {
+      return `With ${rupee(amount)}, add ${rupee(nextOffer.minimum - amount)} more to unlock ${nextOffer.code} (${nextOffer.title}).`
+    }
+  }
+  return `You have ${rupee(remaining)} remaining (${rupee(safePerDay)}/day). Live menu picks: ${dishList || 'none available'}.`
 }
 
 function loadBudget() {
@@ -315,6 +497,7 @@ function loadBudget() {
     const saved = window.localStorage.getItem('swiggy-budget')
     if (!saved) return defaultBudget
     const parsed = JSON.parse(saved)
+    delete parsed.mealPlan
     return { ...defaultBudget, ...parsed, history: Array.isArray(parsed.history) ? parsed.history : [] }
   } catch {
     return defaultBudget
@@ -373,6 +556,10 @@ function App() {
       return demoOrders
     }
   })
+  const [route, setRoute] = useState(readAppRoute)
+  const [h2cBookings, setH2cBookings] = useState(loadH2CBookings)
+  const [h2cProfile, setH2cProfile] = useState(loadH2CProfile)
+  const h2cBookingsRef = useRef(h2cBookings)
   const locationRestaurants = useMemo(() => createLocalRestaurants(location.main), [location.main])
 
   useEffect(() => {
@@ -399,6 +586,88 @@ function App() {
       window.localStorage.setItem('swiggy-budget', JSON.stringify(budget))
     }
   }, [budget])
+
+  useEffect(() => {
+    const onPop = () => {
+      setRoute(readAppRoute())
+      window.scrollTo({ top: 0 })
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+
+  useEffect(() => {
+    const titles = {
+      h2c: 'H2C · Home 2 Campus — Swiggy',
+      'h2c-parent': 'Parent Confirmation · H2C — Swiggy',
+    }
+    document.title = titles[route.name] || 'Swiggy — Good food is just a few clicks away'
+  }, [route.name])
+
+  useEffect(() => {
+    h2cBookingsRef.current = h2cBookings
+    try {
+      window.localStorage.setItem(H2C_STORAGE_KEYS.bookings, JSON.stringify(h2cBookings))
+    } catch {
+      // localStorage can be unavailable in private browsing; H2C still works in memory.
+    }
+  }, [h2cBookings])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(H2C_STORAGE_KEYS.profile, JSON.stringify(h2cProfile))
+    } catch {
+      // ignore storage failures
+    }
+  }, [h2cProfile])
+
+  useEffect(() => {
+    const onStorage = event => {
+      if (event.key === H2C_STORAGE_KEYS.bookings) {
+        const next = loadH2CBookings()
+        h2cBookingsRef.current = next
+        setH2cBookings(next)
+      } else if (event.key === H2C_STORAGE_KEYS.profile) {
+        setH2cProfile(loadH2CProfile())
+      } else if (event.key === 'swiggy-budget' && event.newValue) {
+        try {
+          const parsed = JSON.parse(event.newValue)
+          if (parsed && typeof parsed === 'object') setBudget(previous => ({ ...previous, ...parsed }))
+        } catch {
+          // ignore malformed cross-tab budget payloads
+        }
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
+  useEffect(() => {
+    const tick = () => {
+      const current = h2cBookingsRef.current || []
+      if (!current.length) return
+      const result = advanceH2CBookings(current, new Date())
+      if (!result || result.bookings === current) return
+      h2cBookingsRef.current = result.bookings
+      setH2cBookings(result.bookings)
+      for (const credit of result.credits || []) {
+        setBudget(previous => applyH2CBudgetEntry(previous, credit))
+      }
+    }
+    const timer = window.setInterval(tick, 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const h2cAssistantSummary = useMemo(
+    () => summarizeH2CForAssistant({
+      profile: h2cProfile,
+      bookings: h2cBookings,
+      menuItems,
+      metrics: getBudgetMetrics(budget),
+      budget,
+    }),
+    [h2cProfile, h2cBookings, budget, menuItems]
+  )
 
   const updateSelectedLocation = (next) => {
     setLocation(next)
@@ -437,21 +706,96 @@ function App() {
     })
   }, [search, filter, locationRestaurants])
 
-  const addToCart = (item) => setCart(prev => {
+  const addToCart = (item, restaurantName) => setCart(prev => {
     const found = prev.find(i => i.id === item.id)
-    return found ? prev.map(i => i.id === item.id ? { ...i, qty: i.qty + 1 } : i) : [...prev, { ...item, qty: 1 }]
+    return found ? prev.map(i => i.id === item.id ? { ...i, qty: i.qty + 1 } : i) : [...prev, { ...item, qty: 1, restaurant: restaurantName || '' }]
   })
   const changeQty = (id, delta) => setCart(prev => prev.map(i => i.id === id ? { ...i, qty: i.qty + delta } : i).filter(i => i.qty > 0))
   const toggleLike = id => setLiked(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
 
   const navigate = (next) => {
+    if (window.location.pathname !== '/' || window.location.search) {
+      window.history.pushState({}, '', '/')
+      setRoute(readAppRoute())
+    }
     setPage(next)
     setSelectedRestaurant(null)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  const applyBudgetEntry = (entry) => {
+    if (!entry) return
+    setBudget(previous => applyH2CBudgetEntry(previous, entry))
+  }
+
+  const commitH2CBookings = (nextBookings) => {
+    h2cBookingsRef.current = nextBookings
+    setH2cBookings(nextBookings)
+  }
+
+  const goRoute = (path, options = {}) => {
+    if (options.replace) window.history.replaceState({}, '', path)
+    else window.history.pushState({}, '', path)
+    setRoute(readAppRoute())
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const openH2C = (options = {}) => {
+    const params = new URLSearchParams()
+    if (options.mode) params.set('mode', options.mode)
+    if (options.booking) params.set('booking', options.booking)
+    if (options.rebook) params.set('rebook', options.rebook)
+    const query = params.toString()
+    setBudgetBuddyOpen(false)
+    goRoute(`/h2c${query ? `?${query}` : ''}`)
+  }
+
+  const exitH2C = () => {
+    goRoute('/')
+  }
+
+  const saveH2CProfile = (patch) => {
+    setH2cProfile(previous => normalizeH2CProfile({ ...previous, ...patch }))
+  }
+
+  const replaceH2CBooking = (nextBooking) => {
+    if (!nextBooking?.id) return
+    const current = h2cBookingsRef.current || []
+    commitH2CBookings(current.map(item => (item.id === nextBooking.id ? nextBooking : item)))
+  }
+
+  const commitH2CBooking = (record, ownerUpdates = [], ownerCredits = []) => {
+    const current = h2cBookingsRef.current || []
+    const updates = new Map((ownerUpdates || []).map(item => [item.id, item]))
+    const merged = current.map(item => updates.get(item.id) || item)
+    commitH2CBookings([record, ...merged.filter(item => item.id !== record.id)])
+    if (record.payment?.paidAmount > 0) {
+      applyBudgetEntry({
+        ref: `h2c:${record.id}:pay`,
+        bookingId: record.id,
+        type: 'charge',
+        amount: record.payment.paidAmount,
+        restaurant: `H2C Lunchbox (${H2C_OPTION_LABELS[record.delivery?.option] || 'Delivery'})`,
+        at: record.payment.paidAt || record.createdAt,
+      })
+    }
+    for (const credit of ownerCredits || []) applyBudgetEntry(credit)
+  }
+
+  const handleH2CParentAction = (bookingId, parentAction) => {
+    const current = h2cBookingsRef.current || []
+    const target = current.find(item => item.id === bookingId)
+    if (!target) return { ok: false, error: 'Booking not found in this browser.' }
+    const result = applyParentActionToBooking(target, parentAction, new Date())
+    if (result.error) return { ok: false, error: result.error }
+    commitH2CBookings(current.map(item => (item.id === bookingId ? result.booking : item)))
+    if (result.credit) applyBudgetEntry(result.credit)
+    return { ok: true, booking: result.booking }
+  }
+
   return (
     <div className="app" data-astryx-theme="neutral" data-astryx-mode="light">
+      {route.name !== 'h2c-parent' && (
       <header className="header">
         <div className="header-inner">
           <button className="brand" onClick={() => navigate('home')} aria-label="Go to home">
@@ -464,7 +808,8 @@ function App() {
             <ChevronDown size={16} />
           </button>
           <nav className="desktop-nav">
-            <button onClick={() => navigate('home')} className={page === 'home' && !selectedRestaurant ? 'active' : ''}><Home size={18} />Home</button>
+            <button onClick={() => navigate('home')} className={route.name === 'home' && page === 'home' && !selectedRestaurant ? 'active' : ''}><Home size={18} />Home</button>
+            <button onClick={() => openH2C()} className={`nav-h2c ${route.name === 'h2c' ? 'active' : ''}`} aria-label="Home 2 Campus lunchbox delivery"><LunchboxIcon size={19} className="nav-h2c-icon" /><span>H2C</span></button>
             <button onClick={() => navigate('search')} className={page === 'search' ? 'active' : ''}><Search size={18} />Search</button>
             <button onClick={() => navigate('offers')} className={page === 'offers' ? 'active' : ''}><BadgePercent size={18} />Offers</button>
             <button onClick={() => navigate('account')} className={page === 'account' ? 'active' : ''}><CircleUserRound size={18} />{demoUser ? demoUser : 'Sign In'}</button>
@@ -472,28 +817,57 @@ function App() {
           </nav>
         </div>
       </header>
+      )}
 
-      <main>
-        {selectedRestaurant ? (
+      <main className={route.name === 'h2c' ? 'h2c-route-main' : route.name === 'h2c-parent' ? 'h2c-parent-main' : ''}>
+        {route.name === 'h2c-parent' ? (
+          <H2CParentPage
+            onExit={exitH2C}
+            bookings={h2cBookings}
+            onParentAction={handleH2CParentAction}
+          />
+        ) : route.name === 'h2c' ? (
+          <H2CPage
+            key={route.search || 'h2c'}
+            LocationModal={LocationModal}
+            profile={h2cProfile}
+            onSaveProfile={saveH2CProfile}
+            bookings={h2cBookings}
+            onCommitBooking={commitH2CBooking}
+            onReplaceBooking={replaceH2CBooking}
+            onBudgetEntry={applyBudgetEntry}
+            savedAddress={savedAddress}
+            location={location}
+            menuItems={menuItems}
+            budgetMetrics={getBudgetMetrics(budget)}
+            initialMode={route.mode}
+            initialBookingId={route.booking}
+            initialRebookId={route.rebook}
+            onExit={exitH2C}
+          />
+        ) : selectedRestaurant ? (
           <RestaurantDetail restaurant={selectedRestaurant} onBack={() => setSelectedRestaurant(null)} cart={cart} addToCart={addToCart} changeQty={changeQty} />
         ) : page === 'search' ? (
           <SearchPage search={search} setSearch={setSearch} filtered={filteredRestaurants} filter={filter} setFilter={setFilter} onOpen={setSelectedRestaurant} liked={liked} toggleLike={toggleLike} budget={budget} />
         ) : page === 'offers' ? (
           <OffersPage onOpen={setSelectedRestaurant} liked={liked} toggleLike={toggleLike} restaurants={locationRestaurants} />
         ) : page === 'account' ? (
-          <AccountPage onLogin={() => setLoginOpen(true)} demoUser={demoUser} onLogout={() => { window.localStorage.removeItem('swiggy-demo-user'); setDemoUser('') }} liked={liked} restaurants={locationRestaurants} section={accountSection} setSection={setAccountSection} onOpen={setSelectedRestaurant} orders={orders} address={savedAddress} onEditAddress={() => setAddressEditOpen(true)} budget={budget} setBudget={setBudget} />
+          <AccountPage onLogin={() => setLoginOpen(true)} demoUser={demoUser} onLogout={() => { window.localStorage.removeItem('swiggy-demo-user'); setDemoUser('') }} liked={liked} restaurants={locationRestaurants} section={accountSection} setSection={setAccountSection} onOpen={setSelectedRestaurant} orders={orders} address={savedAddress} onEditAddress={() => setAddressEditOpen(true)} budget={budget} setBudget={setBudget} menuItems={menuItems} h2cProfile={h2cProfile} h2cBookings={h2cBookings} onH2CNew={() => openH2C()} onH2CTrack={bookingId => openH2C({ booking: bookingId })} onH2CBookAgain={booking => openH2C({ rebook: booking?.id || '' })} onH2CSaveProfile={saveH2CProfile} LocationModal={LocationModal} />
         ) : (
-          <HomePage onOpen={setSelectedRestaurant} liked={liked} toggleLike={toggleLike} setPage={navigate} filter={homeFilter} setFilter={setHomeFilter} restaurants={locationRestaurants} locationName={location.main} />
+          <HomePage onOpen={setSelectedRestaurant} liked={liked} toggleLike={toggleLike} setPage={navigate} filter={homeFilter} setFilter={setHomeFilter} restaurants={locationRestaurants} locationName={location.main} onH2C={openH2C} />
         )}
       </main>
 
+      {route.name !== 'h2c-parent' && (
       <nav className="mobile-nav">
-        <button className={page === 'home' ? 'active' : ''} onClick={() => navigate('home')}><Home size={21} /><span>Home</span></button>
+        <button className={page === 'home' && route.name === 'home' ? 'active' : ''} onClick={() => navigate('home')}><Home size={21} /><span>Home</span></button>
+        <button className={route.name === 'h2c' ? 'active' : ''} onClick={() => openH2C()}><LunchboxIcon size={21} /><span>H2C</span></button>
         <button className={page === 'search' ? 'active' : ''} onClick={() => navigate('search')}><Search size={21} /><span>Search</span></button>
         <button className={page === 'offers' ? 'active' : ''} onClick={() => navigate('offers')}><BadgePercent size={21} /><span>Offers</span></button>
         <button onClick={() => setCartOpen(true)}><ShoppingBag size={21} /><span>Cart</span>{cartCount > 0 && <b>{cartCount}</b>}</button>
         <button className={page === 'account' ? 'active' : ''} onClick={() => navigate('account')}><User size={21} /><span>Account</span></button>
       </nav>
+      )}
 
       {cartOpen && <CartDrawer cart={cart} total={cartTotal} onClose={() => setCartOpen(false)} changeQty={changeQty} onCheckout={() => { setCartOpen(false); setCheckoutOpen(true) }} location={location} address={savedAddress} budget={budget} />}
       {loginOpen && <LoginModal onClose={() => setLoginOpen(false)} onDemo={() => { window.localStorage.setItem('swiggy-demo-user', 'Demo'); setDemoUser('Demo'); setLoginOpen(false); navigate('account') }} />}
@@ -509,7 +883,7 @@ function App() {
         const newOrder = {
           id: `SWG${String(Date.now()).slice(-5)}`,
           date: `Today, ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
-          restaurant: cart[0]?.name || 'Swiggy Order',
+          restaurant: cart[0]?.restaurant || cart[0]?.name || 'Swiggy Order',
           items: cart.map(item => `${item.qty} × ${item.name}`),
           total: Math.max(cartTotal + 49 - discount, 0),
           status: 'Preparing',
@@ -548,12 +922,14 @@ function App() {
         orders={orders}
         menuItems={menuItems}
         restaurants={locationRestaurants}
+        h2cSummary={h2cAssistantSummary}
+        onOpenH2C={() => openH2C()}
       />
     </div>
   )
 }
 
-function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, restaurants, locationName }) {
+function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, restaurants, locationName, onH2C }) {
   const [category, setCategory] = useState('All')
   const [recommendation, setRecommendation] = useState('Recommended')
   const visibleRestaurants = restaurants.filter(r => {
@@ -584,6 +960,11 @@ function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, resta
           <img src="https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=600&q=90" alt="Fresh healthy bowl" />
         </div>
       </section>
+
+      <H2CBanner
+        onBringLunch={() => onH2C({})}
+        onSchedule={() => onH2C({ mode: 'scheduled' })}
+      />
 
       <section className="content-section categories-section">
         <div className="section-heading"><h2>What’s on your mind?</h2><div className="carousel-arrows"><button>‹</button><button>›</button></div></div>
@@ -700,12 +1081,13 @@ function OffersPage({ onOpen, liked, toggleLike, restaurants }) {
   )
 }
 
-function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section, setSection, onOpen, orders, address, onEditAddress, budget, setBudget }) {
+function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section, setSection, onOpen, orders, address, onEditAddress, budget, setBudget, menuItems, h2cProfile, h2cBookings, onH2CNew, onH2CTrack, onH2CBookAgain, onH2CSaveProfile, LocationModal }) {
   const [selectedOrder, setSelectedOrder] = useState(null)
   const [trackingStage, setTrackingStage] = useState(1)
   const [etaMinutes, setEtaMinutes] = useState(24)
   const latestOrder = orders[0]
   const metrics = getBudgetMetrics(budget)
+  const mealPlan = buildMealPlan(menuItems, metrics)
 
   useEffect(() => {
     if (section !== 'Tracking') return
@@ -732,7 +1114,22 @@ function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section,
         <button onClick={() => setSection(section === 'Budget' ? '' : 'Budget')}><BadgePercent /><span><b>Budget Planner</b><small>{metrics.remaining} remaining · {metrics.safePerDay}/day</small></span><b>›</b></button>
         <button onClick={() => setSection(section === 'Addresses' ? '' : 'Addresses')}><MapPin /><span><b>Addresses</b><small>Manage delivery locations</small></span><b>›</b></button>
         <button onClick={() => setSection(section === 'Favourites' ? '' : 'Favourites')}><Heart /><span><b>Favourites</b><small>{liked.length} saved restaurants</small></span><b>›</b></button>
+        <button onClick={() => setSection(section === 'H2C' ? '' : 'H2C')}><LunchboxIcon /><span><b>Home 2 Campus</b><small>{(h2cBookings || []).filter(isActiveBooking).length} active lunchbox delivery · saved addresses &amp; savings</small></span><b>›</b></button>
       </div>
+      {section === 'H2C' && (
+        <div className="account-panel h2c-account-panel">
+          <H2CProfilePanel
+            profile={h2cProfile}
+            bookings={h2cBookings || []}
+            now={new Date()}
+            onBookAgain={onH2CBookAgain}
+            onTrack={onH2CTrack}
+            onNewBooking={onH2CNew}
+            onSaveProfile={onH2CSaveProfile}
+            LocationModal={LocationModal}
+          />
+        </div>
+      )}
       {section === 'Favourites' && <div className="account-panel"><h3>Saved favourites</h3>{liked.length ? <div className="restaurant-grid">{restaurants.filter(r => liked.includes(r.id)).map(r => <RestaurantCard key={r.id} r={r} onOpen={onOpen} liked={liked} toggleLike={() => {}} />)}</div> : <p>No favourites yet. Tap the heart on a restaurant to save it.</p>}</div>}
       {section === 'Budget' && (
         <div className="account-panel budget-planner-panel">
@@ -750,11 +1147,11 @@ function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section,
           </div>
           <div className="budget-history">
             <h4>Spending history</h4>
-            {budget.history?.length ? budget.history.slice(0, 6).map(entry => <div key={entry.id}><span><b>{entry.restaurant}</b><small>{entry.date}</small></span><b>₹{entry.amount}</b></div>) : <p>No spending recorded in this period.</p>}
+            {budget.history?.length ? budget.history.slice(0, 6).map(entry => <div key={entry.id}><span><b>{entry.restaurant}</b><small>{entry.date}{entry.type === 'refund' ? ' · refund' : ''}</small></span><b className={entry.type === 'refund' ? 'budget-refund-amount' : ''}>{entry.type === 'refund' ? '+' : ''}₹{entry.amount}</b></div>) : <p>No spending recorded in this period.</p>}
           </div>
           <div className="budget-meals">
-            <h4>Weekly meal plan</h4>
-            {budget.mealPlan?.map(item => <div key={item.day}><span><b>{item.day}</b><small>{item.meal}</small></span><b>₹{item.cost}</b></div>)}
+            <h4>Weekly meal plan (live menu)</h4>
+            {mealPlan.length ? mealPlan.map(item => <div key={item.day}><span><b>{item.day}</b><small>{item.meal}</small></span><b>₹{item.cost}</b></div>) : <p>No menu items available right now.</p>}
           </div>
         </div>
       )}
@@ -900,7 +1297,7 @@ function RestaurantDetail({ restaurant, onBack, cart, addToCart, changeQty }) {
           return (
             <article className="menu-item" key={item.id}>
               <div className="menu-info"><span className={`veg-mark ${item.veg ? 'green' : 'red'}`}></span>{item.popular && <small>★ Bestseller</small>}<h3>{item.name}</h3><b>₹{item.price}</b><p>{item.desc}</p></div>
-              <div className="menu-image"><img src={item.image} alt={item.name} />{inCart ? <div className="qty-control"><button onClick={() => changeQty(item.id, -1)}><Minus size={14} /></button><span>{inCart.qty}</span><button onClick={() => changeQty(item.id, 1)}><Plus size={14} /></button></div> : <button className="add-button" onClick={() => addToCart(item)}>ADD</button>}</div>
+              <div className="menu-image"><img src={item.image} alt={item.name} />{inCart ? <div className="qty-control"><button onClick={() => changeQty(item.id, -1)}><Minus size={14} /></button><span>{inCart.qty}</span><button onClick={() => changeQty(item.id, 1)}><Plus size={14} /></button></div> : <button className="add-button" onClick={() => addToCart(item, restaurant.name)}>ADD</button>}</div>
             </article>
           )
         })}
@@ -939,70 +1336,22 @@ function CartDrawer({ cart, total, onClose, changeQty, onCheckout, location, add
 }
 
 function LoginModal({ onClose, onDemo }) {
-  const [phone, setPhone] = useState('')
-  const [step, setStep] = useState('phone')
-  const [otp, setOtp] = useState('')
-  const [email, setEmail] = useState('')
-  const [authStatus, setAuthStatus] = useState('')
-
-  const continueWithProvider = (provider) => {
-    setAuthStatus(`Connecting to ${provider}...`)
-    window.setTimeout(onClose, 700)
-  }
-
   return (
     <div className="overlay" onMouseDown={onClose}>
-      <div className="login-modal" onMouseDown={e => e.stopPropagation()}>
+      <div className="login-modal demo-only-login" onMouseDown={e => e.stopPropagation()}>
         <button className="modal-close" onClick={onClose} aria-label="Close login"><X size={20} /></button>
         <span className="login-brand">S</span>
-        <h2>{step === 'phone' ? 'Login or sign up' : 'Verify OTP'}</h2>
-        <p>{step === 'phone' ? 'Choose a quick sign-in method' : `Enter the code sent to +91 ${phone}`}</p>
-
-        {step === 'phone' ? (
-          <>
-            <button type="button" className="demo-login-button" onClick={onDemo}>
-              <span className="demo-avatar">D</span>
-              <span><b>Continue as Demo</b><small>Instant access to the demo account</small></span>
-              <b className="demo-arrow">›</b>
-            </button>
-            <div className="social-login-grid">
-              <button type="button" onClick={() => continueWithProvider('Google')}>
-                <span className="google-mark">G</span>
-                <span>Google</span>
-              </button>
-              <button type="button" onClick={() => continueWithProvider('Apple')}>
-                <span className="apple-mark">●</span>
-                <span>Apple</span>
-              </button>
-            </div>
-            <div className="login-divider"><span>or continue with</span></div>
-            <label className="email-login-label">
-              <span>EMAIL ADDRESS</span>
-              <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" />
-            </label>
-            <button
-              type="button"
-              className="email-login-button"
-              disabled={!email.includes('@') || !email.includes('.')}
-              onClick={() => continueWithProvider('Email')}
-            >
-              Continue with Email
-            </button>
-            <div className="login-divider"><span>or use phone</span></div>
-            <label>
-              <span>PHONE NUMBER</span>
-              <div><b>+91</b><input value={phone} onChange={e => setPhone(e.target.value.replace(/\D/g, '').slice(0,10))} inputMode="numeric" /></div>
-            </label>
-            <button className="otp-button" disabled={phone.length !== 10} onClick={() => setStep('otp')}>SEND OTP</button>
-            {authStatus && <p className="auth-status">{authStatus}</p>}
-          </>
-        ) : (
-          <>
-            <label><span>ONE-TIME PASSWORD</span><input className="otp-input" value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, '').slice(0,6))} inputMode="numeric" placeholder="Enter 6-digit OTP" /></label>
-            <button className="otp-button" disabled={otp.length !== 6} onClick={onClose}>VERIFY & CONTINUE</button>
-            <button className="change-phone-button" onClick={() => setStep('phone')}>Change phone number</button>
-          </>
-        )}
+        <h2>Demo login</h2>
+        <p>Continue with the default demo account to use Swiggy.</p>
+        <button type="button" className="demo-login-button" onClick={onDemo}>
+          <span className="demo-avatar">D</span>
+          <span><b>Continue as Demo User</b><small>Default demo account · no password needed</small></span>
+          <b className="demo-arrow">›</b>
+        </button>
+        <div className="demo-login-note">
+          <ShieldCheck size={16} />
+          <span>Demo user login is the only sign-in option. No real account, email or phone verification is used.</span>
+        </div>
         <small>By continuing, you agree to our Terms of Use & Privacy Policy</small>
       </div>
     </div>
@@ -1333,7 +1682,37 @@ function CheckoutModal({ total, location, address, onClose, onPlace }) {
   )
 }
 
-function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, orders, menuItems, restaurants }) {
+const BB_STORAGE_KEYS = {
+  activity: 'swiggy-bb-activity',
+  mealPlan: 'swiggy-bb-meal-plan',
+  recipes: 'swiggy-bb-recipes',
+}
+
+const RECIPE_CATEGORIES = [
+  'Homemade', 'South Indian', 'North Indian', 'Biryani', 'Healthy', 'Chinese',
+  'Pizza', 'Burger', 'Rolls', 'Desserts', 'Cake', 'Coffee', 'Shakes',
+]
+
+function loadJsonStorage(key, fallback) {
+  try {
+    const raw = window.localStorage.getItem(key)
+    if (!raw) return fallback
+    const parsed = JSON.parse(raw)
+    return parsed ?? fallback
+  } catch {
+    return fallback
+  }
+}
+
+function saveJsonStorage(key, value) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, orders, menuItems, restaurants, h2cSummary, onOpenH2C }) {
   const [message, setMessage] = useState('')
   const [logoSpinning, setLogoSpinning] = useState(false)
   const [reply, setReply] = useState('Tell me your budget and I’ll help you find the best meal.')
@@ -1341,44 +1720,190 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
   const [conversation, setConversation] = useState([])
   const [loading, setLoading] = useState(false)
   const [chatError, setChatError] = useState('')
+
+  // Persisted usage history (separate from budget.spent so spend math stays accurate)
+  const [bbActivity, setBbActivity] = useState(() => {
+    const saved = loadJsonStorage(BB_STORAGE_KEYS.activity, [])
+    return Array.isArray(saved) ? saved : []
+  })
+  // Persisted 7-day meal plan overrides keyed by day name
+  const [planOverrides, setPlanOverrides] = useState(() => {
+    const saved = loadJsonStorage(BB_STORAGE_KEYS.mealPlan, {})
+    return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}
+  })
+  // Persisted recipe CRUD state: custom recipes, edited live recipes, deleted live recipe IDs
+  const [recipeState, setRecipeState] = useState(() => {
+    const saved = loadJsonStorage(BB_STORAGE_KEYS.recipes, null)
+    if (!saved || typeof saved !== 'object') return { custom: [], edited: {}, deleted: [] }
+    return {
+      custom: Array.isArray(saved.custom) ? saved.custom : [],
+      edited: saved.edited && typeof saved.edited === 'object' ? saved.edited : {},
+      deleted: Array.isArray(saved.deleted) ? saved.deleted : [],
+    }
+  })
+
+  // Inline editing state
+  const [editingDay, setEditingDay] = useState(null)
+  const [planDraft, setPlanDraft] = useState({ meal: '', category: 'Homemade', cost: '' })
+  const [recipeFormMode, setRecipeFormMode] = useState(null) // null | 'add' | recipeId
+  const [recipeDraft, setRecipeDraft] = useState({ name: '', category: 'Homemade', price: '', veg: true, desc: '' })
+
+  const recordActivity = (kind, action, detail) => {
+    const entry = {
+      id: `bb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      kind,
+      action,
+      detail: String(detail || '').slice(0, 140),
+      date: new Date().toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+    }
+    setBbActivity(previous => {
+      const next = [entry, ...previous].slice(0, 40)
+      saveJsonStorage(BB_STORAGE_KEYS.activity, next)
+      return next
+    })
+  }
+
   const metrics = getBudgetMetrics(budget)
+  const baseMealPlan = buildMealPlan(menuItems, metrics)
+  const mealPlan = baseMealPlan.map(item => {
+    const override = planOverrides[item.day]
+    if (!override) return item
+    const cost = Math.max(0, Math.round(Number(override.cost) || 0))
+    return {
+      ...item,
+      meal: override.meal,
+      category: override.category || item.category,
+      cost,
+      withinDailyBudget: cost <= metrics.safePerDay,
+      customized: true,
+    }
+  })
+  const hasPlanEdits = Object.keys(planOverrides).length > 0
+
+  const liveRecipePicks = buildRecipePicks(menuItems, metrics)
+  const deletedRecipeIds = new Set(recipeState.deleted)
+  const recipePicks = [
+    ...recipeState.custom.map(item => ({ ...item, isCustom: true })),
+    ...liveRecipePicks
+      .filter(item => !deletedRecipeIds.has(item.id))
+      .map(item => (recipeState.edited[item.id] ? { ...item, ...recipeState.edited[item.id], isEdited: true } : item)),
+  ]
+  const hasRecipeChanges = recipeState.custom.length > 0 || Object.keys(recipeState.edited).length > 0 || recipeState.deleted.length > 0
+
+  const startEditPlan = item => {
+    setEditingDay(item.day)
+    setPlanDraft({ meal: item.meal, category: item.category, cost: String(item.cost) })
+  }
+
+  const saveEditPlan = day => {
+    const meal = String(planDraft.meal || '').trim()
+    if (!meal) return
+    const category = String(planDraft.category || 'Homemade').trim()
+    const cost = Math.max(0, Math.round(Number(planDraft.cost) || 0))
+    setPlanOverrides(previous => {
+      const next = { ...previous, [day]: { meal, category, cost } }
+      saveJsonStorage(BB_STORAGE_KEYS.mealPlan, next)
+      return next
+    })
+    recordActivity('plan', `Edited ${day} meal plan`, `${meal} · ${category} · ₹${cost}`)
+    setEditingDay(null)
+  }
+
+  const resetMealPlan = () => {
+    setPlanOverrides({})
+    saveJsonStorage(BB_STORAGE_KEYS.mealPlan, {})
+    setEditingDay(null)
+    recordActivity('plan', 'Reset meal plan', 'Restored live menu 7-day picks')
+  }
+
+  const openAddRecipe = () => {
+    setRecipeFormMode('add')
+    setRecipeDraft({ name: '', category: 'Homemade', price: '', veg: true, desc: '' })
+  }
+
+  const openEditRecipe = item => {
+    setRecipeFormMode(item.id)
+    setRecipeDraft({
+      name: item.name,
+      category: item.category || 'Homemade',
+      price: String(item.price ?? 0),
+      veg: Boolean(item.veg),
+      desc: item.desc || '',
+    })
+  }
+
+  const saveRecipeForm = event => {
+    event.preventDefault()
+    const name = String(recipeDraft.name || '').trim()
+    if (!name) return
+    const cleaned = {
+      name,
+      category: String(recipeDraft.category || 'Homemade').trim(),
+      price: Math.max(0, Math.round(Number(recipeDraft.price) || 0)),
+      veg: Boolean(recipeDraft.veg),
+      desc: String(recipeDraft.desc || '').trim() || 'Homemade recipe added in BudgetBuddy.',
+    }
+    if (recipeFormMode === 'add') {
+      const newItem = { id: `custom-${Date.now()}`, ...cleaned, isCustom: true }
+      setRecipeState(previous => {
+        const next = { ...previous, custom: [newItem, ...previous.custom] }
+        saveJsonStorage(BB_STORAGE_KEYS.recipes, next)
+        return next
+      })
+      recordActivity('recipe', 'Added recipe', `${cleaned.name} · ₹${cleaned.price}`)
+    } else {
+      const targetId = recipeFormMode
+      setRecipeState(previous => {
+        const isCustom = previous.custom.some(item => item.id === targetId)
+        const next = isCustom
+          ? { ...previous, custom: previous.custom.map(item => (item.id === targetId ? { ...item, ...cleaned } : item)) }
+          : { ...previous, edited: { ...previous.edited, [targetId]: cleaned } }
+        saveJsonStorage(BB_STORAGE_KEYS.recipes, next)
+        return next
+      })
+      recordActivity('recipe', 'Edited recipe', `${cleaned.name} · ₹${cleaned.price}`)
+    }
+    setRecipeFormMode(null)
+  }
+
+  const deleteRecipe = item => {
+    setRecipeState(previous => {
+      const isCustom = previous.custom.some(entry => entry.id === item.id)
+      const nextEdited = { ...previous.edited }
+      delete nextEdited[item.id]
+      const next = isCustom
+        ? { ...previous, custom: previous.custom.filter(entry => entry.id !== item.id) }
+        : { ...previous, edited: nextEdited, deleted: [...new Set([...previous.deleted, item.id])] }
+      saveJsonStorage(BB_STORAGE_KEYS.recipes, next)
+      return next
+    })
+    if (recipeFormMode === item.id) setRecipeFormMode(null)
+    recordActivity('recipe', 'Deleted recipe', `${item.name} · ₹${item.price}`)
+  }
+
+  const resetRecipes = () => {
+    const fresh = { custom: [], edited: {}, deleted: [] }
+    setRecipeState(fresh)
+    saveJsonStorage(BB_STORAGE_KEYS.recipes, fresh)
+    setRecipeFormMode(null)
+    recordActivity('recipe', 'Reset recipes', 'Restored default live menu recipes')
+  }
 
   const sendMessage = async (text) => {
     const input = text || message
-    if (!input.trim()) return
+    if (loading || !input.trim()) return
+    setTab('Chat')
     setChatError('')
     setLoading(true)
+    recordActivity('chat', 'Asked BudgetBuddy', input.trim())
     const nextConversation = [
       ...conversation,
       { role: 'user', content: input.trim() },
     ]
-    const question = input.toLowerCase()
-    let answer = 'Try a combo with Free Delivery or SWIGGY60 to get the best value.'
-    if (question.includes('recipe') || question.includes('cook') || question.includes('ingredients')) {
-      answer = 'Try Budget Masala Dosa: potato, onion, dosa batter and curry leaves. Estimated cost ₹45 for one serving.'
-    } else if (question.includes('pool') || question.includes('hostel') || question.includes('share')) {
-      answer = 'Pool a hostel or office order. Sharing the ₹49 delivery fee can reduce the per-person cost to ₹10–₹20.'
-    } else if (question.includes('cheap') || question.includes('alternative') || question.includes('meal')) {
-      answer = 'Try Idli Sambar ₹110, Masala Dosa ₹150, Veg Kathi Roll ₹130, or a value bowl under ₹180.'
-    } else if (question.includes('plan') || question.includes('week')) {
-      answer = 'Weekly plan: dosa ₹110, veg biryani ₹150, paneer bowl ₹180, chicken roll ₹190, pizza ₹160.'
-    } else
-    if (question.includes('budget') || /\d/.test(question)) {
-      const amount = Number(question.match(/\d+/)?.[0])
-      if (amount > 0) {
-        answer = amount >= 499
-          ? `With ₹${amount}, use FLAT125 — you can add a starter or dessert too.`
-          : amount >= 249
-            ? `With ₹${amount}, SWIGGY60 can save up to ₹120 on your order.`
-            : `With ₹${amount}, choose a value meal or add Free Delivery when your cart qualifies.`
-      }
-    } else if (question.includes('coupon') || question.includes('offer')) {
-      answer = 'SWIGGY60 works above ₹249, FLAT125 above ₹499, and FREEDEL saves the ₹49 delivery fee.'
-    } else if (question.includes('cart') || question.includes('order')) {
-      answer = cartTotal
-        ? `Your current cart is ₹${cartTotal}. Add an eligible coupon at Checkout to reduce the total.`
-        : 'Your cart is empty. Add a value meal and I’ll help you save.'
-    }
+    setConversation(nextConversation)
+    const answer = buildBuddyLocalReply(input, { menuItems, metrics, cart, cartTotal, mealPlan, h2cSummary })
+    const liveMenu = sortMenuByPrice(menuItems).slice(0, 180)
+    const deliveryFee = (cart || []).length ? DELIVERY_FEE : 0
 
     try {
       const cartWithTotals = {
@@ -1387,12 +1912,14 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
           quantity: item.qty,
           unitPrice: item.price,
           lineTotal: item.price * item.qty,
+          restaurant: item.restaurant || '',
         })),
-        subtotal: cartTotal,
-        deliveryFee: (cart || []).length ? 49 : 0,
-        estimatedTotal: cartTotal + ((cart || []).length ? 49 : 0),
+        subtotal: Number(cartTotal) || 0,
+        deliveryFee,
+        estimatedTotal: (Number(cartTotal) || 0) + deliveryFee,
       }
       const context = {
+        generatedAt: new Date().toISOString(),
         budget: {
           period: budget.period,
           amount: budget.amount,
@@ -1401,20 +1928,18 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
           daysRemaining: metrics.daysRemaining,
           safePerDay: metrics.safePerDay,
           nextPeriodStart: budget.periodStart,
+          history: (budget.history || []).slice(0, 12),
         },
         cart: cartWithTotals,
-        orders: (orders || []).slice(0, 12),
-        offers: [
-          { code: 'SWIGGY60', title: '60% OFF up to ₹120', minimum: 249 },
-          { code: 'FLAT125', title: 'Flat ₹125 OFF', minimum: 499 },
-          { code: 'FREEDEL', title: 'Free delivery', minimum: 0, saving: 49 },
-          { code: 'BOGO', title: 'Buy 1 Get 1', minimum: 299 },
-        ],
-        menu: (menuItems || []).slice(0, 180).map(item => ({
+        orders: (orders || []).filter(order => !demoOrderIds.has(order.id)).slice(0, 12),
+        offers: BUDDY_OFFERS,
+        deliveryFee,
+        menu: liveMenu.map(item => ({
           name: item.name,
           category: item.category,
           price: item.price,
           vegetarian: item.veg,
+          desc: item.desc,
         })),
         restaurants: (restaurants || []).slice(0, 40).map(restaurant => ({
           name: restaurant.name,
@@ -1425,9 +1950,25 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
           priceForOne: restaurant.price,
           offer: restaurant.offer,
         })),
+        mealPlan: mealPlan.map(item => ({
+          day: item.day,
+          meal: item.meal,
+          category: item.category,
+          cost: item.cost,
+          withinDailyBudget: item.withinDailyBudget,
+          customized: Boolean(item.customized),
+        })),
+        savedRecipes: recipePicks.map(item => ({
+          name: item.name,
+          category: item.category,
+          price: item.price,
+          vegetarian: Boolean(item.veg),
+          desc: item.desc,
+        })),
+        h2c: h2cSummary || null,
         preferences: {
           vegetarianOnly: false,
-          hostelOrSharedOrder: question.includes('pool') || question.includes('hostel') || question.includes('share'),
+          hostelOrSharedOrder: input.toLowerCase().includes('pool') || input.toLowerCase().includes('hostel') || input.toLowerCase().includes('share'),
         },
       }
       const response = await fetch('/api/budget-chat', {
@@ -1438,29 +1979,28 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
           context,
         }),
       })
-      if (!response.ok) throw new Error('AI request failed')
+      if (!response.ok) throw new Error('BudgetBuddy request failed')
       const data = await response.json()
       const aiReply = data.reply?.trim()
-      if (!aiReply) throw new Error('AI returned no response')
+      if (!aiReply) throw new Error('BudgetBuddy returned no response')
       setReply(aiReply)
       setConversation([...nextConversation, { role: 'assistant', content: aiReply }])
-    } catch (error) {
-      setChatError('AI is temporarily unavailable. Showing a budget-safe fallback.')
+    } catch {
+      setChatError('BudgetBuddy is temporarily unavailable. Showing a budget-safe fallback.')
       setReply(answer)
-      setConversation(nextConversation)
+      setConversation([...nextConversation, { role: 'assistant', content: answer }])
     } finally {
       setLoading(false)
       setMessage('')
     }
-    setMessage('')
   }
 
   return (
     <>
       {open && (
-        <aside className="budget-buddy-panel" aria-label="Swiggy BudgetBuddy AI">
+        <aside className="budget-buddy-panel" aria-label="Swiggy BudgetBuddy">
           <div className="budget-buddy-header">
-            <div className="budget-buddy-title"><img src="/budget-logo.png" alt="BudgetBuddy" /><div><b>BudgetBuddy AI</b><small>Smart saving assistant</small></div></div>
+            <div className="budget-buddy-title"><img src="/budget-logo.png" alt="BudgetBuddy" /><div><b>BudgetBuddy</b><small>Smart saving assistant</small></div></div>
             <button onClick={onToggle} aria-label="Close BudgetBuddy"><X size={18} /></button>
           </div>
           <div className="budget-buddy-tabs">
@@ -1470,10 +2010,10 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
             {tab === 'Planner' && (
               <div className="buddy-planner">
                 <div className="buddy-period">
-                  <button className={budget.period === 'weekly' ? 'active' : ''} onClick={() => setBudget(previous => ({ ...previous, period: 'weekly', periodStart: new Date().toISOString().slice(0, 10), spent: 0, history: [] }))}>Weekly</button>
-                  <button className={budget.period === 'monthly' ? 'active' : ''} onClick={() => setBudget(previous => ({ ...previous, period: 'monthly', periodStart: new Date().toISOString().slice(0, 10), spent: 0, history: [] }))}>Monthly</button>
+                  <button className={budget.period === 'weekly' ? 'active' : ''} onClick={() => { setBudget(previous => ({ ...previous, period: 'weekly', periodStart: new Date().toISOString().slice(0, 10), spent: 0, history: [] })); recordActivity('budget', 'Switched budget period', `Weekly · ₹${budget.amount}`) }}>Weekly</button>
+                  <button className={budget.period === 'monthly' ? 'active' : ''} onClick={() => { setBudget(previous => ({ ...previous, period: 'monthly', periodStart: new Date().toISOString().slice(0, 10), spent: 0, history: [] })); recordActivity('budget', 'Switched budget period', `Monthly · ₹${budget.amount}`) }}>Monthly</button>
                 </div>
-                <label>Budget amount <div><span>₹</span><input type="number" min="100" value={budget.amount} onChange={event => setBudget(previous => ({ ...previous, amount: Math.max(Number(event.target.value), 0) }))} /></div></label>
+                <label>Budget amount <div><span>₹</span><input type="number" min="100" value={budget.amount} onChange={event => { const amount = Math.max(Number(event.target.value), 0); setBudget(previous => ({ ...previous, amount })) }} onBlur={() => recordActivity('budget', 'Updated budget amount', `${budget.period} · ₹${budget.amount}`)} /></div></label>
                 <div className="buddy-metrics">
                   <div><small>Total spent</small><b>₹{budget.spent}</b></div>
                   <div><small>Remaining</small><b className={metrics.indicator}>₹{metrics.remaining}</b></div>
@@ -1485,46 +2025,169 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
             )}
             {tab === 'Chat' && (
               <>
-                {conversation.length > 0 && (
+                {conversation.length > 0 ? (
                   <div className="buddy-conversation">
-                    {conversation.slice(-6).map((item, index) => (
-                      <div key={`${item.role}-${index}`} className={`buddy-turn ${item.role}`}>{item.content}</div>
+                    {conversation.slice(-8).map((item, index) => (
+                      <div key={`${item.role}-${index}`} className={`buddy-turn ${item.role}`}>
+                        {item.role === 'assistant' ? <BuddyMarkdown text={item.content} /> : item.content}
+                      </div>
                     ))}
+                    {loading && (
+                      <div className="buddy-turn assistant buddy-turn-loading">
+                        <span className="buddy-typing"><i></i><i></i><i></i></span>
+                        <b>BudgetBuddy is checking live prices…</b>
+                      </div>
+                    )}
                   </div>
+                ) : loading ? (
+                  <div className="buddy-loading"><span></span><span></span><span></span><b>BudgetBuddy is thinking</b></div>
+                ) : (
+                  <div className="buddy-message"><BuddyMarkdown text={reply} /></div>
                 )}
-                {loading ? <div className="buddy-loading"><span></span><span></span><span></span><b>BudgetBuddy is thinking</b></div> : <div className="buddy-message">{reply}</div>}
                 {chatError && <div className="buddy-chat-error">{chatError}</div>}
                 <div className="buddy-prompts">
+                  <button onClick={() => sendMessage('Compare H2C lunchbox charges with restaurant meals and suggest the cheapest option')}>Compare H2C</button>
                   <button onClick={() => sendMessage('What affordable meals should I order?')}>Affordable meals</button>
-                  <button onClick={() => sendMessage('Suggest a hostel pooled order')}>Pool an order</button>
+                  <button onClick={() => sendMessage('Suggest a smart pooled lunchbox delivery to save money')}>Pool &amp; save</button>
                   <button onClick={() => sendMessage('Check my cart')}>My cart</button>
                   <button onClick={() => sendMessage('What coupons can I use?')}>Coupons</button>
+                  <button className="buddy-h2c-cta" onClick={() => { if (onOpenH2C) onOpenH2C() }}><LunchboxIcon size={14} /> Bring My Lunch</button>
                 </div>
               </>
             )}
             {tab === 'History' && (
               <div className="buddy-history">
-                {budget.history?.length ? budget.history.slice(0, 8).map(entry => <div key={entry.id}><span><b>{entry.restaurant}</b><small>{entry.date}</small></span><b>₹{entry.amount}</b></div>) : <p>No orders recorded yet.</p>}
+                <div className="buddy-section-head">
+                  <small>BudgetBuddy usage</small>
+                  {bbActivity.length > 0 && <button type="button" className="buddy-mini-btn ghost" onClick={() => { setBbActivity([]); saveJsonStorage(BB_STORAGE_KEYS.activity, []) }}>Clear</button>}
+                </div>
+                {bbActivity.length ? bbActivity.slice(0, 20).map(entry => (
+                  <div key={entry.id}>
+                    <span>
+                      <em className={`buddy-activity-pill ${entry.kind || 'chat'}`}>{entry.kind || 'chat'}</em>
+                      <b>{entry.action}</b>
+                      <small>{entry.detail ? `${entry.detail} · ` : ''}{entry.date}</small>
+                    </span>
+                  </div>
+                )) : <small>No BudgetBuddy actions yet — use Chat, Planner, Plan, or Recipes to see what BB was used for.</small>}
+                <div className="buddy-section-head" style={{ marginTop: 6 }}>
+                  <small>Orders &amp; H2C spends</small>
+                </div>
+                {budget.history?.length ? budget.history.slice(0, 8).map(entry => <div key={entry.id}><span><b>{entry.restaurant}</b><small>{entry.date}{entry.type === 'refund' ? ' · refund' : ''}</small></span><b className={entry.type === 'refund' ? 'budget-refund-amount' : ''}>{entry.type === 'refund' ? '+' : ''}₹{entry.amount}</b></div>) : <small>No orders recorded in this budget period yet.</small>}
               </div>
             )}
             {tab === 'Plan' && (
               <div className="buddy-meal-plan">
-                {budget.mealPlan?.map(item => <div key={item.day}><span><b>{item.day}</b><small>{item.meal}</small></span><b>₹{item.cost}</b></div>)}
+                <div className="buddy-section-head">
+                  <p className="buddy-plan-note">7-day plan · Total <b>₹{mealPlan.reduce((sum, item) => sum + item.cost, 0)}</b> · Safe/day ₹{metrics.safePerDay}</p>
+                  {hasPlanEdits && <button type="button" className="buddy-mini-btn ghost" onClick={resetMealPlan}>Reset</button>}
+                </div>
+                {mealPlan.some(item => !item.withinDailyBudget) && (
+                  <p className="buddy-plan-warning">One or more days exceed your safe-to-spend of ₹{metrics.safePerDay}/day. Click Edit on any day to customize.</p>
+                )}
+                <datalist id="buddy-menu-suggestions">
+                  {sortMenuByPrice(menuItems).slice(0, 60).map(item => <option key={item.id} value={item.name} />)}
+                </datalist>
+                {mealPlan.map(item => (
+                  editingDay === item.day ? (
+                    <form key={item.day} className="buddy-plan-edit" onSubmit={event => { event.preventDefault(); saveEditPlan(item.day) }}>
+                      <b>Edit {item.day}</b>
+                      <label>Meal
+                        <input list="buddy-menu-suggestions" value={planDraft.meal} onChange={event => {
+                          const value = event.target.value
+                          const matched = menuItems.find(m => m.name.toLowerCase() === value.trim().toLowerCase())
+                          setPlanDraft(prev => matched ? { meal: matched.name, category: matched.category, cost: String(Math.round(matched.price)) } : { ...prev, meal: value })
+                        }} placeholder="Enter meal name" required />
+                      </label>
+                      <div className="buddy-form-row">
+                        <label>Category
+                          <select value={planDraft.category} onChange={event => setPlanDraft(prev => ({ ...prev, category: event.target.value }))}>
+                            {RECIPE_CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                          </select>
+                        </label>
+                        <label>Cost (₹)
+                          <input type="number" min="0" value={planDraft.cost} onChange={event => setPlanDraft(prev => ({ ...prev, cost: event.target.value }))} required />
+                        </label>
+                      </div>
+                      <div className="buddy-form-actions">
+                        <button type="button" className="buddy-mini-btn ghost" onClick={() => setEditingDay(null)}>Cancel</button>
+                        <button type="submit" className="buddy-mini-btn primary">Save</button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div key={item.day} className={`buddy-plan-row ${item.withinDailyBudget ? '' : 'over-budget'}`}>
+                      <span>
+                        <b>{item.day}{item.customized && <em className="buddy-recipe-tag">Edited</em>}</b>
+                        <small>{item.meal} · {item.category}</small>
+                      </span>
+                      <div className="buddy-plan-right">
+                        <b>₹{item.cost}</b>
+                        <button type="button" className="buddy-mini-btn" onClick={() => startEditPlan(item)}>Edit</button>
+                      </div>
+                    </div>
+                  )
+                ))}
               </div>
             )}
             {tab === 'Recipes' && (
-              <div className="buddy-recipes">
-                {recipeSuggestions.map(recipe => (
-                  <article key={recipe.name}>
-                    <div><small>{recipe.category} · {recipe.time}</small><b>{recipe.name}</b></div>
-                    <span>≈ ₹{recipe.cost}</span>
-                    <details>
-                      <summary>Ingredients & steps</summary>
-                      <p><b>Ingredients:</b> {recipe.ingredients}</p>
-                      <p><b>Steps:</b> {recipe.steps}</p>
-                    </details>
-                  </article>
-                ))}
+              <div>
+                <div className="buddy-recipes-toolbar">
+                  <button type="button" className="buddy-mini-btn primary" onClick={openAddRecipe}>+ Add recipe</button>
+                  {hasRecipeChanges && <button type="button" className="buddy-mini-btn ghost" onClick={resetRecipes}>Reset defaults</button>}
+                </div>
+                {recipeFormMode && (
+                  <form className="buddy-recipe-form" style={{ marginBottom: 8 }} onSubmit={saveRecipeForm}>
+                    <b>{recipeFormMode === 'add' ? 'Add new recipe' : 'Edit recipe'}</b>
+                    <label>Recipe name
+                      <input value={recipeDraft.name} onChange={event => setRecipeDraft(prev => ({ ...prev, name: event.target.value }))} placeholder="e.g. Hostel Egg Fried Rice" required />
+                    </label>
+                    <div className="buddy-form-row">
+                      <label>Category
+                        <select value={recipeDraft.category} onChange={event => setRecipeDraft(prev => ({ ...prev, category: event.target.value }))}>
+                          {RECIPE_CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                        </select>
+                      </label>
+                      <label>Price (₹)
+                        <input type="number" min="0" value={recipeDraft.price} onChange={event => setRecipeDraft(prev => ({ ...prev, price: event.target.value }))} placeholder="80" required />
+                      </label>
+                    </div>
+                    <label>Type
+                      <select value={recipeDraft.veg ? 'veg' : 'nonveg'} onChange={event => setRecipeDraft(prev => ({ ...prev, veg: event.target.value === 'veg' }))}>
+                        <option value="veg">Veg</option>
+                        <option value="nonveg">Non-veg</option>
+                      </select>
+                    </label>
+                    <label>Description / steps
+                      <textarea value={recipeDraft.desc} onChange={event => setRecipeDraft(prev => ({ ...prev, desc: event.target.value }))} placeholder="Ingredients or quick steps..." />
+                    </label>
+                    <div className="buddy-form-actions">
+                      <button type="button" className="buddy-mini-btn ghost" onClick={() => setRecipeFormMode(null)}>Cancel</button>
+                      <button type="submit" className="buddy-mini-btn primary">Save</button>
+                    </div>
+                  </form>
+                )}
+                <div className="buddy-recipes">
+                  {recipePicks.length ? recipePicks.map(item => (
+                    <article key={item.id}>
+                      <div className="buddy-recipe-head">
+                        <div>
+                          <small>{item.category} · {item.veg ? 'Veg' : 'Non-veg'}{item.isCustom && <em className="buddy-recipe-tag">Custom</em>}{item.isEdited && <em className="buddy-recipe-tag">Edited</em>}</small>
+                          <b>{item.name}</b>
+                        </div>
+                        <div className="buddy-recipe-actions">
+                          <button type="button" className="buddy-mini-btn" onClick={() => openEditRecipe(item)}>Edit</button>
+                          <button type="button" className="buddy-mini-btn danger" onClick={() => deleteRecipe(item)}>Delete</button>
+                        </div>
+                      </div>
+                      <span>₹{item.price}</span>
+                      <details>
+                        <summary>Dish details</summary>
+                        <p><b>Description:</b> {item.desc}</p>
+                        <p><b>{item.isCustom ? 'Estimated cost:' : 'Live menu price:'}</b> ₹{item.price}</p>
+                      </details>
+                    </article>
+                  )) : <p>No recipes yet. Click &ldquo;+ Add recipe&rdquo; to create one.</p>}
+                </div>
               </div>
             )}
           </div>
@@ -1541,8 +2204,8 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
           window.setTimeout(() => setLogoSpinning(false), 650)
           onToggle()
         }}
-        aria-label={open ? 'Close Swiggy BudgetBuddy AI' : 'Open Swiggy BudgetBuddy AI'}
-        title="Swiggy BudgetBuddy AI"
+        aria-label={open ? 'Close Swiggy BudgetBuddy' : 'Open Swiggy BudgetBuddy'}
+        title="Swiggy BudgetBuddy"
       >
         <img className={`budget-buddy-logo ${logoSpinning ? 'spinning' : ''}`} src="/budget-logo.png" alt="" aria-hidden="true" />
       </button>

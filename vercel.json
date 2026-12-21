@@ -1,0 +1,17 @@
+{
+  "functions": {
+    "api/**/*.js": {
+      "maxDuration": 30
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/h2c",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/h2c/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

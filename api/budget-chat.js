@@ -1,13 +1,333 @@
+const GEMINI_MODELS = ['gemini-flash-latest']
+const GROQ_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b']
+const GEMINI_TIMEOUT_MS = 4000
+const GROQ_TIMEOUT_MS = 8000
+const MAX_CONTEXT_CHARS = 48000
+
+function readEnv(name) {
+  const value = (process.env[name] || '').trim()
+  if (!value || value === '[SENSITIVE]') return ''
+  return value
+}
+
 function cleanGeminiText(data) {
   const candidates = Array.isArray(data?.candidates) ? data.candidates : []
   for (const candidate of candidates) {
     const parts = candidate?.content?.parts
     if (Array.isArray(parts)) {
-      const text = parts.map(part => typeof part?.text === 'string' ? part.text : '').filter(Boolean).join('\n').trim()
+      const text = parts
+        .filter(part => part && part.thought !== true && typeof part.text === 'string')
+        .map(part => part.text)
+        .join('\n')
+        .trim()
       if (text) return text
     }
   }
   return ''
+}
+
+function cleanGroqText(data) {
+  const content = data?.choices?.[0]?.message?.content
+  return typeof content === 'string' ? content.trim() : ''
+}
+
+function serializeContext(context) {
+  const full = JSON.stringify(context ?? {})
+  if (full.length <= MAX_CONTEXT_CHARS) return full
+  const slim = { ...(context ?? {}) }
+  if (Array.isArray(slim.menu)) {
+    slim.menu = slim.menu.slice(0, 180).map(item => ({
+      ...item,
+      desc: typeof item.desc === 'string' ? item.desc.slice(0, 70) : item.desc,
+    }))
+  }
+  if (Array.isArray(slim.restaurants)) slim.restaurants = slim.restaurants.slice(0, 24)
+  if (Array.isArray(slim.orders)) slim.orders = slim.orders.slice(0, 8)
+  let compact = JSON.stringify(slim)
+  const trimList = key => {
+    while (compact.length > MAX_CONTEXT_CHARS && Array.isArray(slim[key]) && slim[key].length > 1) {
+      slim[key] = slim[key].slice(0, Math.max(1, Math.floor(slim[key].length / 2)))
+      compact = JSON.stringify(slim)
+    }
+  }
+  trimList('restaurants')
+  trimList('orders')
+  trimList('menu')
+  return compact
+}
+
+function buildSystemPrompt(context) {
+  return `You are BudgetBuddy, a smart saving assistant for college students.
+STRICT LIVE-DATA RULES:
+- The LIVE CONTEXT JSON below is the only source of truth for this request. It changes on every request.
+- Never invent or reuse outside or generic restaurant names, dish names, menu prices, offers, coupon codes, minimum amounts, delivery fees, budget figures, orders or addresses.
+- Every name and number you mention must come from LIVE CONTEXT. If the data needed to answer is missing, say it is not available instead of guessing.
+- Quote menu prices, delivery fees, coupon rules and budget numbers exactly as given; never round, average or estimate them.
+- All monetary values are Indian rupees (INR). Always use ₹, never $ or another currency symbol.
+- Recommend only dishes present in context.menu and include their exact context price.
+- For recipes, describe only a dish present in context.menu using its exact context price and description; do not invent ingredient costs or savings.
+- Do not claim to change the cart; cart changes need user confirmation.
+- For H2C (Home 2 Campus) lunchbox questions, use ONLY context.h2c (comparison, options, cheapestGuaranteedH2COption, recommended, poolSuggestion, budget, activeBookings, totals). Compare H2C fees with context.h2c.comparison.restaurant totals from live menu picks; never invent fees, savings, routes or restaurant totals when context.h2c.comparison is null.
+- When context.h2c.comparison exists, state the cheapest guaranteed H2C option (Express or Scheduled) with its exact fee, the restaurant baseline total, which option is cheapest overall and why, the Smart Pooled per-student fee and savings vs Express (noting a pool match is not guaranteed), and the remaining daily budget after the recommended option (remainingBudget, budgetAfterRecommended, safePerDay, dailySafeAfterRecommended).
+- If context.h2c.budget is present, reflect current budget.remaining/safePerDay; H2C payments and refunds already update the budget history, so do not claim refunds that are not in context.
+- If the user asks about pooling for lunchbox/H2C, prioritize the poolSuggestion numbers; if they ask to compare meals, use comparison.recommended.
+- Be practical and concise. Short markdown lists or tables are fine. Never repeat the same answer twice.
+
+LIVE CONTEXT (JSON):
+${serializeContext(context)}`
+}
+
+function normalizeConversation(messages) {
+  const safeMessages = Array.isArray(messages)
+    ? messages.filter(item => item && typeof item.content === 'string' && item.content.trim()).slice(-12)
+    : []
+
+  const conversation = []
+  for (const item of safeMessages) {
+    const role = item.role === 'assistant' ? 'model' : 'user'
+    const content = item.content.trim()
+    const previous = conversation[conversation.length - 1]
+    if (previous && previous.role === role) {
+      previous.content = `${previous.content}\n${content}`
+    } else {
+      conversation.push({ role, content })
+    }
+  }
+
+  // Gemini conversations must start with a user turn and alternate roles.
+  while (conversation.length && conversation[0].role !== 'user') {
+    conversation.shift()
+  }
+  return conversation
+}
+
+function buildH2CReply(question, context, { rupee }) {
+  const h2c = context?.h2c
+  const comparison = h2c?.comparison
+  const asksH2C = /h2c|lunchbox|lunch box|homemade lunch|bring my lunch|home 2 campus/.test(question)
+  const asksCompare = /\bcompare\b/.test(question) && Boolean(comparison)
+  if (!asksH2C && !asksCompare) return null
+  const remaining = Number(h2c?.budget?.remaining ?? context?.budget?.remaining)
+  const safePerDay = Number(h2c?.budget?.safePerDay ?? context?.budget?.safePerDay) || 0
+  const remainingLine = Number.isFinite(remaining) ? ` Budget remaining: ${rupee(remaining)} (${rupee(safePerDay)}/day safe).` : ''
+
+  if (!comparison) {
+    const activeCount = Array.isArray(h2c?.activeBookings) ? h2c.activeBookings.length : 0
+    return `No saved H2C home pickup and college drop is available yet, so lunchbox charges cannot be compared with restaurant meal totals.${activeCount ? ` You have ${activeCount} active H2C booking(s).` : ''} Use Bring My Lunch to add your route and see exact fees.${remainingLine}`
+  }
+
+  const c = comparison
+  const cheapest = c.cheapestGuaranteedH2COption
+  const restaurant = c.restaurant
+  const pool = c.poolSuggestion
+  const recommended = c.recommended
+  const parts = [
+    `H2C route: ${c.pickupArea} → ${c.collegeName} (${c.distanceKm} km, about ${c.travelMinutes} min).`,
+    `H2C fees: Express ${rupee(c.expressFee)}${c.expressFeasibleNow ? '' : ' (not feasible before today\'s lunch break)'}, Scheduled ${rupee(c.scheduledFee)}, Smart Pooled ${rupee(c.pooledFeeWithBuddy)} per student with 1 nearby student or ${rupee(c.pooledFeeWithTwoBuddies)} with 2.`,
+    `Cheapest guaranteed H2C option: ${cheapest.label} at ${rupee(cheapest.fee)}.`,
+  ]
+  if (restaurant) {
+    parts.push(`Cheapest live restaurant meal: ${restaurant.dishName} ${rupee(restaurant.dishPrice)} + ${rupee(restaurant.deliveryFee)} delivery = ${rupee(restaurant.total)}.`)
+  } else {
+    parts.push('No live restaurant dish price is available right now for comparison.')
+  }
+  parts.push(`Recommended for you: ${recommended.label} at ${rupee(recommended.fee)}${recommended.note ? ` (${recommended.note})` : ''}.`)
+  if (recommended.option === 'restaurant') {
+    parts.push(`Ordering the live restaurant meal is cheaper than the guaranteed H2C options by ${rupee(Math.max(0, cheapest.fee - recommended.fee))}.`)
+  } else if (restaurant) {
+    parts.push(restaurant.total >= recommended.fee
+      ? `It saves ${rupee(restaurant.total - recommended.fee)} vs the live restaurant meal.`
+      : `The live restaurant meal is ${rupee(recommended.fee - restaurant.total)} cheaper than it.`)
+  }
+  if (pool) {
+    parts.push(`Smart Pooled with 1 nearby student: ${rupee(pool.feePerStudentWithOneBuddy)} per student, saving ${rupee(pool.savingsVsExpressWithOneBuddy)} vs Express; with 2 students ${rupee(pool.feePerStudentWithTwoBuddies)}, saving ${rupee(pool.savingsVsExpressWithTwoBuddies)}. Pool match is not guaranteed, and switching back to Express is allowed while the pool is incomplete.`)
+  } else {
+    parts.push('Smart Pooled is not feasible before today\'s lunch break.')
+  }
+  if (Number.isFinite(Number(c.budgetAfterRecommended))) {
+    parts.push(`After paying ${rupee(recommended.fee)}: ${rupee(c.budgetAfterRecommended)} budget remaining, ${rupee(c.dailySafeAfterRecommended)}/day safe to spend.`)
+  } else {
+    parts.push(remainingLine.trim())
+  }
+  if (c.withinBudgetAfterRecommended === false) {
+    parts.push(`Note: ${rupee(recommended.fee)} is more than your remaining budget of ${rupee(c.remainingBudget)}.`)
+  }
+  return parts.filter(Boolean).map(part => `- ${part}`).join('\n')
+}
+
+function buildLocalReply(conversation, context) {
+  const question = [...conversation].reverse().find(item => item.role === 'user')?.content.toLowerCase() || ''
+  const budget = context?.budget || {}
+  const cart = context?.cart || {}
+  const offers = (Array.isArray(context?.offers) ? context.offers : [])
+    .filter(item => item && typeof item.code === 'string')
+  const menu = (Array.isArray(context?.menu) ? context.menu : [])
+    .map(item => ({ ...item, price: Number(item.price) }))
+    .filter(item => typeof item.name === 'string' && Number.isFinite(item.price))
+  const remaining = Number(budget.remaining)
+  const safePerDay = Number(budget.safePerDay) || 0
+  const rupee = value => `₹${Math.round(Number(value) || 0)}`
+  const sortedMenu = [...menu].sort((a, b) => a.price - b.price)
+  const affordable = safePerDay > 0 ? sortedMenu.filter(item => item.price <= safePerDay) : []
+  const picks = (affordable.length ? affordable : sortedMenu).slice(0, 4)
+  const allWithinDailyBudget = safePerDay > 0 && picks.length > 0 && picks.every(item => item.price <= safePerDay)
+  const dishList = picks.map(item => `${item.name} ${rupee(item.price)}`).join(', ')
+  const deliveryFee = Number(cart.deliveryFee)
+  const hasDeliveryFee = Number.isFinite(deliveryFee)
+  const items = Array.isArray(cart.items) ? cart.items : []
+  const offerSummary = item => {
+    const minimum = Number(item.minimum) || 0
+    return `${item.code} (${item.title}${minimum > 0 ? `, min ${rupee(minimum)}` : ''})`
+  }
+
+  const h2cReply = buildH2CReply(question, context, { rupee })
+  if (h2cReply) return h2cReply
+
+  if (question.includes('recipe') || question.includes('cook') || question.includes('ingredients')) {
+    const pick = picks[0]
+    if (!pick) return 'No live menu items are available to suggest a dish right now.'
+    return `${pick.name} is on the live menu for ${rupee(pick.price)}${pick.desc ? ` — ${pick.desc}` : ''}`
+  }
+  if (question.includes('pool') || question.includes('hostel') || question.includes('share')) {
+    const feeLine = hasDeliveryFee ? `the ${rupee(deliveryFee)} delivery fee` : 'the live delivery fee'
+    return `Pool a hostel or office order so ${feeLine} is split between everyone.${dishList ? ` Live value picks from the menu: ${dishList}.` : ''}`
+  }
+  if (question.includes('coupon') || question.includes('offer')) {
+    if (!offers.length) return 'No offers are listed in the live app data.'
+    return `Available live offers: ${offers.map(offerSummary).join('; ')}. Pick the one with the lowest minimum your cart qualifies for.`
+  }
+  if (question.includes('plan') || question.includes('week')) {
+    if (!picks.length) return 'No live menu items are available to plan meals right now.'
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
+    const plan = picks.map((item, index) => `${days[index] || `Day ${index + 1}`} ${item.name} ${rupee(item.price)}`).join(', ')
+    const targetLine = safePerDay > 0 ? `keep each day close to ${rupee(safePerDay)}.` : 'based on the lowest live menu prices.'
+    return `Budget meal plan: ${plan}. Live menu prices; ${targetLine}`
+  }
+  if (question.includes('cheap') || question.includes('alternative') || question.includes('meal') || question.includes('affordable') || question.includes('suggest')) {
+    if (!picks.length) return 'No live menu items are available right now.'
+    const limitLine = allWithinDailyBudget
+      ? ` Each pick is within your ${rupee(safePerDay)} safe daily spend.`
+      : safePerDay > 0
+        ? ` Your safe daily spend is ${rupee(safePerDay)}/day; these are the lowest live menu prices available.`
+        : ''
+    return `Live affordable picks: ${dishList}.${limitLine}`
+  }
+  if (question.includes('cart') || question.includes('order')) {
+    if (!items.length) {
+      const budgetLine = Number.isFinite(remaining) ? ` You have ${rupee(remaining)} remaining in your budget.` : ''
+      return `Your cart is empty.${budgetLine}${picks.length ? ` Live menu picks: ${dishList}.` : ''}`
+    }
+    const feeText = hasDeliveryFee ? ` with ${rupee(deliveryFee)} delivery` : ''
+    const totalText = Number.isFinite(Number(cart.estimatedTotal)) ? ` and an estimated total of ${rupee(cart.estimatedTotal)}` : ''
+    const totalLine = `Your cart subtotal is ${rupee(cart.subtotal)}${feeText}${totalText}.`
+    const budgetLine = Number.isFinite(remaining) ? ` You have ${rupee(remaining)} remaining in your budget.` : ''
+    const coupon = offers[0]?.code ? ` Check whether ${offers[0].code} is eligible at checkout.` : ''
+    return `${totalLine}${budgetLine}${coupon}`
+  }
+  const amount = Number(question.match(/\d+/)?.[0])
+  if (Number.isFinite(amount) && amount > 0) {
+    const eligible = offers.filter(item => amount >= (Number(item.minimum) || 0))
+    const nextOffer = offers
+      .filter(item => amount < (Number(item.minimum) || 0))
+      .sort((a, b) => (Number(a.minimum) || 0) - (Number(b.minimum) || 0))[0]
+    if (eligible.length) return `With ${rupee(amount)}, live offers you qualify for: ${eligible.map(offerSummary).join('; ')}.`
+    if (nextOffer) return `With ${rupee(amount)}, add ${rupee((Number(nextOffer.minimum) || 0) - amount)} more to unlock ${offerSummary(nextOffer)}.`
+  }
+  const budgetSummary = Number.isFinite(remaining) && budget.amount
+    ? `You have ${rupee(remaining)} remaining in your budget (${rupee(safePerDay)} safe per day). `
+    : ''
+  const menuLine = picks.length ? `Live affordable picks: ${dishList}.` : 'No live menu items are available right now.'
+  const couponHint = offers[0]?.code ? ` Live offers: ${offers.map(offerSummary).join('; ')}.` : ''
+  return `${budgetSummary}${menuLine}${couponHint}`
+}
+
+async function callGemini(apiKey, model, systemPrompt, conversation) {
+  const geminiResponse = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: conversation.map(item => ({
+          role: item.role,
+          parts: [{ text: item.content }],
+        })),
+        generationConfig: {
+          temperature: 0.55,
+          maxOutputTokens: 700,
+        },
+      }),
+      signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+    }
+  )
+
+  const data = await geminiResponse.json().catch(() => null)
+  if (!geminiResponse.ok) {
+    console.error(`Gemini API error (${model}):`, geminiResponse.status, JSON.stringify(data))
+    return ''
+  }
+  return cleanGeminiText(data)
+}
+
+async function callGroq(apiKey, model, systemPrompt, conversation) {
+  const groqResponse = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        ...conversation.map(item => ({
+          role: item.role === 'model' ? 'assistant' : 'user',
+          content: item.content,
+        })),
+      ],
+      temperature: 0.55,
+      max_completion_tokens: 700,
+    }),
+    signal: AbortSignal.timeout(GROQ_TIMEOUT_MS),
+  })
+
+  const data = await groqResponse.json().catch(() => null)
+  if (!groqResponse.ok) {
+    console.error(`Groq API error (${model}):`, groqResponse.status, JSON.stringify(data))
+    return ''
+  }
+  return cleanGroqText(data)
+}
+
+async function generateAiReply({ geminiKey, groqKey, systemPrompt, conversation }) {
+  const geminiModels = [...new Set([readEnv('GEMINI_MODEL'), ...GEMINI_MODELS].filter(Boolean))]
+  if (geminiKey) {
+    for (const model of geminiModels) {
+      try {
+        const reply = await callGemini(geminiKey, model, systemPrompt, conversation)
+        if (reply) return { reply, provider: 'gemini' }
+      } catch (error) {
+        console.error(`Gemini request failed (${model}):`, error?.message || error)
+        if (error?.name === 'TimeoutError' || error?.name === 'AbortError') break
+      }
+    }
+  }
+
+  const groqModels = [...new Set([readEnv('GROQ_MODEL'), ...GROQ_MODELS].filter(Boolean))]
+  if (groqKey) {
+    for (const model of groqModels) {
+      try {
+        const reply = await callGroq(groqKey, model, systemPrompt, conversation)
+        if (reply) return { reply, provider: 'groq' }
+      } catch (error) {
+        console.error(`Groq request failed (${model}):`, error?.message || error)
+        if (error?.name === 'TimeoutError' || error?.name === 'AbortError') break
+      }
+    }
+  }
+
+  return null
 }
 
 export default async function handler(request, response) {
@@ -15,61 +335,32 @@ export default async function handler(request, response) {
     return response.status(405).json({ error: 'Method not allowed' })
   }
 
-  const apiKey = process.env.GEMINI_API_KEY
-  if (!apiKey) {
-    return response.status(503).json({ error: 'Gemini is not configured on the server.' })
-  }
-
   try {
     const { messages = [], context = {} } = request.body || {}
-    const safeMessages = Array.isArray(messages)
-      ? messages.filter(item => item && typeof item.content === 'string').slice(-12)
-      : []
+    const conversation = normalizeConversation(messages)
+    const systemPrompt = buildSystemPrompt(context)
+    const geminiKey = readEnv('GEMINI_API_KEY')
+    const groqKey = readEnv('GROQ_API_KEY')
 
-    const systemPrompt = `You are BudgetBuddy AI for college students.
-Use only the live app context below. Never invent restaurants, dish names, prices, offers or orders.
-Include delivery fees and discounts exactly from context. Be practical and concise.
-Give affordable meal recommendations and swap suggestions when relevant.
-For recipes, provide only when requested: ingredients, estimated cost, preparation steps and budget savings.
-Do not claim to change the cart. Cart changes require user confirmation.
-
-LIVE CONTEXT:
-${JSON.stringify(context).slice(0, 18000)}`
-
-    const contents = [
-      { role: 'user', parts: [{ text: systemPrompt }] },
-      ...safeMessages.map(item => ({
-        role: item.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: item.content }],
-      })),
-    ]
-
-    const geminiResponse = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents,
-          generationConfig: {
-            temperature: 0.55,
-            maxOutputTokens: 700,
-          },
-        }),
-      }
-    )
-
-    const data = await geminiResponse.json().catch(() => null)
-    if (!geminiResponse.ok) {
-      console.error('Gemini API error:', geminiResponse.status, JSON.stringify(data))
-      return response.status(502).json({ error: 'The AI service is temporarily unavailable.' })
+    if (!conversation.length || (!geminiKey && !groqKey)) {
+      return response.status(200).json({
+        reply: buildLocalReply(conversation, context),
+        fallback: true,
+      })
     }
 
+    const result = await generateAiReply({ geminiKey, groqKey, systemPrompt, conversation })
+    if (result?.reply) {
+      return response.status(200).json({ reply: result.reply, provider: result.provider })
+    }
+
+    console.error('BudgetBuddy providers unavailable; using budget-safe local reply.')
     return response.status(200).json({
-      reply: cleanGeminiText(data) || 'I could not generate a recommendation right now.',
+      reply: buildLocalReply(conversation, context),
+      fallback: true,
     })
   } catch (error) {
-    console.error('BudgetBuddy Gemini server error:', error)
+    console.error('BudgetBuddy server error:', error)
     return response.status(500).json({ error: 'BudgetBuddy could not process that request.' })
   }
 }
