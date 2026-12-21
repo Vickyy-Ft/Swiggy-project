@@ -332,6 +332,11 @@ function App() {
       {addressEditOpen && <AddressModal address={savedAddress} onClose={() => setAddressEditOpen(false)} onSave={(next) => { setSavedAddress(next); setLocation({ main: next.main, detail: next.detail, lat: next.lat, lng: next.lng }); setAddressEditOpen(false) }} onChooseLocation={() => { setAddressEditOpen(false); setReturnToAddressEditor(true); setLocationOpen(true) }} />}
       {checkoutOpen && <CheckoutModal total={cartTotal} location={location} address={savedAddress} onClose={() => setCheckoutOpen(false)} onPlace={(payment, coupon, discount) => {
         const now = new Date()
+        const deliveryAddress = savedAddress
+          ? `${savedAddress.line}, ${savedAddress.main}, ${savedAddress.detail}`
+          : location.main && location.main !== 'Choose location'
+            ? `${location.main}, ${location.detail}`
+            : 'Delivery address not set'
         const newOrder = {
           id: `SWG${String(Date.now()).slice(-5)}`,
           date: `Today, ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
@@ -341,7 +346,7 @@ function App() {
           status: 'Preparing',
           payment,
           coupon,
-          address: `${savedAddress.line}, ${savedAddress.main}, ${savedAddress.detail}`,
+          address: deliveryAddress,
         }
         const nextOrders = [newOrder, ...orders]
         setOrders(nextOrders)
