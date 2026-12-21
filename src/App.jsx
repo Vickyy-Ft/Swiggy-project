@@ -804,43 +804,6 @@ function LocationModal({ location, onClose, onSelect }) {
     })
   }
 
-  const detectCurrentLocation = () => {
-    if (!navigator.geolocation) {
-      setLocationStatus('Location services are not supported by this browser.')
-      return
-    }
-    setLocationStatus('Detecting your live location...')
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const { latitude, longitude } = position.coords
-        const toRadians = value => value * Math.PI / 180
-        const distance = (point) => {
-          const earthRadius = 6371
-          const latDiff = toRadians(point.lat - latitude)
-          const lngDiff = toRadians(point.lng - longitude)
-          const a = Math.sin(latDiff / 2) ** 2 +
-            Math.cos(toRadians(latitude)) * Math.cos(toRadians(point.lat)) *
-            Math.sin(lngDiff / 2) ** 2
-          return earthRadius * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-        }
-        const nearest = [...locationOptions].sort((a, b) => distance(a) - distance(b))[0]
-        setLocationStatus(`Location found: ${latitude.toFixed(5)}, ${longitude.toFixed(5)} near ${nearest.main}`)
-        onSelect({
-          main: 'Current location',
-          detail: `Near ${nearest.main}, ${nearest.detail}`,
-          lat: latitude,
-          lng: longitude,
-        })
-      },
-      (error) => {
-        setLocationStatus(error.code === 1
-          ? 'Location access was denied. Choose an area below or allow location access.'
-          : 'Unable to detect your location. Choose an area below.')
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
-    )
-  }
-
   return (
     <div className="overlay" onMouseDown={onClose}>
       <div className="location-modal" onMouseDown={e => e.stopPropagation()}>
@@ -848,16 +811,18 @@ function LocationModal({ location, onClose, onSelect }) {
           <div><small>DELIVERY LOCATION</small><h2>Choose your location</h2></div>
           <button onClick={onClose} aria-label="Close location chooser"><X size={20} /></button>
         </div>
-        <button className="use-current-location" onClick={detectCurrentLocation}>
-          <span className="gps-icon"><Navigation size={20} /></span>
-          <span><b>Use current location</b><small>Allow location access for accurate delivery areas</small></span>
-          <span className="current-arrow">›</span>
-        </button>
-        {locationStatus && <p className="location-status">{locationStatus}</p>}
         <div className="location-search">
-          <Search size={19} />
+          <Search size={22} />
           <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search for a city, state or locality" />
           {query && <button onClick={() => setQuery('')} aria-label="Clear location search"><X size={16} /></button>}
+        </div>
+        <div className="manual-map-section">
+          <div className="manual-map-heading">
+            <span><b>Choose on map</b><small>Tap anywhere to place the delivery pin</small></span>
+            {pinnedLocation && <button onClick={confirmPinnedLocation}>Confirm pin</button>}
+          </div>
+          <div ref={mapContainerRef} className="manual-location-map" aria-label="Interactive map for choosing a delivery location"></div>
+          {locationStatus && <p className="location-status">{locationStatus}</p>}
         </div>
         <div className="location-section-label">{query ? `${locations.length} locations found` : 'Locations across India'}</div>
         <div className="location-list">
@@ -871,13 +836,6 @@ function LocationModal({ location, onClose, onSelect }) {
               {location.main === item.main && <span className="location-check">✓</span>}
             </button>
           ))}
-        </div>
-        <div className="manual-map-section">
-          <div className="manual-map-heading">
-            <span><b>Choose on map</b><small>Tap anywhere to place the delivery pin</small></span>
-            {pinnedLocation && <button onClick={confirmPinnedLocation}>Confirm pin</button>}
-          </div>
-          <div ref={mapContainerRef} className="manual-location-map" aria-label="Interactive map for choosing a delivery location"></div>
         </div>
       </div>
     </div>
