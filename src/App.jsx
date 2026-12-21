@@ -455,7 +455,7 @@ function App() {
         setCart([])
         setCheckoutOpen(false)
       }} />}
-      {orderPlaced && <OrderModal onClose={() => setOrderPlaced(false)} onTrack={() => { setOrderPlaced(false); setAccountSection('Orders'); navigate('account') }} />}
+      {orderPlaced && <OrderModal onClose={() => setOrderPlaced(false)} onTrack={() => { setOrderPlaced(false); setAccountSection('Tracking'); navigate('account') }} />}
     </div>
   )
 }
