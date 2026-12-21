@@ -533,6 +533,10 @@ function App() {
         cartTotal={cartTotal}
         budget={budget}
         setBudget={setBudget}
+        cart={cart}
+        orders={orders}
+        menuItems={menuItems}
+        restaurants={locationRestaurants}
       />
     </div>
   )
@@ -1318,15 +1322,24 @@ function CheckoutModal({ total, location, address, onClose, onPlace }) {
   )
 }
 
-function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget }) {
+function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, orders, menuItems, restaurants }) {
   const [message, setMessage] = useState('')
   const [reply, setReply] = useState('Tell me your budget and I’ll help you find the best meal.')
   const [tab, setTab] = useState('Planner')
+  const [conversation, setConversation] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [chatError, setChatError] = useState('')
   const metrics = getBudgetMetrics(budget)
 
-  const sendMessage = (text) => {
+  const sendMessage = async (text) => {
     const input = text || message
     if (!input.trim()) return
+    setChatError('')
+    setLoading(true)
+    const nextConversation = [
+      ...conversation,
+      { role: 'user', content: input.trim() },
+    ]
     const question = input.toLowerCase()
     let answer = 'Try a combo with Free Delivery or SWIGGY60 to get the best value.'
     if (question.includes('pool') || question.includes('hostel') || question.includes('share')) {
@@ -1352,7 +1365,79 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget }) {
         ? `Your current cart is ₹${cartTotal}. Add an eligible coupon at Checkout to reduce the total.`
         : 'Your cart is empty. Add a value meal and I’ll help you save.'
     }
-    setReply(answer)
+
+    try {
+      const cartWithTotals = {
+        items: (cart || []).map(item => ({
+          name: item.name,
+          quantity: item.qty,
+          unitPrice: item.price,
+          lineTotal: item.price * item.qty,
+        })),
+        subtotal: cartTotal,
+        deliveryFee: (cart || []).length ? 49 : 0,
+        estimatedTotal: cartTotal + ((cart || []).length ? 49 : 0),
+      }
+      const context = {
+        budget: {
+          period: budget.period,
+          amount: budget.amount,
+          spent: budget.spent,
+          remaining: metrics.remaining,
+          daysRemaining: metrics.daysRemaining,
+          safePerDay: metrics.safePerDay,
+          nextPeriodStart: budget.periodStart,
+        },
+        cart: cartWithTotals,
+        orders: (orders || []).slice(0, 12),
+        offers: [
+          { code: 'SWIGGY60', title: '60% OFF up to ₹120', minimum: 249 },
+          { code: 'FLAT125', title: 'Flat ₹125 OFF', minimum: 499 },
+          { code: 'FREEDEL', title: 'Free delivery', minimum: 0, saving: 49 },
+          { code: 'BOGO', title: 'Buy 1 Get 1', minimum: 299 },
+        ],
+        menu: (menuItems || []).slice(0, 180).map(item => ({
+          name: item.name,
+          category: item.category,
+          price: item.price,
+          vegetarian: item.veg,
+        })),
+        restaurants: (restaurants || []).slice(0, 40).map(restaurant => ({
+          name: restaurant.name,
+          category: restaurant.category,
+          cuisine: restaurant.cuisine,
+          rating: restaurant.rating,
+          deliveryTime: restaurant.time,
+          priceForOne: restaurant.price,
+          offer: restaurant.offer,
+        })),
+        preferences: {
+          vegetarianOnly: false,
+          hostelOrSharedOrder: question.includes('pool') || question.includes('hostel') || question.includes('share'),
+        },
+      }
+      const response = await fetch('/api/budget-chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: [...nextConversation],
+          context,
+        }),
+      })
+      if (!response.ok) throw new Error('AI request failed')
+      const data = await response.json()
+      const aiReply = data.reply?.trim()
+      if (!aiReply) throw new Error('AI returned no response')
+      setReply(aiReply)
+      setConversation([...nextConversation, { role: 'assistant', content: aiReply }])
+    } catch (error) {
+      setChatError('AI is temporarily unavailable. Showing a budget-safe fallback.')
+      setReply(answer)
+      setConversation(nextConversation)
+    } finally {
+      setLoading(false)
+      setMessage('')
+    }
     setMessage('')
   }
 
@@ -1386,7 +1471,15 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget }) {
             )}
             {tab === 'Chat' && (
               <>
-                <div className="buddy-message">{reply}</div>
+                {conversation.length > 0 && (
+                  <div className="buddy-conversation">
+                    {conversation.slice(-6).map((item, index) => (
+                      <div key={`${item.role}-${index}`} className={`buddy-turn ${item.role}`}>{item.content}</div>
+                    ))}
+                  </div>
+                )}
+                {loading ? <div className="buddy-loading"><span></span><span></span><span></span><b>BudgetBuddy is thinking</b></div> : <div className="buddy-message">{reply}</div>}
+                {chatError && <div className="buddy-chat-error">{chatError}</div>}
                 <div className="buddy-prompts">
                   <button onClick={() => sendMessage('What affordable meals should I order?')}>Affordable meals</button>
                   <button onClick={() => sendMessage('Suggest a hostel pooled order')}>Pool an order</button>
@@ -1408,7 +1501,7 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget }) {
           </div>
           <div className="budget-buddy-input">
             <input value={message} onChange={event => setMessage(event.target.value)} onKeyDown={event => event.key === 'Enter' && sendMessage()} placeholder="Ask for a deal..." />
-            <button onClick={() => sendMessage()} aria-label="Send message">→</button>
+            <button disabled={loading} onClick={() => sendMessage()} aria-label="Send message">{loading ? '...' : '→'}</button>
           </div>
         </aside>
       )}
