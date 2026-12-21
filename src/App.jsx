@@ -1324,6 +1324,7 @@ function CheckoutModal({ total, location, address, onClose, onPlace }) {
 
 function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, orders, menuItems, restaurants }) {
   const [message, setMessage] = useState('')
+  const [logoSpinning, setLogoSpinning] = useState(false)
   const [reply, setReply] = useState('Tell me your budget and I’ll help you find the best meal.')
   const [tab, setTab] = useState('Planner')
   const [conversation, setConversation] = useState([])
@@ -1507,11 +1508,15 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
       )}
       <button
         className={`budget-buddy-fab ${open ? 'open' : ''}`}
-        onClick={onToggle}
+        onClick={() => {
+          setLogoSpinning(true)
+          window.setTimeout(() => setLogoSpinning(false), 650)
+          onToggle()
+        }}
         aria-label={open ? 'Close Swiggy BudgetBuddy AI' : 'Open Swiggy BudgetBuddy AI'}
         title="Swiggy BudgetBuddy AI"
       >
-        <img className="budget-buddy-logo" src="/budget-logo.png" alt="" aria-hidden="true" />
+        <img className={`budget-buddy-logo ${logoSpinning ? 'spinning' : ''}`} src="/budget-logo.png" alt="" aria-hidden="true" />
       </button>
     </>
   )

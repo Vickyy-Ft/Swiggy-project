@@ -264,7 +264,8 @@ main { min-height: calc(100vh - 80px); }
 .order-detail-close { width: 100%; height: 46px; border: 0; border-radius: 7px; background: #fc8019; color: white; font-weight: 800; }
 .budget-buddy-fab { position: fixed; right: 24px; bottom: 24px; z-index: 90; width: 64px; height: 64px; border: 0; border-radius: 50%; background: #fc8019; color: white; display: grid; place-items: center; box-shadow: 0 8px 24px rgba(252,128,25,.38), 0 0 0 0 rgba(252,128,25,.35); animation: buddy-glow 2.2s infinite; }
 .budget-buddy-fab.open { transform: rotate(8deg); }
-.budget-buddy-fab.open .budget-buddy-logo { animation: logo-flip .65s ease-in-out; }
+.budget-buddy-fab.open .budget-buddy-logo,
+.budget-buddy-logo.spinning { animation: logo-flip .65s ease-in-out; }
 .budget-buddy-logo { width: 64px; height: 64px; object-fit: cover; border-radius: 50%; }
 .buddy-robot { position: relative; width: 42px; height: 42px; display: block; }
 .buddy-antennna { position: absolute; left: 19px; top: -5px; width: 4px; height: 13px; border-radius: 4px; background: white; }
