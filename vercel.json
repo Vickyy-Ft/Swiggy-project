@@ -12,6 +12,14 @@
     {
       "source": "/h2c/(.*)",
       "destination": "/index.html"
+    },
+    {
+      "source": "/messmate",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/messmate/(.*)",
+      "destination": "/index.html"
     }
   ]
 }

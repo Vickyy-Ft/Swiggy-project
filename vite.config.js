@@ -3,11 +3,13 @@ import { defineConfig, loadEnv } from 'vite'
 import locationHandler from './api/location.js'
 import budgetChatHandler from './api/budget-chat.js'
 import h2cHandler from './api/h2c.js'
+import messmateHandler from './api/messmate.js'
 
 const apiHandlers = {
   '/api/location': locationHandler,
   '/api/budget-chat': budgetChatHandler,
   '/api/h2c': h2cHandler,
+  '/api/messmate': messmateHandler,
 }
 
 function localApiPlugin(mode) {

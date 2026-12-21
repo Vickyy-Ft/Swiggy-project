@@ -10,279 +10,38 @@ import {
   H2C_STORAGE_KEYS, advanceH2CBookings, applyH2CBudgetEntry, applyParentActionToBooking,
   isActiveBooking, loadH2CBookings, loadH2CProfile, normalizeH2CProfile, summarizeH2CForAssistant,
 } from './h2cLogic.js'
+import {
+  BUDDY_OFFERS,
+  DELIVERY_FEE,
+  categories,
+  createLocalRestaurants,
+  homeOffers,
+  locationOptions,
+  menuItems,
+  planDays,
+  snackCategories,
+} from './catalogData.js'
+import { MessMateHomeCard, MessMatePage } from './MessMate.jsx'
+import { FoodTrayIcon } from './MessMateIcons.jsx'
+import { MessMateProfilePanel } from './MessMateManagement.jsx'
+import {
+  DEFAULT_MESSMATE_CONFIG,
+  MEAL_SLOTS,
+  MESSMATE_STORAGE_KEYS,
+  aggregateMealRatings,
+  buildDefaultHistoricalReviews,
+  buildDefaultHostelPools,
+  buildDefaultMenus,
+  buildMessKey,
+  computeBudgetProtection,
+  detectCurrentMealSlot,
+  getLocalDateStr,
+  loadStorageJson,
+  normalizeStudentProfile,
+  rebalanceHostelPool,
+  saveStorageJson,
+} from './messmateLogic.js'
 import './App.css'
-
-const categories = [
-  { name: 'Biryani', image: 'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?auto=format&fit=crop&w=300&q=80' },
-  { name: 'Pizza', image: 'https://images.unsplash.com/photo-1574071318508-1cdbab80d002?auto=format&fit=crop&w=300&q=80' },
-  { name: 'Burger', image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=300&q=80' },
-  { name: 'Chinese', image: 'https://images.unsplash.com/photo-1585032226651-759b368d7246?auto=format&fit=crop&w=300&q=80' },
-  { name: 'South Indian', image: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=300&q=80' },
-  { name: 'North Indian', image: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=300&q=80' },
-  { name: 'Cake', image: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=300&q=80' },
-  { name: 'Coffee', image: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=300&q=80' },
-  { name: 'Rolls', image: 'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?auto=format&fit=crop&w=300&q=80' },
-  { name: 'Desserts', image: 'https://images.unsplash.com/photo-1551024506-0bccd828d307?auto=format&fit=crop&w=300&q=80' },
-  { name: 'Healthy', image: 'https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=300&q=80' },
-  { name: 'Shakes', image: '/shakes.jpg' },
-]
-
-const homeOffers = [
-  { label: '60% OFF', detail: 'Up to ₹120', code: 'SWIGGY60', tone: 'orange' },
-  { label: 'Flat ₹125 OFF', detail: 'On big orders', code: 'FLAT125', tone: 'purple' },
-  { label: 'Free Delivery', detail: 'On selected restaurants', code: 'FREEDEL', tone: 'green' },
-  { label: 'Buy 1 Get 1', detail: 'Best meals nearby', code: 'BOGO', tone: 'red' },
-  { label: '40% OFF', detail: 'Up to ₹80', code: 'SWIGGY40', tone: 'blue' },
-  { label: '₹75 OFF', detail: 'On ₹299+', code: 'WELCOME75', tone: 'gold' },
-]
-
-const locationOptions = [
-  { main: 'Koramangala', detail: 'Bengaluru, Karnataka', lat: 12.9352, lng: 77.6245 },
-  { main: 'Indiranagar', detail: 'Bengaluru, Karnataka', lat: 12.9719, lng: 77.6412 },
-  { main: 'HSR Layout', detail: 'Bengaluru, Karnataka', lat: 12.9121, lng: 77.6446 },
-  { main: 'Whitefield', detail: 'Bengaluru, Karnataka', lat: 12.9698, lng: 77.7499 },
-  { main: 'Electronic City', detail: 'Bengaluru, Karnataka', lat: 12.8399, lng: 77.6770 },
-  { main: 'Marathahalli', detail: 'Bengaluru, Karnataka', lat: 12.9591, lng: 77.6974 },
-  { main: 'Jayanagar', detail: 'Bengaluru, Karnataka', lat: 12.9250, lng: 77.5820 },
-  { main: 'BTM Layout', detail: 'Bengaluru, Karnataka', lat: 12.9166, lng: 77.6101 },
-  { main: 'Delhi', detail: 'Delhi', lat: 28.6139, lng: 77.2090 },
-  { main: 'Connaught Place', detail: 'New Delhi, Delhi', lat: 28.6315, lng: 77.2167 },
-  { main: 'Dwarka', detail: 'New Delhi, Delhi', lat: 28.5921, lng: 77.0460 },
-  { main: 'Saket', detail: 'New Delhi, Delhi', lat: 28.5245, lng: 77.2066 },
-  { main: 'Noida', detail: 'Noida, Uttar Pradesh', lat: 28.5355, lng: 77.3910 },
-  { main: 'Greater Noida', detail: 'Greater Noida, Uttar Pradesh', lat: 28.4744, lng: 77.5040 },
-  { main: 'Ghaziabad', detail: 'Ghaziabad, Uttar Pradesh', lat: 28.6692, lng: 77.4538 },
-  { main: 'Lucknow', detail: 'Lucknow, Uttar Pradesh', lat: 26.8467, lng: 80.9462 },
-  { main: 'Kanpur', detail: 'Kanpur, Uttar Pradesh', lat: 26.4499, lng: 80.3319 },
-  { main: 'Varanasi', detail: 'Varanasi, Uttar Pradesh', lat: 25.3176, lng: 82.9739 },
-  { main: 'Agra', detail: 'Agra, Uttar Pradesh', lat: 27.1767, lng: 78.0081 },
-  { main: 'Prayagraj', detail: 'Prayagraj, Uttar Pradesh', lat: 25.4358, lng: 81.8463 },
-  { main: 'Gurugram', detail: 'Gurugram, Haryana', lat: 28.4595, lng: 77.0266 },
-  { main: 'Faridabad', detail: 'Faridabad, Haryana', lat: 28.4089, lng: 77.3178 },
-  { main: 'Chandigarh', detail: 'Chandigarh', lat: 30.7333, lng: 76.7794 },
-  { main: 'Mohali', detail: 'Mohali, Punjab', lat: 30.7046, lng: 76.7179 },
-  { main: 'Ludhiana', detail: 'Ludhiana, Punjab', lat: 30.9009, lng: 75.8573 },
-  { main: 'Amritsar', detail: 'Amritsar, Punjab', lat: 31.6340, lng: 74.8723 },
-  { main: 'Jaipur', detail: 'Jaipur, Rajasthan', lat: 26.9124, lng: 75.7873 },
-  { main: 'Jodhpur', detail: 'Jodhpur, Rajasthan', lat: 26.2389, lng: 73.0243 },
-  { main: 'Udaipur', detail: 'Udaipur, Rajasthan', lat: 24.5854, lng: 73.7125 },
-  { main: 'Kota', detail: 'Kota, Rajasthan', lat: 25.2138, lng: 75.8648 },
-  { main: 'Ahmedabad', detail: 'Ahmedabad, Gujarat', lat: 23.0225, lng: 72.5714 },
-  { main: 'Surat', detail: 'Surat, Gujarat', lat: 21.1702, lng: 72.8311 },
-  { main: 'Vadodara', detail: 'Vadodara, Gujarat', lat: 22.3072, lng: 73.1812 },
-  { main: 'Rajkot', detail: 'Rajkot, Gujarat', lat: 22.3039, lng: 70.8022 },
-  { main: 'Mumbai', detail: 'Mumbai, Maharashtra', lat: 19.0760, lng: 72.8777 },
-  { main: 'Bandra', detail: 'Mumbai, Maharashtra', lat: 19.0596, lng: 72.8295 },
-  { main: 'Andheri', detail: 'Mumbai, Maharashtra', lat: 19.1136, lng: 72.8697 },
-  { main: 'Thane', detail: 'Thane, Maharashtra', lat: 19.2183, lng: 72.9781 },
-  { main: 'Navi Mumbai', detail: 'Navi Mumbai, Maharashtra', lat: 19.0330, lng: 73.0297 },
-  { main: 'Pune', detail: 'Pune, Maharashtra', lat: 18.5204, lng: 73.8567 },
-  { main: 'Nagpur', detail: 'Nagpur, Maharashtra', lat: 21.1458, lng: 79.0882 },
-  { main: 'Nashik', detail: 'Nashik, Maharashtra', lat: 19.9975, lng: 73.7898 },
-  { main: 'Aurangabad', detail: 'Aurangabad, Maharashtra', lat: 19.8762, lng: 75.3433 },
-  { main: 'Goa', detail: 'Panaji, Goa', lat: 15.4909, lng: 73.8278 },
-  { main: 'Panaji', detail: 'North Goa, Goa', lat: 15.4909, lng: 73.8278 },
-  { main: 'Margao', detail: 'South Goa, Goa', lat: 15.2832, lng: 73.9862 },
-  { main: 'Hyderabad', detail: 'Hyderabad, Telangana', lat: 17.3850, lng: 78.4867 },
-  { main: 'Secunderabad', detail: 'Secunderabad, Telangana', lat: 17.4399, lng: 78.4983 },
-  { main: 'Gachibowli', detail: 'Hyderabad, Telangana', lat: 17.4435, lng: 78.3772 },
-  { main: 'Hitech City', detail: 'Hyderabad, Telangana', lat: 17.4483, lng: 78.3915 },
-  { main: 'Warangal', detail: 'Warangal, Telangana', lat: 17.9784, lng: 79.5941 },
-  { main: 'Chennai', detail: 'Chennai, Tamil Nadu', lat: 13.0827, lng: 80.2707 },
-  { main: 'Anna Nagar', detail: 'Chennai, Tamil Nadu', lat: 13.0850, lng: 80.2101 },
-  { main: 'T. Nagar', detail: 'Chennai, Tamil Nadu', lat: 13.0418, lng: 80.2341 },
-  { main: 'Velachery', detail: 'Chennai, Tamil Nadu', lat: 12.9815, lng: 80.2180 },
-  { main: 'Coimbatore', detail: 'Coimbatore, Tamil Nadu', lat: 11.0168, lng: 76.9558 },
-  { main: 'Pollachi', detail: 'Pollachi, Coimbatore, Tamil Nadu', lat: 10.6589, lng: 77.0082 },
-  { main: 'Madurai', detail: 'Madurai, Tamil Nadu', lat: 9.9252, lng: 78.1198 },
-  { main: 'Salem', detail: 'Salem, Tamil Nadu', lat: 11.6643, lng: 78.1460 },
-  { main: 'Tiruchirappalli', detail: 'Tiruchirappalli, Tamil Nadu', lat: 10.7905, lng: 78.7047 },
-  { main: 'Kochi', detail: 'Kochi, Kerala', lat: 9.9312, lng: 76.2673 },
-  { main: 'Thiruvananthapuram', detail: 'Thiruvananthapuram, Kerala', lat: 8.5241, lng: 76.9366 },
-  { main: 'Kozhikode', detail: 'Kozhikode, Kerala', lat: 11.2588, lng: 75.7804 },
-  { main: 'Thrissur', detail: 'Thrissur, Kerala', lat: 10.5276, lng: 76.2144 },
-  { main: 'Vijayawada', detail: 'Vijayawada, Andhra Pradesh', lat: 16.5062, lng: 80.6480 },
-  { main: 'Visakhapatnam', detail: 'Visakhapatnam, Andhra Pradesh', lat: 17.6868, lng: 83.2185 },
-  { main: 'Tirupati', detail: 'Tirupati, Andhra Pradesh', lat: 13.6288, lng: 79.4192 },
-  { main: 'Mangaluru', detail: 'Mangaluru, Karnataka', lat: 12.9141, lng: 74.8560 },
-  { main: 'Mysuru', detail: 'Mysuru, Karnataka', lat: 12.2958, lng: 76.6394 },
-  { main: 'Hubballi', detail: 'Hubballi, Karnataka', lat: 15.3647, lng: 75.1240 },
-  { main: 'Bhubaneswar', detail: 'Bhubaneswar, Odisha', lat: 20.2961, lng: 85.8245 },
-  { main: 'Cuttack', detail: 'Cuttack, Odisha', lat: 20.4625, lng: 85.8828 },
-  { main: 'Kolkata', detail: 'Kolkata, West Bengal', lat: 22.5726, lng: 88.3639 },
-  { main: 'Salt Lake', detail: 'Kolkata, West Bengal', lat: 22.5867, lng: 88.4171 },
-  { main: 'Howrah', detail: 'Howrah, West Bengal', lat: 22.5958, lng: 88.2636 },
-  { main: 'Siliguri', detail: 'Siliguri, West Bengal', lat: 26.7271, lng: 88.3953 },
-  { main: 'Durgapur', detail: 'Durgapur, West Bengal', lat: 23.5204, lng: 87.3119 },
-  { main: 'Patna', detail: 'Patna, Bihar', lat: 25.5941, lng: 85.1376 },
-  { main: 'Gaya', detail: 'Gaya, Bihar', lat: 24.7914, lng: 85.0002 },
-  { main: 'Ranchi', detail: 'Ranchi, Jharkhand', lat: 23.3441, lng: 85.3096 },
-  { main: 'Jamshedpur', detail: 'Jamshedpur, Jharkhand', lat: 22.8046, lng: 86.2029 },
-  { main: 'Raipur', detail: 'Raipur, Chhattisgarh', lat: 21.2514, lng: 81.6296 },
-  { main: 'Bhopal', detail: 'Bhopal, Madhya Pradesh', lat: 23.2599, lng: 77.4126 },
-  { main: 'Indore', detail: 'Indore, Madhya Pradesh', lat: 22.7196, lng: 75.8577 },
-  { main: 'Gwalior', detail: 'Gwalior, Madhya Pradesh', lat: 26.2183, lng: 78.1828 },
-  { main: 'Jabalpur', detail: 'Jabalpur, Madhya Pradesh', lat: 23.1815, lng: 79.9864 },
-  { main: 'Dehradun', detail: 'Dehradun, Uttarakhand', lat: 30.3165, lng: 78.0322 },
-  { main: 'Haridwar', detail: 'Haridwar, Uttarakhand', lat: 29.9457, lng: 78.1642 },
-  { main: 'Shimla', detail: 'Shimla, Himachal Pradesh', lat: 31.1048, lng: 77.1734 },
-  { main: 'Srinagar', detail: 'Srinagar, Jammu and Kashmir', lat: 34.0837, lng: 74.7973 },
-  { main: 'Jammu', detail: 'Jammu, Jammu and Kashmir', lat: 32.7266, lng: 74.8570 },
-  { main: 'Guwahati', detail: 'Guwahati, Assam', lat: 26.1445, lng: 91.7362 },
-  { main: 'Imphal', detail: 'Imphal, Manipur', lat: 24.8170, lng: 93.9368 },
-  { main: 'Shillong', detail: 'Shillong, Meghalaya', lat: 25.5788, lng: 91.8933 },
-  { main: 'Agartala', detail: 'Agartala, Tripura', lat: 23.8315, lng: 91.2868 },
-  { main: 'Aizawl', detail: 'Aizawl, Mizoram', lat: 23.7271, lng: 92.7176 },
-  { main: 'Gangtok', detail: 'Gangtok, Sikkim', lat: 27.3389, lng: 88.6065 },
-  { main: 'Port Blair', detail: 'Port Blair, Andaman and Nicobar Islands', lat: 11.6234, lng: 92.7265 },
-]
-
-const localRestaurantNames = [
-  'The Biryani House', 'Pizza Paradise', 'Burger Junction', 'Dosa Adda', 'Wok & Roll',
-  'The Punjabi Kitchen', 'Urban Bowl', 'Biryani by Kilo', 'Burger Factory', 'Wrap Shack',
-  'Cafe Coffee House', 'Sweet Truth', 'Faasos', 'The Asian Kitchen', 'Tandoori Nights',
-  'Fresh Menu', 'Mealful Rolls', 'KFC', 'Domino’s Pizza', 'A2B',
-  'Behrouz Biryani', 'Nando’s', 'WOW! Momo', 'Subway', 'La Pino’z Pizza',
-  'Keventers', 'Chinese Wok', 'Bakingo', 'Zaitoon', 'Third Wave Coffee',
-  'Chai Point', 'Krispy Kreme'
-]
-
-const localCuisines = [
-  'Biryani, North Indian', 'Pizzas, Italian', 'Burgers, American', 'South Indian, Dosa',
-  'Chinese, Asian', 'North Indian, Punjabi', 'Healthy Food, Bowls', 'Biryani, Mughlai',
-  'Burgers, Fast Food', 'Wraps, Rolls', 'Cafe, Beverages', 'Desserts, Bakery',
-  'Rolls, Fast Food', 'Asian, Thai', 'Tandoori, Kebabs', 'Healthy Food, Salads',
-]
-
-const foodImages = [
-  'https://images.unsplash.com/photo-1563379926898-05f4575a45d8',
-  'https://images.unsplash.com/photo-1574071318508-1cdbab80d002',
-  'https://images.unsplash.com/photo-1568901346375-23c9450c58cd',
-  'https://images.unsplash.com/photo-1589301760014-d929f3979dbc',
-  'https://images.unsplash.com/photo-1585032226651-759b368d7246',
-  'https://images.unsplash.com/photo-1585937421612-70a008356fbe',
-  'https://images.unsplash.com/photo-1547592180-85f173990554',
-  'https://images.unsplash.com/photo-1529692236671-f1f6cf9683ba',
-]
-
-function createLocalRestaurants(locationName) {
-  return localRestaurantNames.map((name, index) => {
-    const rating = (3.9 + ((index * 7 + locationName.length) % 8) / 10).toFixed(1)
-    const timeLow = 20 + (index % 5) * 5
-    const categoryMap = [
-      'Biryani', 'Pizza', 'Burger', 'South Indian', 'Chinese', 'North Indian', 'Healthy',
-      'Biryani', 'Burger', 'Rolls', 'Coffee', 'Desserts', 'Rolls', 'Chinese', 'North Indian',
-      'Healthy', 'North Indian', 'Pizza', 'Burger', 'South Indian', 'Biryani', 'North Indian',
-      'Chinese', 'North Indian', 'Pizza', 'Shakes', 'Chinese', 'Cake', 'North Indian', 'Coffee',
-      'Coffee', 'Desserts'
-    ]
-    return {
-      id: 1000 + locationName.length * 100 + index,
-      name: index < 8 ? name : `${name} · ${locationName}`,
-      cuisine: localCuisines[index % localCuisines.length],
-      category: categoryMap[index % categoryMap.length],
-      rating,
-      time: `${timeLow}–${timeLow + 10} mins`,
-      price: `₹${100 + (index % 7) * 20} for one`,
-      image: `${foodImages[index % foodImages.length]}?auto=format&fit=crop&w=700&q=85`,
-      offer: index % 4 === 0 ? '60% OFF up to ₹120' : index % 3 === 0 ? 'Flat ₹125 OFF' : 'Free delivery',
-      veg: index % 4 === 0,
-      location: locationName,
-    }
-  })
-}
-
-const baseMenuItems = [
-  { id: 101, category: 'Biryani', name: 'Classic Chicken Biryani', desc: 'Fragrant basmati rice with tender chicken and signature spices', price: 299, image: 'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?auto=format&fit=crop&w=300&q=80', veg: false, popular: true },
-  { id: 102, category: 'North Indian', name: 'Paneer Butter Masala', desc: 'Soft paneer cubes in rich tomato and cashew gravy', price: 249, image: 'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=300&q=80', veg: true, popular: true },
-  { id: 103, category: 'South Indian', name: 'Masala Dosa', desc: 'Crispy dosa stuffed with spiced potato, served with chutney', price: 159, image: 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=300&q=80', veg: true, popular: true },
-  { id: 104, category: 'Pizza', name: 'Farmhouse Pizza', desc: 'Paneer, onion, capsicum, tomato and olives', price: 349, image: 'https://images.unsplash.com/photo-1574071318508-1cdbab80d002?auto=format&fit=crop&w=300&q=80', veg: true, popular: true },
-  { id: 105, category: 'Pizza', name: 'Pepperoni Pizza', desc: 'Loaded with pepperoni, mozzarella and herbs', price: 399, image: 'https://images.unsplash.com/photo-1628840042765-356cda07504e?auto=format&fit=crop&w=300&q=80', veg: false },
-  { id: 106, category: 'Burger', name: 'Classic Veg Burger', desc: 'Crispy vegetable patty with fresh vegetables', price: 199, image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=300&q=80', veg: true, popular: true },
-  { id: 107, category: 'Burger', name: 'Chicken Smash Burger', desc: 'Juicy chicken patty with cheese and barbecue sauce', price: 299, image: 'https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=300&q=80', veg: false },
-  { id: 108, category: 'Chinese', name: 'Schezwan Noodles', desc: 'Hakka noodles tossed in spicy schezwan sauce', price: 229, image: 'https://images.unsplash.com/photo-1585032226651-759b368d7246?auto=format&fit=crop&w=300&q=80', veg: true },
-  { id: 109, category: 'Chinese', name: 'Chicken Fried Rice', desc: 'Wok-tossed rice with chicken and vegetables', price: 279, image: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=300&q=80', veg: false, popular: true },
-  { id: 110, category: 'South Indian', name: 'Idli Sambar', desc: 'Steamed idlis served with sambar and chutney', price: 129, image: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=300&q=80', veg: true },
-  { id: 111, category: 'South Indian', name: 'Vada Sambar', desc: 'Crispy medu vada with sambar and coconut chutney', price: 149, image: 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=300&q=80', veg: true },
-  { id: 112, category: 'North Indian', name: 'Dal Makhani', desc: 'Slow-cooked black lentils finished with butter', price: 219, image: 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=300&q=80', veg: true },
-  { id: 113, category: 'North Indian', name: 'Butter Chicken', desc: 'Tender chicken in creamy tomato gravy', price: 329, image: 'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=300&q=80', veg: false, popular: true },
-  { id: 114, category: 'Rolls', name: 'Paneer Kathi Roll', desc: 'Spiced paneer, onion and sauce in a soft wrap', price: 189, image: 'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?auto=format&fit=crop&w=300&q=80', veg: true },
-  { id: 115, category: 'Rolls', name: 'Chicken Kathi Roll', desc: 'Tender chicken with peppers and mint chutney', price: 229, image: 'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?auto=format&fit=crop&w=300&q=80', veg: false },
-  { id: 116, category: 'Healthy', name: 'Grilled Paneer Bowl', desc: 'Grilled paneer, grains and fresh vegetables', price: 269, image: 'https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=300&q=80', veg: true, popular: true },
-  { id: 117, category: 'Healthy', name: 'Protein Salad Bowl', desc: 'Beans, vegetables, greens and citrus dressing', price: 239, image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=300&q=80', veg: true },
-  { id: 118, category: 'Desserts', name: 'Chocolate Brownie', desc: 'Warm chocolate brownie with chocolate sauce', price: 179, image: 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=300&q=80', veg: true, popular: true },
-  { id: 119, category: 'Desserts', name: 'Gulab Jamun', desc: 'Traditional soft dumplings in cardamom syrup', price: 129, image: 'https://images.unsplash.com/photo-1666190094763-3b0b1f28cf3d?auto=format&fit=crop&w=300&q=80', veg: true },
-  { id: 120, category: 'Cake', name: 'Red Velvet Pastry', desc: 'Creamy red velvet sponge pastry', price: 149, image: 'https://images.unsplash.com/photo-1586788680434-30d324b2d46f?auto=format&fit=crop&w=300&q=80', veg: true },
-  { id: 121, category: 'Cake', name: 'Chocolate Truffle Cake', desc: 'Rich chocolate cake with truffle frosting', price: 199, image: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=300&q=80', veg: true },
-  { id: 122, category: 'Coffee', name: 'Cappuccino', desc: 'Fresh espresso with steamed milk foam', price: 149, image: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=300&q=80', veg: true },
-  { id: 123, category: 'Shakes', name: 'Chocolate Shake', desc: 'Creamy chocolate shake topped with cocoa', price: 179, image: '/shakes.jpg', veg: true },
-  { id: 124, category: 'Shakes', name: 'Mango Shake', desc: 'Fresh mango shake blended with chilled milk', price: 169, image: 'https://images.unsplash.com/photo-1623065422902-30a2d299bbe4?auto=format&fit=crop&w=300&q=80', veg: true },
-]
-
-const generatedDishNames = [
-  'Butter Naan', 'Garlic Naan', 'Tandoori Roti', 'Jeera Rice', 'Veg Pulao', 'Chicken 65',
-  'Chicken Tikka', 'Tandoori Chicken', 'Veg Manchurian', 'Chilli Paneer', 'Hakka Noodles',
-  'Kadai Paneer', 'Palak Paneer', 'Shahi Paneer', 'Chole Bhatura', 'Pav Bhaji',
-  'Aloo Paratha', 'Cheese Paratha', 'Onion Uttapam', 'Paper Roast Dosa', 'Rava Dosa',
-  'Upma', 'Podi Idli', 'Mini Meals', 'Veg Thali', 'Chicken Thali', 'Mutton Biryani',
-  'Egg Biryani', 'Veg Biryani', 'Hyderabadi Chicken Biryani', 'Malai Chaap',
-  'Paneer Tikka', 'Chicken Shawarma', 'Veg Shawarma', 'Falafel Wrap', 'Chicken Wings',
-  'Fish Fry', 'Grilled Chicken', 'Loaded Fries', 'Cheese Fries', 'Peri Peri Fries',
-  'Margherita Pizza', 'Corn Pizza', 'Cheese Burst Pizza', 'Paneer Pizza',
-  'Double Cheese Burger', 'Chicken Burger', 'Aloo Tikki Burger', 'French Fries',
-  'Spring Rolls', 'Chilli Chicken', 'Dragon Chicken', 'Hot Garlic Chicken',
-  'Fried Momos', 'Steamed Momos', 'Chicken Momos', 'Paneer Momos', 'Korean Chicken',
-  'Tacos', 'Nachos', 'Quesadilla', 'Cheese Pasta', 'Red Sauce Pasta', 'White Sauce Pasta',
-  'Mushroom Soup', 'Tomato Soup', 'Corn Soup', 'Green Salad', 'Fruit Bowl',
-  'Caesar Salad', 'Chicken Salad', 'Oatmeal Bowl', 'Fruit Smoothie',
-  'Vanilla Ice Cream', 'Chocolate Ice Cream', 'Butterscotch Sundae', 'Rasmalai',
-  'Kheer', 'Hot Gulab Jamun', 'Cheesecake', 'Chocolate Mousse', 'Fruit Custard',
-  'Blueberry Muffin', 'Cup Cake', 'Black Forest Cake', 'Brownie Sundae',
-  'Cold Coffee', 'Caramel Latte', 'Mocha', 'Masala Chai', 'Green Tea',
-  'Badam Milk', 'Oreo Shake', 'Strawberry Shake', 'Blueberry Shake',
-  'Fresh Lime Soda', 'Mint Lemonade', 'Tender Coconut', 'Kulcha with Chole',
-]
-
-const dishCategories = [
-  'North Indian', 'North Indian', 'North Indian', 'North Indian', 'North Indian', 'Biryani',
-  'Biryani', 'Biryani', 'Chinese', 'Chinese', 'Chinese', 'North Indian',
-  'North Indian', 'North Indian', 'North Indian', 'North Indian', 'North Indian',
-  'North Indian', 'South Indian', 'South Indian', 'South Indian', 'South Indian',
-  'South Indian', 'South Indian', 'North Indian', 'Biryani', 'Biryani',
-  'Biryani', 'Biryani', 'Biryani', 'North Indian', 'North Indian', 'Rolls',
-  'Rolls', 'Rolls', 'Burger', 'North Indian', 'Burger', 'Burger', 'Burger',
-  'Burger', 'Pizza', 'Pizza', 'Pizza', 'Pizza', 'Burger', 'Burger', 'Burger',
-  'Burger', 'Chinese', 'Chinese', 'Chinese', 'Chinese', 'Chinese', 'Chinese',
-  'Chinese', 'Chinese', 'Chinese', 'Chinese', 'Chinese', 'Chinese', 'Chinese',
-  'Healthy', 'Healthy', 'Healthy', 'Healthy', 'Healthy', 'Healthy', 'Healthy',
-  'Healthy', 'Healthy', 'Desserts', 'Desserts', 'Desserts', 'Desserts',
-  'Desserts', 'Desserts', 'Desserts', 'Desserts', 'Desserts', 'Cake',
-  'Cake', 'Cake', 'Cake', 'Coffee', 'Coffee', 'Coffee', 'Coffee', 'Coffee',
-  'Shakes', 'Shakes', 'Shakes', 'Shakes', 'Coffee', 'Coffee', 'Healthy', 'North Indian',
-]
-
-const generatedMenuItems = generatedDishNames.map((name, index) => {
-  const category = dishCategories[index] || 'North Indian'
-  const price = 89 + ((index * 37) % 190)
-  return {
-    id: 300 + index,
-    category,
-    name,
-    desc: `Fresh ${name.toLowerCase()} served hot and ready to enjoy`,
-    price: Math.round(price / 10) * 10,
-    image: baseMenuItems[index % baseMenuItems.length].image,
-    veg: index % 5 !== 1 && index % 7 !== 3,
-    popular: index % 9 === 0,
-  }
-})
-
-const menuItems = [
-  ...baseMenuItems.map(item => ({
-    ...item,
-    price: Math.max(79, Math.round((item.price * 0.72) / 10) * 10),
-  })),
-  ...generatedMenuItems,
-]
 
 const demoOrders = [
   { id: 'SWG10482', date: 'Today, 12:45 PM', restaurant: 'The Biryani House', items: ['Classic Chicken Biryani', 'Gulab Jamun'], total: 348, status: 'Delivered', payment: 'UPI' },
@@ -298,19 +57,7 @@ const defaultBudget = {
   history: [],
 }
 
-const DELIVERY_FEE = 49
-
-const BUDDY_OFFERS = [
-  { code: 'SWIGGY60', title: '60% OFF up to ₹120', minimum: 249 },
-  { code: 'FLAT125', title: 'Flat ₹125 OFF', minimum: 499 },
-  { code: 'FREEDEL', title: 'Free delivery', minimum: 0, saving: DELIVERY_FEE },
-  { code: 'BOGO', title: 'Buy 1 Get 1', minimum: 299 },
-]
-
 const demoOrderIds = new Set(demoOrders.map(order => order.id))
-
-const planDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-const snackCategories = ['Desserts', 'Cake', 'Coffee', 'Shakes']
 
 function isRealMenuPrice(item) {
   return item && typeof item.name === 'string' && Number.isFinite(Number(item.price))
@@ -402,13 +149,22 @@ function readAppRoute() {
         rebook: params.get('rebook') || '',
       }
     }
+    if (path === '/messmate') {
+      const params = new URLSearchParams(search)
+      return {
+        name: 'messmate',
+        search,
+        tab: params.get('tab') || 'today',
+        action: params.get('action') || '',
+      }
+    }
     return { name: 'home', search: '' }
   } catch {
     return { name: 'home', search: '' }
   }
 }
 
-function buildBuddyLocalReply(rawQuestion, { menuItems, metrics, cart, cartTotal, mealPlan, h2cSummary }) {
+function buildBuddyLocalReply(rawQuestion, { menuItems, metrics, cart, cartTotal, mealPlan, h2cSummary, messmateSummary }) {
   const question = String(rawQuestion || '').toLowerCase()
   const menu = sortMenuByPrice(menuItems)
   const remaining = Number(metrics.remaining) || 0
@@ -443,6 +199,14 @@ function buildBuddyLocalReply(rawQuestion, { menuItems, metrics, cart, cartTotal
   if (asksH2C) {
     const activeCount = Array.isArray(h2c.activeBookings) ? h2c.activeBookings.length : 0
     return `No saved H2C route is available yet to compare lunchbox charges with restaurant meal totals.${activeCount ? ` You have ${activeCount} active H2C booking(s).` : ''} Add your home pickup and college drop in H2C, or use Bring My Lunch to start. Budget remaining: ${rupee(remaining)} (${rupee(safePerDay)}/day).`
+  }
+
+  if (messmateSummary && /mess|messmate|hostel food|canteen|breakfast|lunch|snacks|dinner/.test(question)) {
+    const ratingLine = messmateSummary.sufficient
+      ? `${messmateSummary.avgRating}/5 from ${messmateSummary.reviewCount} verified reviews (${messmateSummary.qualityLabel})`
+      : `Not enough reviews yet (${messmateSummary.reviewCount || 0}/10 verified reviews)`
+    const dishes = messmateSummary.menuDishes?.length ? messmateSummary.menuDishes.join(', ') : 'menu pending'
+    return `${messmateSummary.messName} (${messmateSummary.hostelName}) ${messmateSummary.currentMealLabel}: ${dishes}. Status: ${ratingLine}. Daily safe spend after reserve: ${rupee(messmateSummary.dailyAvailable)}.${picks.length ? ` Live affordable picks: ${dishList}.` : ''}`
   }
 
   if (question.includes('recipe') || question.includes('cook') || question.includes('ingredients')) {
@@ -562,6 +326,68 @@ function App() {
   const h2cBookingsRef = useRef(h2cBookings)
   const locationRestaurants = useMemo(() => createLocalRestaurants(location.main), [location.main])
 
+  // MessMate AI state (persisted cleanly in localStorage)
+  const [messmateProfile, setMessmateProfile] = useState(() =>
+    normalizeStudentProfile(loadStorageJson(MESSMATE_STORAGE_KEYS.profile, null), h2cProfile, budget)
+  )
+  const [messmateConfig, setMessmateConfig] = useState(() => ({
+    ...DEFAULT_MESSMATE_CONFIG,
+    ...loadStorageJson(MESSMATE_STORAGE_KEYS.config, {}),
+  }))
+  const [messmateMenus, setMessmateMenus] = useState(() => {
+    const today = getLocalDateStr()
+    const key = buildMessKey(messmateProfile)
+    const saved = loadStorageJson(MESSMATE_STORAGE_KEYS.menus, null)
+    const defaults = buildDefaultMenus(today, key)
+    if (!saved || typeof saved !== 'object') return defaults
+    return { ...defaults, ...saved }
+  })
+  const [messmateReviews, setMessmateReviews] = useState(() => {
+    const saved = loadStorageJson(MESSMATE_STORAGE_KEYS.reviews, null)
+    if (Array.isArray(saved) && saved.length > 0) return saved
+    return buildDefaultHistoricalReviews(getLocalDateStr(), buildMessKey(messmateProfile))
+  })
+  const [messmatePools, setMessmatePools] = useState(() => {
+    const saved = loadStorageJson(MESSMATE_STORAGE_KEYS.pools, null)
+    if (Array.isArray(saved) && saved.length > 0) return saved
+    return buildDefaultHostelPools(buildMessKey(messmateProfile), messmateProfile)
+  })
+  const [messmateHygiene, setMessmateHygiene] = useState(() => {
+    const saved = loadStorageJson(MESSMATE_STORAGE_KEYS.hygieneReports, [])
+    return Array.isArray(saved) ? saved : []
+  })
+  const [messmateAnnouncements, setMessmateAnnouncements] = useState(() => {
+    const saved = loadStorageJson(MESSMATE_STORAGE_KEYS.announcements, [])
+    return Array.isArray(saved) ? saved : []
+  })
+  const [messmateDishPrefs, setMessmateDishPrefs] = useState(() => {
+    const saved = loadStorageJson(MESSMATE_STORAGE_KEYS.preferences, {})
+    return saved && typeof saved === 'object' ? saved : {}
+  })
+  const [messmateDemoScenario, setMessmateDemoScenario] = useState(() =>
+    loadStorageJson(MESSMATE_STORAGE_KEYS.demoScenario, 'live')
+  )
+  const [messmateNotifSettings, setMessmateNotifSettings] = useState(() => ({
+    quietHoursEnabled: true,
+    quietStart: '22:30',
+    quietEnd: '07:00',
+    categories: {
+      todaysMenu: true,
+      ratingReminders: true,
+      lowRatedAlerts: true,
+      alternatives: true,
+      hostelPools: true,
+      budgetWarnings: true,
+      favouriteFood: true,
+      mealPredictions: true,
+    },
+    ...loadStorageJson(MESSMATE_STORAGE_KEYS.notifSettings, {}),
+  }))
+  const [messmateReadNotifs, setMessmateReadNotifs] = useState(() => {
+    const saved = loadStorageJson(MESSMATE_STORAGE_KEYS.notifications, [])
+    return Array.isArray(saved) ? saved : []
+  })
+
   useEffect(() => {
     if (savedAddress) {
       window.localStorage.setItem('swiggy-saved-address', JSON.stringify(savedAddress))
@@ -600,9 +426,22 @@ function App() {
     const titles = {
       h2c: 'H2C · Home 2 Campus — Swiggy',
       'h2c-parent': 'Parent Confirmation · H2C — Swiggy',
+      messmate: 'MessMate AI · Hostel Food & Budget — Swiggy',
     }
     document.title = titles[route.name] || 'Swiggy — Good food is just a few clicks away'
   }, [route.name])
+
+  useEffect(() => { saveStorageJson(MESSMATE_STORAGE_KEYS.profile, messmateProfile) }, [messmateProfile])
+  useEffect(() => { saveStorageJson(MESSMATE_STORAGE_KEYS.config, messmateConfig) }, [messmateConfig])
+  useEffect(() => { saveStorageJson(MESSMATE_STORAGE_KEYS.menus, messmateMenus) }, [messmateMenus])
+  useEffect(() => { saveStorageJson(MESSMATE_STORAGE_KEYS.reviews, messmateReviews) }, [messmateReviews])
+  useEffect(() => { saveStorageJson(MESSMATE_STORAGE_KEYS.pools, messmatePools) }, [messmatePools])
+  useEffect(() => { saveStorageJson(MESSMATE_STORAGE_KEYS.hygieneReports, messmateHygiene) }, [messmateHygiene])
+  useEffect(() => { saveStorageJson(MESSMATE_STORAGE_KEYS.announcements, messmateAnnouncements) }, [messmateAnnouncements])
+  useEffect(() => { saveStorageJson(MESSMATE_STORAGE_KEYS.preferences, messmateDishPrefs) }, [messmateDishPrefs])
+  useEffect(() => { saveStorageJson(MESSMATE_STORAGE_KEYS.demoScenario, messmateDemoScenario) }, [messmateDemoScenario])
+  useEffect(() => { saveStorageJson(MESSMATE_STORAGE_KEYS.notifSettings, messmateNotifSettings) }, [messmateNotifSettings])
+  useEffect(() => { saveStorageJson(MESSMATE_STORAGE_KEYS.notifications, messmateReadNotifs) }, [messmateReadNotifs])
 
   useEffect(() => {
     h2cBookingsRef.current = h2cBookings
@@ -668,6 +507,123 @@ function App() {
     }),
     [h2cProfile, h2cBookings, budget, menuItems]
   )
+
+  const [appNowMs, setAppNowMs] = useState(() => Date.now())
+  useEffect(() => {
+    const id = window.setInterval(() => setAppNowMs(Date.now()), 30000)
+    return () => window.clearInterval(id)
+  }, [])
+
+  const messmateTodayStr = getLocalDateStr(new Date(appNowMs))
+  const messmateMessKey = buildMessKey(messmateProfile)
+  const messmateCurrentSlot = detectCurrentMealSlot(new Date(appNowMs), messmateProfile.mealTimings)
+  const messmateTodayMenu = messmateMenus[`${messmateMessKey}::${messmateTodayStr}`] || null
+  const messmateCurrentSlotSummary = useMemo(
+    () => aggregateMealRatings(messmateReviews, {
+      messKey: messmateMessKey,
+      date: messmateTodayStr,
+      mealType: messmateCurrentSlot,
+      config: messmateConfig,
+    }),
+    [messmateReviews, messmateMessKey, messmateTodayStr, messmateCurrentSlot, messmateConfig]
+  )
+  const messmateBudgetProtection = useMemo(
+    () => computeBudgetProtection(budget, messmateProfile),
+    [budget, messmateProfile]
+  )
+  const messmateActivePools = useMemo(
+    () => messmatePools.filter(p => p && p.messKey === messmateMessKey && p.status !== 'cancelled' && new Date(p.expiresAt).getTime() > appNowMs),
+    [messmatePools, messmateMessKey, appNowMs]
+  )
+  const messmateNotifications = useMemo(() => {
+    const items = []
+    const cats = messmateNotifSettings.categories || {}
+    const slotLabel = MEAL_SLOTS.find(s => s.key === messmateCurrentSlot)?.label || 'Lunch'
+    const menuDishes = (messmateTodayMenu?.meals?.[messmateCurrentSlot] || []).map(d => (typeof d === 'string' ? d : d.name))
+    const readSet = new Set(messmateReadNotifs)
+    if (cats.todaysMenu && menuDishes.length) {
+      items.push({
+        id: `menu-${messmateTodayStr}-${messmateCurrentSlot}`,
+        categoryLabel: "Today's Hostel Menu",
+        title: `${slotLabel} menu at ${messmateProfile.messName}`,
+        body: menuDishes.join(', '),
+        timeLabel: 'Today',
+        actionTab: 'today',
+        actionLabel: 'View Menu',
+        tone: 'orange',
+        read: readSet.has(`menu-${messmateTodayStr}-${messmateCurrentSlot}`),
+      })
+    }
+    if (cats.lowRatedAlerts && messmateCurrentSlotSummary.quality.sufficient && messmateCurrentSlotSummary.avgRating < 3.0) {
+      items.push({
+        id: `low-${messmateTodayStr}-${messmateCurrentSlot}`,
+        categoryLabel: 'Low-Rated Meal Alert',
+        title: `${slotLabel} rated ${messmateCurrentSlotSummary.avgRating}/5 (${messmateCurrentSlotSummary.totalReviews} reviews)`,
+        body: `Explore affordable alternatives within ₹${messmateBudgetProtection.dailyAvailable}/day.`,
+        timeLabel: 'Live',
+        actionTab: 'alternatives',
+        actionLabel: 'Show Alternatives',
+        tone: 'orange',
+        read: readSet.has(`low-${messmateTodayStr}-${messmateCurrentSlot}`),
+      })
+    }
+    if (cats.hostelPools && messmateActivePools.length) {
+      items.push({
+        id: `pools-${messmateTodayStr}-${messmateActivePools.length}`,
+        categoryLabel: 'Available Hostel Pools',
+        title: `${messmateActivePools.length} shared delivery pool(s) open for ${messmateProfile.hostelName}`,
+        body: 'Split delivery fees with hostelmates and collect with your private OTP.',
+        timeLabel: 'Active',
+        actionTab: 'pools',
+        actionLabel: 'View Pools',
+        tone: 'green',
+        read: readSet.has(`pools-${messmateTodayStr}-${messmateActivePools.length}`),
+      })
+    }
+    if (cats.budgetWarnings && messmateBudgetProtection.inEmergencyZone) {
+      items.push({
+        id: `reserve-${messmateTodayStr}`,
+        categoryLabel: 'Budget Warning',
+        title: 'Month-end emergency reserve warning',
+        body: `Remaining budget (₹${messmateBudgetProtection.remaining}) is near your protected ₹${messmateBudgetProtection.emergencyReserve} reserve.`,
+        timeLabel: 'BudgetBuddy',
+        actionTab: 'alternatives',
+        actionLabel: 'Check Budget',
+        tone: 'red',
+        read: readSet.has(`reserve-${messmateTodayStr}`),
+      })
+    }
+    return items
+  }, [
+    messmateNotifSettings,
+    messmateCurrentSlot,
+    messmateTodayMenu,
+    messmateReadNotifs,
+    messmateTodayStr,
+    messmateProfile,
+    messmateCurrentSlotSummary,
+    messmateBudgetProtection,
+    messmateActivePools.length,
+  ])
+  const messmateAssistantSummary = useMemo(() => {
+    const slotObj = MEAL_SLOTS.find(s => s.key === messmateCurrentSlot) || MEAL_SLOTS[1]
+    return {
+      mode: messmateProfile.mode,
+      collegeName: messmateProfile.collegeName,
+      hostelName: messmateProfile.hostelName,
+      messName: messmateProfile.messName,
+      currentMeal: messmateCurrentSlot,
+      currentMealLabel: slotObj.label,
+      menuDishes: (messmateTodayMenu?.meals?.[messmateCurrentSlot] || []).map(d => (typeof d === 'string' ? d : d.name)),
+      avgRating: messmateCurrentSlotSummary.avgRating,
+      reviewCount: messmateCurrentSlotSummary.totalReviews,
+      sufficient: messmateCurrentSlotSummary.quality.sufficient,
+      qualityLabel: messmateCurrentSlotSummary.quality.label,
+      activePoolCount: messmateActivePools.length,
+      dailyAvailable: messmateBudgetProtection.dailyAvailable,
+      emergencyReserve: messmateBudgetProtection.emergencyReserve,
+    }
+  }, [messmateProfile, messmateCurrentSlot, messmateTodayMenu, messmateCurrentSlotSummary, messmateActivePools.length, messmateBudgetProtection])
 
   const updateSelectedLocation = (next) => {
     setLocation(next)
@@ -750,8 +706,366 @@ function App() {
     goRoute(`/h2c${query ? `?${query}` : ''}`)
   }
 
+  const openMessMate = (options = {}) => {
+    const params = new URLSearchParams()
+    if (options.tab) params.set('tab', options.tab)
+    if (options.action) params.set('action', options.action)
+    const query = params.toString()
+    setBudgetBuddyOpen(false)
+    goRoute(`/messmate${query ? `?${query}` : ''}`)
+  }
+
   const exitH2C = () => {
     goRoute('/')
+  }
+
+  const handleSaveMessMateProfile = (nextProfile) => {
+    const normalized = normalizeStudentProfile(nextProfile, h2cProfile, budget)
+    setMessmateProfile(normalized)
+    const nextKey = buildMessKey(normalized)
+    const today = getLocalDateStr()
+    setMessmateMenus(prev => {
+      if (prev[`${nextKey}::${today}`]) return prev
+      return { ...buildDefaultMenus(today, nextKey), ...prev }
+    })
+    setMessmatePools(prev => {
+      if (prev.some(p => p.messKey === nextKey)) return prev
+      return [...buildDefaultHostelPools(nextKey, normalized), ...prev]
+    })
+  }
+
+  const handleMessMateUpdateMenu = (messKey, dateStr, mealSlot, dishes) => {
+    const mapKey = `${messKey}::${dateStr}`
+    setMessmateMenus(prev => {
+      const existing = prev[mapKey] || { messKey, date: dateStr, meals: {} }
+      return {
+        ...prev,
+        [mapKey]: {
+          ...existing,
+          updatedBy: 'Hostel Management',
+          updatedAt: new Date().toISOString(),
+          meals: { ...existing.meals, [mealSlot]: dishes },
+        },
+      }
+    })
+  }
+
+  const handleMessMateSubmitReview = async (payload) => {
+    const nowIso = new Date().toISOString()
+    const id = `REV-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    const studentId = payload.studentAccountId || messmateProfile.studentAccountId
+    const slotReviews = messmateReviews.filter(
+      r => r.messKey === payload.messKey && r.date === payload.date && r.mealType === payload.mealType
+    )
+    const draftReview = {
+      id,
+      messKey: payload.messKey,
+      date: payload.date,
+      mealType: payload.mealType,
+      studentAccountId: studentId,
+      publicAuthor: payload.publicAuthor || `Verified Hostel Member · ${messmateProfile.hostelBlock || 'Hostel'}`,
+      overallRating: Number(payload.overallRating),
+      categories: payload.categories,
+      dishRatings: payload.dishRatings || {},
+      quickTags: payload.quickTags || [],
+      comment: payload.comment || '',
+      photoDataUrl: payload.photoDataUrl || '',
+      createdAt: payload.createdAt || nowIso,
+      updatedAt: nowIso,
+      editableUntil: new Date(Date.now() + messmateConfig.reviewEditWindowMinutes * 60000).toISOString(),
+      moderationStatus: 'approved',
+      suspiciousBurst: false,
+      reports: [],
+    }
+    if (!payload.bypassDuplicateSelfCheck) {
+      try {
+        const res = await fetch('/api/messmate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'validate-review',
+            review: draftReview,
+            existingSlotReviews: slotReviews,
+            isVerifiedMember: Boolean(messmateProfile.verification?.verified),
+            bypassWindow: Boolean(messmateConfig.demoBypassWindow),
+            mealTimings: messmateProfile.mealTimings,
+          }),
+        })
+        const data = await res.json()
+        if (!res.ok || !data.ok) return { ok: false, error: data.error || 'Review validation failed.' }
+        draftReview.suspiciousBurst = Boolean(data.suspiciousBurst)
+        draftReview.moderationStatus = data.moderationStatus || 'approved'
+      } catch {
+        // Offline client fallback validation
+      }
+    }
+    setMessmateReviews(prev => [draftReview, ...prev])
+    return { ok: true, suspiciousBurst: draftReview.suspiciousBurst }
+  }
+
+  const handleMessMateEditReview = async (reviewId, patch) => {
+    const existing = messmateReviews.find(r => r.id === reviewId)
+    if (!existing) return { ok: false, error: 'Review not found.' }
+    if (new Date(existing.editableUntil).getTime() <= Date.now()) {
+      return { ok: false, error: 'The review editing window has expired.' }
+    }
+    setMessmateReviews(prev => prev.map(r => (
+      r.id === reviewId
+        ? {
+            ...r,
+            overallRating: Number(patch.overallRating),
+            categories: patch.categories,
+            dishRatings: patch.dishRatings || r.dishRatings,
+            quickTags: patch.quickTags || [],
+            comment: patch.comment || '',
+            photoDataUrl: patch.photoDataUrl ?? r.photoDataUrl,
+            updatedAt: new Date().toISOString(),
+          }
+        : r
+    )))
+    return { ok: true }
+  }
+
+  const handleMessMateReportReview = (reviewId) => {
+    setMessmateReviews(prev => prev.map(r => (
+      r.id === reviewId
+        ? { ...r, moderationStatus: 'flagged', reports: [...(r.reports || []), { at: new Date().toISOString() }] }
+        : r
+    )))
+  }
+
+  const handleMessMateModerateReview = (reviewId, moderationStatus) => {
+    setMessmateReviews(prev => prev.map(r => (
+      r.id === reviewId
+        ? { ...r, moderationStatus, suspiciousBurst: moderationStatus === 'approved_override' ? false : r.suspiciousBurst }
+        : r
+    )))
+  }
+
+  const handleMessMateCreateOrJoinPool = ({ mode, poolId, pool, restaurant, dish, gate, deliverySlot, paymentMethod, pricing, messKey, collegeName, hostelName, hostelBlock, mealType, otp }) => {
+    const nowDate = new Date()
+    const orderId = `MPORD-${String(Date.now()).slice(-5)}`
+    const newPoolId = mode === 'create' ? `MPOOL-${String(Date.now()).slice(-4)}` : poolId
+    const newOrderEntry = {
+      orderId,
+      isCurrentUser: true,
+      anonymizedLabel: `Hostel Member · ${hostelBlock || 'Block B'}`,
+      dishId: dish.id,
+      dishName: dish.name,
+      itemPrice: pricing.itemPrice,
+      deliveryShare: pricing.deliveryShare,
+      packagingFee: pricing.packagingFee,
+      platformFee: pricing.platformFee,
+      gst: pricing.gst,
+      discount: pricing.discount || 0,
+      finalPaid: pricing.finalPaid,
+      otp,
+      status: 'confirmed',
+    }
+
+    let finalCharge = pricing.finalPaid
+    let finalBill = {
+      itemTotal: pricing.itemPrice,
+      deliveryFee: pricing.deliveryShare,
+      packagingFee: pricing.packagingFee,
+      platformFee: pricing.platformFee,
+      gst: pricing.gst,
+      discount: pricing.discount || 0,
+    }
+    let poolCreditDiff = 0
+    if (mode === 'create') {
+      const createdPool = rebalanceHostelPool({
+        id: newPoolId,
+        messKey,
+        collegeName,
+        hostelName,
+        hostelGate: gate,
+        restaurantId: restaurant.id,
+        restaurantName: restaurant.name,
+        restaurantCategory: restaurant.category,
+        mealType,
+        deliverySlot,
+        minOrdersForFullBenefit: messmateConfig.poolMinOrdersForFullBenefit,
+        maxPartnerCapacity: messmateConfig.poolMaxPartnerCapacity,
+        createdAt: nowDate.toISOString(),
+        expiresAt: new Date(nowDate.getTime() + messmateConfig.poolDurationMinutes * 60000).toISOString(),
+        status: 'open',
+        orders: [newOrderEntry],
+      }, messmateConfig)
+      const createdUserOrder = createdPool.orders.find(o => o.orderId === orderId)
+      if (createdUserOrder) {
+        finalCharge = createdUserOrder.finalPaid
+        finalBill = {
+          itemTotal: createdUserOrder.itemPrice,
+          deliveryFee: createdUserOrder.deliveryShare,
+          packagingFee: createdUserOrder.packagingFee,
+          platformFee: createdUserOrder.platformFee,
+          gst: createdUserOrder.gst,
+          discount: createdUserOrder.discount || 0,
+        }
+      }
+      setMessmatePools(prev => [createdPool, ...prev])
+    } else {
+      const targetPool = messmatePools.find(p => p.id === poolId) || pool
+      const updated = rebalanceHostelPool({
+        ...targetPool,
+        orders: [...(targetPool?.orders || []), newOrderEntry],
+      }, messmateConfig)
+      const rebalancedUserOrder = updated.orders.find(o => o.orderId === orderId)
+      if (rebalancedUserOrder) {
+        finalCharge = rebalancedUserOrder.finalPaid
+        finalBill = {
+          itemTotal: rebalancedUserOrder.itemPrice,
+          deliveryFee: rebalancedUserOrder.deliveryShare,
+          packagingFee: rebalancedUserOrder.packagingFee,
+          platformFee: rebalancedUserOrder.platformFee,
+          gst: rebalancedUserOrder.gst,
+          discount: rebalancedUserOrder.discount || 0,
+        }
+      }
+      setMessmatePools(prev => {
+        const exists = prev.some(p => p.id === poolId)
+        return exists ? prev.map(p => (p.id === poolId ? updated : p)) : [updated, ...prev]
+      })
+    }
+
+    const orderRecord = {
+      id: orderId,
+      date: `Today, ${nowDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
+      restaurant: `${restaurant.name} (Hostel Pool ${newPoolId})`,
+      items: [`1 × ${dish.name}`],
+      total: finalCharge,
+      billBreakdown: finalBill,
+      status: 'Preparing',
+      payment: paymentMethod,
+      address: `${gate}, ${hostelName}`,
+    }
+    setOrders(prev => {
+      const next = [orderRecord, ...prev]
+      window.localStorage.setItem('swiggy-order-history', JSON.stringify(next))
+      return next
+    })
+    applyBudgetEntry({
+      ref: `messpool:${orderId}:pay`,
+      bookingId: newPoolId,
+      type: 'charge',
+      amount: finalCharge - poolCreditDiff,
+      restaurant: `Hostel Pool · ${dish.name} (${restaurant.name})`,
+      at: nowDate.toISOString(),
+    })
+    return { ok: true, poolId: newPoolId, otp }
+  }
+
+  const handleMessMateSwitchPoolToIndividual = (poolId, orderId) => {
+    const targetPool = messmatePools.find(p => p.id === poolId)
+    const targetOrder = targetPool?.orders?.find(o => o.orderId === orderId)
+    if (!targetPool || !targetOrder) return
+    const extraDelivery = Math.max(0, DELIVERY_FEE - (Number(targetOrder.deliveryShare) || 0))
+    setMessmatePools(prev => prev.map(p => {
+      if (p.id !== poolId) return p
+      return {
+        ...p,
+        orders: p.orders.map(o => (o.orderId === orderId ? { ...o, status: 'switched_individual', deliveryShare: DELIVERY_FEE, finalPaid: o.finalPaid + extraDelivery } : o)),
+      }
+    }))
+    if (extraDelivery > 0) {
+      applyBudgetEntry({
+        ref: `messpool:${orderId}:solo`,
+        bookingId: poolId,
+        type: 'charge',
+        amount: extraDelivery,
+        restaurant: `Individual Delivery Upgrade (${targetOrder.dishName})`,
+        at: new Date().toISOString(),
+      })
+    }
+    setOrders(prev => {
+      const next = prev.map(ord => (
+        ord.id === orderId
+          ? {
+              ...ord,
+              restaurant: `${targetPool.restaurantName} (Individual Delivery)`,
+              total: Number(ord.total) + extraDelivery,
+              billBreakdown: ord.billBreakdown ? { ...ord.billBreakdown, deliveryFee: DELIVERY_FEE } : ord.billBreakdown,
+            }
+          : ord
+      ))
+      window.localStorage.setItem('swiggy-order-history', JSON.stringify(next))
+      return next
+    })
+  }
+
+  const handleMessMateCancelPoolOrder = (poolId, orderId) => {
+    const targetPool = messmatePools.find(p => p.id === poolId)
+    const targetOrder = targetPool?.orders?.find(o => o.orderId === orderId)
+    if (!targetPool || !targetOrder) return
+    setMessmatePools(prev => prev.map(p => {
+      if (p.id !== poolId) return p
+      return rebalanceHostelPool({
+        ...p,
+        orders: p.orders.map(o => (o.orderId === orderId ? { ...o, status: 'cancelled_refunded' } : o)),
+      }, messmateConfig)
+    }))
+    setOrders(prev => {
+      const next = prev.map(ord => (
+        ord.id === orderId ? { ...ord, status: 'Cancelled · Refunded' } : ord
+      ))
+      window.localStorage.setItem('swiggy-order-history', JSON.stringify(next))
+      return next
+    })
+    if (targetOrder.finalPaid > 0) {
+      applyBudgetEntry({
+        ref: `messpool:${orderId}:refund`,
+        bookingId: poolId,
+        type: 'refund',
+        amount: targetOrder.finalPaid,
+        restaurant: `Hostel Pool Refund (${targetOrder.dishName})`,
+        at: new Date().toISOString(),
+      })
+    }
+  }
+
+  const handleMessMateSubmitHygiene = ({ messKey, mealType, category, severity, description, photoDataUrl }) => {
+    const record = {
+      id: `HYG-${Date.now()}`,
+      messKey,
+      mealType,
+      category,
+      severity,
+      description,
+      photoDataUrl: photoDataUrl || '',
+      status: 'Reported',
+      resolutionNote: '',
+      createdAt: new Date().toISOString(),
+    }
+    setMessmateHygiene(prev => [record, ...prev])
+  }
+
+  const handleMessMateUpdateHygieneStatus = (reportId, status, resolutionNote) => {
+    setMessmateHygiene(prev => prev.map(r => (
+      r.id === reportId ? { ...r, status, resolutionNote } : r
+    )))
+  }
+
+  const handleMessMatePublishAnnouncement = (messKey, message) => {
+    const entry = {
+      id: `ANN-${Date.now()}`,
+      messKey,
+      message,
+      createdAt: new Date().toISOString(),
+    }
+    setMessmateAnnouncements(prev => [entry, ...prev].slice(0, 20))
+  }
+
+  const handleMessMateSetDishPref = (dishName, pref) => {
+    setMessmateDishPrefs(prev => ({ ...prev, [dishName]: pref }))
+  }
+
+  const handleMessMateRemoveDishPref = (dishName) => {
+    setMessmateDishPrefs(prev => {
+      const next = { ...prev }
+      delete next[dishName]
+      return next
+    })
   }
 
   const saveH2CProfile = (patch) => {
@@ -810,6 +1124,7 @@ function App() {
           <nav className="desktop-nav">
             <button onClick={() => navigate('home')} className={route.name === 'home' && page === 'home' && !selectedRestaurant ? 'active' : ''}><Home size={18} />Home</button>
             <button onClick={() => openH2C()} className={`nav-h2c ${route.name === 'h2c' ? 'active' : ''}`} aria-label="Home 2 Campus lunchbox delivery"><LunchboxIcon size={19} className="nav-h2c-icon" /><span>H2C</span></button>
+            <button onClick={() => openMessMate()} className={`nav-messmate ${route.name === 'messmate' ? 'active' : ''}`} aria-label="MessMate AI hostel food ratings and budget"><FoodTrayIcon size={19} className="nav-messmate-icon" /><span>MessMate</span></button>
             <button onClick={() => navigate('search')} className={page === 'search' ? 'active' : ''}><Search size={18} />Search</button>
             <button onClick={() => navigate('offers')} className={page === 'offers' ? 'active' : ''}><BadgePercent size={18} />Offers</button>
             <button onClick={() => navigate('account')} className={page === 'account' ? 'active' : ''}><CircleUserRound size={18} />{demoUser ? demoUser : 'Sign In'}</button>
@@ -819,7 +1134,7 @@ function App() {
       </header>
       )}
 
-      <main className={route.name === 'h2c' ? 'h2c-route-main' : route.name === 'h2c-parent' ? 'h2c-parent-main' : ''}>
+      <main className={route.name === 'h2c' ? 'h2c-route-main' : route.name === 'h2c-parent' ? 'h2c-parent-main' : route.name === 'messmate' ? 'mm-route-main' : ''}>
         {route.name === 'h2c-parent' ? (
           <H2CParentPage
             onExit={exitH2C}
@@ -845,6 +1160,47 @@ function App() {
             initialRebookId={route.rebook}
             onExit={exitH2C}
           />
+        ) : route.name === 'messmate' ? (
+          <MessMatePage
+            key={route.search || 'messmate'}
+            initialTab={route.tab}
+            initialAction={route.action}
+            profile={messmateProfile}
+            onSaveProfile={handleSaveMessMateProfile}
+            menus={messmateMenus}
+            onUpdateMenu={handleMessMateUpdateMenu}
+            reviews={messmateReviews}
+            onSubmitReview={handleMessMateSubmitReview}
+            onEditReview={handleMessMateEditReview}
+            onReportReview={handleMessMateReportReview}
+            onModerateReview={handleMessMateModerateReview}
+            pools={messmatePools}
+            onCreateOrJoinPool={handleMessMateCreateOrJoinPool}
+            onSwitchPoolToIndividual={handleMessMateSwitchPoolToIndividual}
+            onCancelPoolOrder={handleMessMateCancelPoolOrder}
+            hygieneReports={messmateHygiene}
+            onSubmitHygieneReport={handleMessMateSubmitHygiene}
+            onUpdateHygieneStatus={handleMessMateUpdateHygieneStatus}
+            announcements={messmateAnnouncements}
+            onPublishAnnouncement={handleMessMatePublishAnnouncement}
+            dishPreferences={messmateDishPrefs}
+            onSetDishPreference={handleMessMateSetDishPref}
+            onRemoveDishPreference={handleMessMateRemoveDishPref}
+            notifications={messmateNotifications}
+            notifSettings={messmateNotifSettings}
+            onUpdateNotifSettings={setMessmateNotifSettings}
+            onMarkAllNotificationsRead={() => setMessmateReadNotifs(messmateNotifications.map(n => n.id))}
+            config={messmateConfig}
+            onUpdateConfig={setMessmateConfig}
+            demoScenario={messmateDemoScenario}
+            onChangeDemoScenario={setMessmateDemoScenario}
+            budget={budget}
+            setBudget={setBudget}
+            menuItems={menuItems}
+            restaurants={locationRestaurants}
+            onAddToCart={addToCart}
+            onExit={exitH2C}
+          />
         ) : selectedRestaurant ? (
           <RestaurantDetail restaurant={selectedRestaurant} onBack={() => setSelectedRestaurant(null)} cart={cart} addToCart={addToCart} changeQty={changeQty} />
         ) : page === 'search' ? (
@@ -852,9 +1208,9 @@ function App() {
         ) : page === 'offers' ? (
           <OffersPage onOpen={setSelectedRestaurant} liked={liked} toggleLike={toggleLike} restaurants={locationRestaurants} />
         ) : page === 'account' ? (
-          <AccountPage onLogin={() => setLoginOpen(true)} demoUser={demoUser} onLogout={() => { window.localStorage.removeItem('swiggy-demo-user'); setDemoUser('') }} liked={liked} restaurants={locationRestaurants} section={accountSection} setSection={setAccountSection} onOpen={setSelectedRestaurant} orders={orders} address={savedAddress} onEditAddress={() => setAddressEditOpen(true)} budget={budget} setBudget={setBudget} menuItems={menuItems} h2cProfile={h2cProfile} h2cBookings={h2cBookings} onH2CNew={() => openH2C()} onH2CTrack={bookingId => openH2C({ booking: bookingId })} onH2CBookAgain={booking => openH2C({ rebook: booking?.id || '' })} onH2CSaveProfile={saveH2CProfile} LocationModal={LocationModal} />
+          <AccountPage onLogin={() => setLoginOpen(true)} demoUser={demoUser} onLogout={() => { window.localStorage.removeItem('swiggy-demo-user'); setDemoUser('') }} liked={liked} restaurants={locationRestaurants} section={accountSection} setSection={setAccountSection} onOpen={setSelectedRestaurant} orders={orders} address={savedAddress} onEditAddress={() => setAddressEditOpen(true)} budget={budget} setBudget={setBudget} menuItems={menuItems} h2cProfile={h2cProfile} h2cBookings={h2cBookings} onH2CNew={() => openH2C()} onH2CTrack={bookingId => openH2C({ booking: bookingId })} onH2CBookAgain={booking => openH2C({ rebook: booking?.id || '' })} onH2CSaveProfile={saveH2CProfile} LocationModal={LocationModal} messmateProfile={messmateProfile} onSaveMessMateProfile={handleSaveMessMateProfile} messmateDishPrefs={messmateDishPrefs} onRemoveMessMateDishPref={handleMessMateRemoveDishPref} onOpenMessMate={() => openMessMate()} />
         ) : (
-          <HomePage onOpen={setSelectedRestaurant} liked={liked} toggleLike={toggleLike} setPage={navigate} filter={homeFilter} setFilter={setHomeFilter} restaurants={locationRestaurants} locationName={location.main} onH2C={openH2C} />
+          <HomePage onOpen={setSelectedRestaurant} liked={liked} toggleLike={toggleLike} setPage={navigate} filter={homeFilter} setFilter={setHomeFilter} restaurants={locationRestaurants} locationName={location.main} onH2C={openH2C} messmateProfile={messmateProfile} messmateTodayMenu={messmateTodayMenu} messmateCurrentSlot={messmateCurrentSlot} messmateSlotSummary={messmateCurrentSlotSummary} messmateActivePoolCount={messmateActivePools.length} messmateBudgetProtection={messmateBudgetProtection} onOpenMessMate={openMessMate} onSwitchToHostel={() => handleSaveMessMateProfile({ ...messmateProfile, mode: 'hostel' })} />
         )}
       </main>
 
@@ -862,6 +1218,7 @@ function App() {
       <nav className="mobile-nav">
         <button className={page === 'home' && route.name === 'home' ? 'active' : ''} onClick={() => navigate('home')}><Home size={21} /><span>Home</span></button>
         <button className={route.name === 'h2c' ? 'active' : ''} onClick={() => openH2C()}><LunchboxIcon size={21} /><span>H2C</span></button>
+        <button className={route.name === 'messmate' ? 'active' : ''} onClick={() => openMessMate()}><FoodTrayIcon size={21} /><span>MessMate</span></button>
         <button className={page === 'search' ? 'active' : ''} onClick={() => navigate('search')}><Search size={21} /><span>Search</span></button>
         <button className={page === 'offers' ? 'active' : ''} onClick={() => navigate('offers')}><BadgePercent size={21} /><span>Offers</span></button>
         <button onClick={() => setCartOpen(true)}><ShoppingBag size={21} /><span>Cart</span>{cartCount > 0 && <b>{cartCount}</b>}</button>
@@ -869,7 +1226,7 @@ function App() {
       </nav>
       )}
 
-      {cartOpen && <CartDrawer cart={cart} total={cartTotal} onClose={() => setCartOpen(false)} changeQty={changeQty} onCheckout={() => { setCartOpen(false); setCheckoutOpen(true) }} location={location} address={savedAddress} budget={budget} />}
+      {cartOpen && <CartDrawer cart={cart} total={cartTotal} onClose={() => setCartOpen(false)} changeQty={changeQty} onCheckout={() => { setCartOpen(false); setCheckoutOpen(true) }} location={location} address={savedAddress} budget={budget} emergencyReserve={messmateProfile.emergencyReserve} />}
       {loginOpen && <LoginModal onClose={() => setLoginOpen(false)} onDemo={() => { window.localStorage.setItem('swiggy-demo-user', 'Demo'); setDemoUser('Demo'); setLoginOpen(false); navigate('account') }} />}
       {locationOpen && <LocationModal location={location} onClose={() => { setLocationOpen(false); setReturnToAddressEditor(false) }} onSelect={updateSelectedLocation} />}
       {addressEditOpen && <AddressModal address={savedAddress} onClose={() => setAddressEditOpen(false)} onSave={(next) => { setSavedAddress(next); setLocation({ main: next.main, detail: next.detail, lat: next.lat, lng: next.lng }); setAddressEditOpen(false) }} onChooseLocation={() => { setAddressEditOpen(false); setReturnToAddressEditor(true); setLocationOpen(true) }} />}
@@ -886,6 +1243,7 @@ function App() {
           restaurant: cart[0]?.restaurant || cart[0]?.name || 'Swiggy Order',
           items: cart.map(item => `${item.qty} × ${item.name}`),
           total: Math.max(cartTotal + 49 - discount, 0),
+          billBreakdown: { itemTotal: cartTotal, deliveryFee: 49, discount },
           status: 'Preparing',
           payment,
           coupon,
@@ -923,13 +1281,14 @@ function App() {
         menuItems={menuItems}
         restaurants={locationRestaurants}
         h2cSummary={h2cAssistantSummary}
+        messmateSummary={messmateAssistantSummary}
         onOpenH2C={() => openH2C()}
       />
     </div>
   )
 }
 
-function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, restaurants, locationName, onH2C }) {
+function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, restaurants, locationName, onH2C, messmateProfile, messmateTodayMenu, messmateCurrentSlot, messmateSlotSummary, messmateActivePoolCount, messmateBudgetProtection, onOpenMessMate, onSwitchToHostel }) {
   const [category, setCategory] = useState('All')
   const [recommendation, setRecommendation] = useState('Recommended')
   const visibleRestaurants = restaurants.filter(r => {
@@ -964,6 +1323,19 @@ function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, resta
       <H2CBanner
         onBringLunch={() => onH2C({})}
         onSchedule={() => onH2C({ mode: 'scheduled' })}
+      />
+
+      <MessMateHomeCard
+        profile={messmateProfile}
+        todayMenu={messmateTodayMenu}
+        activeSlot={messmateCurrentSlot}
+        slotSummary={messmateSlotSummary}
+        activePoolCount={messmateActivePoolCount}
+        budgetProtection={messmateBudgetProtection}
+        onOpenMessMate={() => onOpenMessMate({})}
+        onRateMeal={() => onOpenMessMate({ tab: 'today', action: 'rate' })}
+        onFindAlternatives={() => onOpenMessMate({ tab: 'alternatives' })}
+        onSwitchToHostel={onSwitchToHostel}
       />
 
       <section className="content-section categories-section">
@@ -1081,7 +1453,7 @@ function OffersPage({ onOpen, liked, toggleLike, restaurants }) {
   )
 }
 
-function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section, setSection, onOpen, orders, address, onEditAddress, budget, setBudget, menuItems, h2cProfile, h2cBookings, onH2CNew, onH2CTrack, onH2CBookAgain, onH2CSaveProfile, LocationModal }) {
+function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section, setSection, onOpen, orders, address, onEditAddress, budget, setBudget, menuItems, h2cProfile, h2cBookings, onH2CNew, onH2CTrack, onH2CBookAgain, onH2CSaveProfile, LocationModal, messmateProfile, onSaveMessMateProfile, messmateDishPrefs, onRemoveMessMateDishPref, onOpenMessMate }) {
   const [selectedOrder, setSelectedOrder] = useState(null)
   const [trackingStage, setTrackingStage] = useState(1)
   const [etaMinutes, setEtaMinutes] = useState(24)
@@ -1115,7 +1487,23 @@ function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section,
         <button onClick={() => setSection(section === 'Addresses' ? '' : 'Addresses')}><MapPin /><span><b>Addresses</b><small>Manage delivery locations</small></span><b>›</b></button>
         <button onClick={() => setSection(section === 'Favourites' ? '' : 'Favourites')}><Heart /><span><b>Favourites</b><small>{liked.length} saved restaurants</small></span><b>›</b></button>
         <button onClick={() => setSection(section === 'H2C' ? '' : 'H2C')}><LunchboxIcon /><span><b>Home 2 Campus</b><small>{(h2cBookings || []).filter(isActiveBooking).length} active lunchbox delivery · saved addresses &amp; savings</small></span><b>›</b></button>
+        <button onClick={() => setSection(section === 'MessMate' ? '' : 'MessMate')}><FoodTrayIcon /><span><b>MessMate AI</b><small>{messmateProfile?.mode === 'hostel' ? `Hostel Mode · ${messmateProfile.messName}` : 'Day Scholar Mode · switch anytime'}</small></span><b>›</b></button>
       </div>
+      {section === 'MessMate' && (
+        <div className="account-panel">
+          <MessMateProfilePanel
+            key={`${messmateProfile?.mode}-${messmateProfile?.messName}-${budget?.amount}`}
+            profile={messmateProfile}
+            onSaveProfile={onSaveMessMateProfile}
+            budget={budget}
+            onUpdateBudget={setBudget}
+            dishPreferences={messmateDishPrefs}
+            onRemoveDishPreference={onRemoveMessMateDishPref}
+            onOpenMessMate={onOpenMessMate}
+            compact
+          />
+        </div>
+      )}
       {section === 'H2C' && (
         <div className="account-panel h2c-account-panel">
           <H2CProfilePanel
@@ -1164,7 +1552,7 @@ function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section,
                 <article className="order-history-card" key={order.id}>
                   <div className="order-history-top">
                     <div><small>{order.date}</small><h4>{order.restaurant}</h4></div>
-                    <span className={`order-status ${order.status === 'Preparing' ? 'preparing' : ''}`}>{order.status}</span>
+                    <span className={`order-status ${order.status === 'Preparing' ? 'preparing' : String(order.status).startsWith('Cancelled') ? 'cancelled' : ''}`}>{order.status}</span>
                   </div>
                   <div className="order-history-items">{order.items.join(' · ')}</div>
                   <div className="order-history-bottom">
@@ -1238,7 +1626,7 @@ function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section,
               <button onClick={() => setSelectedOrder(null)} aria-label="Close order details"><X size={20} /></button>
             </div>
             <div className="order-detail-status">
-              <span className={`order-status ${selectedOrder.status === 'Preparing' ? 'preparing' : ''}`}>{selectedOrder.status}</span>
+              <span className={`order-status ${selectedOrder.status === 'Preparing' ? 'preparing' : String(selectedOrder.status).startsWith('Cancelled') ? 'cancelled' : ''}`}>{selectedOrder.status}</span>
               <small>{selectedOrder.date}</small>
             </div>
             <div className="order-detail-section">
@@ -1256,8 +1644,29 @@ function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section,
             </div>
             <div className="order-detail-section order-bill">
               <h4>Bill details</h4>
-              <div><span>Item total</span><b>₹{Math.max(selectedOrder.total - 49, 0)}</b></div>
-              <div><span>Delivery fee</span><b>₹49</b></div>
+              {selectedOrder.billBreakdown ? (
+                <>
+                  <div><span>Item total</span><b>₹{selectedOrder.billBreakdown.itemTotal}</b></div>
+                  <div><span>Delivery fee</span><b>{selectedOrder.billBreakdown.deliveryFee === 0 ? 'FREE' : `₹${selectedOrder.billBreakdown.deliveryFee}`}</b></div>
+                  {Number(selectedOrder.billBreakdown.packagingFee) > 0 && (
+                    <div><span>Packaging fee</span><b>₹{selectedOrder.billBreakdown.packagingFee}</b></div>
+                  )}
+                  {Number(selectedOrder.billBreakdown.platformFee) > 0 && (
+                    <div><span>Platform fee</span><b>₹{selectedOrder.billBreakdown.platformFee}</b></div>
+                  )}
+                  {Number(selectedOrder.billBreakdown.gst) > 0 && (
+                    <div><span>GST (5%)</span><b>₹{selectedOrder.billBreakdown.gst}</b></div>
+                  )}
+                  {Number(selectedOrder.billBreakdown.discount) > 0 && (
+                    <div><span>Coupon discount</span><b>-₹{Math.round(selectedOrder.billBreakdown.discount)}</b></div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div><span>Item total</span><b>₹{Math.max(selectedOrder.total - 49, 0)}</b></div>
+                  <div><span>Delivery fee</span><b>₹49</b></div>
+                </>
+              )}
               <div className="order-bill-total"><span>Paid</span><b>₹{selectedOrder.total}</b></div>
               <div><span>Payment method</span><b>{selectedOrder.payment}</b></div>
             </div>
@@ -1306,10 +1715,12 @@ function RestaurantDetail({ restaurant, onBack, cart, addToCart, changeQty }) {
   )
 }
 
-function CartDrawer({ cart, total, onClose, changeQty, onCheckout, location, address, budget }) {
+function CartDrawer({ cart, total, onClose, changeQty, onCheckout, location, address, budget, emergencyReserve = 0 }) {
   const metrics = getBudgetMetrics(budget)
   const projectedSpend = total + 49
+  const spendableAfterReserve = Math.max(0, metrics.remaining - Math.max(0, Number(emergencyReserve) || 0))
   const willOverspend = metrics.remaining < projectedSpend
+  const dipsIntoReserve = !willOverspend && emergencyReserve > 0 && spendableAfterReserve < projectedSpend
   const cheapestAlternative = menuItems
     .filter(item => item.price <= Math.max(metrics.safePerDay, 100))
     .sort((a, b) => a.price - b.price)[0]
@@ -1320,10 +1731,17 @@ function CartDrawer({ cart, total, onClose, changeQty, onCheckout, location, add
         {cart.length === 0 ? <div className="empty-cart"><ShoppingBag size={56} /><h3>Good food is waiting for you</h3><p>Your cart is empty. Add something delicious.</p><button onClick={onClose}>Browse restaurants</button></div> : <>
           <div className="cart-address"><Navigation size={18} /><div><b>Deliver to {address?.main || location.main}</b><span>{address ? `${address.label}: ${address.line}` : '123, 5th Cross Road'}</span></div><button onClick={() => { onClose(); document.querySelector('.location')?.click() }}>Change</button></div>
           <div className="cart-items">{cart.map(item => <div className="cart-item" key={item.id}><span className={`veg-mark ${item.veg ? 'green' : 'red'}`}></span><div><b>{item.name}</b><small>₹{item.price}</small></div><div className="qty-control"><button onClick={() => changeQty(item.id, -1)}><Minus size={14} /></button><span>{item.qty}</span><button onClick={() => changeQty(item.id, 1)}><Plus size={14} /></button></div></div>)}</div>
-          <div className="bill"><div><span>Item Total</span><b>₹{total}</b></div><div><span>Delivery Fee</span><b>₹49</b></div><div className="grand-total"><span>To Pay</span><b>₹{total + 49}</b></div></div>
-          {willOverspend && (
+          <div className="bill"><div><span>Item Total</span><b>₹{total}</b></div><div><span>Delivery Fee</span><b>₹49</b></div><div className="grand-total"><span>To Pay</span><b>₹{total + 49}</b></div><small style={{ color: '#60b246', fontWeight: 700, display: 'block', marginTop: 4 }}>Tip: Apply coupon FREEDEL at checkout for ₹0 delivery (min ₹0).</small></div>
+          {(willOverspend || dipsIntoReserve) && (
             <div className="budget-cart-warning">
-              <div><b>⚠ Budget warning</b><span>This order may exceed your remaining budget of ₹{metrics.remaining}.</span></div>
+              <div>
+                <b>⚠ {willOverspend ? 'Budget warning' : 'Emergency reserve warning'}</b>
+                <span>
+                  {willOverspend
+                    ? `This order may exceed your remaining budget of ₹${metrics.remaining}.`
+                    : `This order dips into your protected ₹${emergencyReserve} month-end emergency reserve.`}
+                </span>
+              </div>
               {cheapestAlternative && <p>Cheaper alternative: <b>{cheapestAlternative.name}</b> for ₹{cheapestAlternative.price}</p>}
               <button onClick={onCheckout}>Continue Anyway</button>
             </div>
@@ -1712,7 +2130,7 @@ function saveJsonStorage(key, value) {
   }
 }
 
-function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, orders, menuItems, restaurants, h2cSummary, onOpenH2C }) {
+function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, orders, menuItems, restaurants, h2cSummary, messmateSummary, onOpenH2C }) {
   const [message, setMessage] = useState('')
   const [logoSpinning, setLogoSpinning] = useState(false)
   const [reply, setReply] = useState('Tell me your budget and I’ll help you find the best meal.')
@@ -1901,7 +2319,7 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
       { role: 'user', content: input.trim() },
     ]
     setConversation(nextConversation)
-    const answer = buildBuddyLocalReply(input, { menuItems, metrics, cart, cartTotal, mealPlan, h2cSummary })
+    const answer = buildBuddyLocalReply(input, { menuItems, metrics, cart, cartTotal, mealPlan, h2cSummary, messmateSummary })
     const liveMenu = sortMenuByPrice(menuItems).slice(0, 180)
     const deliveryFee = (cart || []).length ? DELIVERY_FEE : 0
 
@@ -1966,6 +2384,7 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
           desc: item.desc,
         })),
         h2c: h2cSummary || null,
+        messmate: messmateSummary || null,
         preferences: {
           vegetarianOnly: false,
           hostelOrSharedOrder: input.toLowerCase().includes('pool') || input.toLowerCase().includes('hostel') || input.toLowerCase().includes('share'),
@@ -2201,7 +2620,7 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
         className={`budget-buddy-fab ${open ? 'open' : ''}`}
         onClick={() => {
           setLogoSpinning(true)
-          window.setTimeout(() => setLogoSpinning(false), 650)
+          window.setTimeout(() => setLogoSpinning(false), 300)
           onToggle()
         }}
         aria-label={open ? 'Close Swiggy BudgetBuddy' : 'Open Swiggy BudgetBuddy'}

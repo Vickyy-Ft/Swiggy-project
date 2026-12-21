@@ -71,6 +71,7 @@ STRICT LIVE-DATA RULES:
 - When context.h2c.comparison exists, state the cheapest guaranteed H2C option (Express or Scheduled) with its exact fee, the restaurant baseline total, which option is cheapest overall and why, the Smart Pooled per-student fee and savings vs Express (noting a pool match is not guaranteed), and the remaining daily budget after the recommended option (remainingBudget, budgetAfterRecommended, safePerDay, dailySafeAfterRecommended).
 - If context.h2c.budget is present, reflect current budget.remaining/safePerDay; H2C payments and refunds already update the budget history, so do not claim refunds that are not in context.
 - If the user asks about pooling for lunchbox/H2C, prioritize the poolSuggestion numbers; if they ask to compare meals, use comparison.recommended.
+- If context.messmate is present and the user asks about hostel mess food, mess ratings, hostel pools, or today's mess menu, use ONLY context.messmate (mode, hostelName, messName, currentMeal, menuItems, avgRating, reviewCount, qualityStatus, activePools, dailyAvailable, emergencyReserve). If reviewCount < 10 or sufficient is false, state "Not enough reviews yet" with the exact count instead of treating the rating as confirmed. Never describe ordering outside food as "savings" compared to a prepaid hostel meal.
 - Be practical and concise. Short markdown lists or tables are fine. Never repeat the same answer twice.
 
 LIVE CONTEXT (JSON):
@@ -182,6 +183,15 @@ function buildLocalReply(conversation, context) {
 
   const h2cReply = buildH2CReply(question, context, { rupee })
   if (h2cReply) return h2cReply
+
+  const mess = context?.messmate
+  if (mess && /mess|messmate|hostel food|canteen|dining hall|breakfast|lunch|snacks|dinner/.test(question)) {
+    const ratingText = mess.sufficient
+      ? `${mess.avgRating}/5 from ${mess.reviewCount} verified reviews (${mess.qualityLabel})`
+      : `Not enough reviews yet (${mess.reviewCount || 0}/10 verified reviews)`
+    const menuList = Array.isArray(mess.menuDishes) && mess.menuDishes.length ? mess.menuDishes.join(', ') : 'menu pending'
+    return `${mess.messName} (${mess.hostelName}) ${mess.currentMealLabel}: ${menuList}. Status: ${ratingText}. Daily budget after reserve: ${rupee(mess.dailyAvailable)}${mess.activePoolCount ? ` · ${mess.activePoolCount} hostel pool(s) open` : ''}.${picks.length ? ` Live affordable picks: ${dishList}.` : ''}`
+  }
 
   if (question.includes('recipe') || question.includes('cook') || question.includes('ingredients')) {
     const pick = picks[0]
