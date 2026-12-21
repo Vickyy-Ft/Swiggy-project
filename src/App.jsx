@@ -284,6 +284,17 @@ const demoOrders = [
   { id: 'SWG10244', date: '18 Dec, 1:10 PM', restaurant: 'Dosa Adda', items: ['Masala Dosa', 'Filter Coffee'], total: 228, status: 'Delivered', payment: 'Cash' },
 ]
 
+const recipeSuggestions = [
+  { name: 'Budget Masala Dosa', time: '25 min', cost: 45, category: 'South Indian', ingredients: 'Dosa batter, potato, onion, mustard seeds, curry leaves', steps: 'Cook spiced potato, fill in crisp dosa, serve with chutney.' },
+  { name: 'Veg Fried Rice', time: '20 min', cost: 55, category: 'Chinese', ingredients: 'Cooked rice, carrot, capsicum, beans, soy sauce', steps: 'Saute vegetables, add rice and soy sauce, toss on high heat.' },
+  { name: 'Paneer Tawa Roll', time: '15 min', cost: 65, category: 'Rolls', ingredients: 'Roti, paneer, onion, capsicum, tikka masala', steps: 'Cook paneer filling, roll in a warm roti, toast and serve.' },
+  { name: 'Tomato Egg Bhurji', time: '12 min', cost: 35, category: 'Healthy', ingredients: 'Eggs, tomato, onion, chilli, bread', steps: 'Scramble eggs with sauteed vegetables, serve with toast.' },
+  { name: 'One-Pot Veg Khichdi', time: '30 min', cost: 40, category: 'North Indian', ingredients: 'Rice, moong dal, vegetables, turmeric, cumin', steps: 'Cook rice, dal and vegetables together until soft.' },
+  { name: 'Rajma Rice Bowl', time: '35 min', cost: 70, category: 'North Indian', ingredients: 'Rajma, rice, onion, tomato, spices', steps: 'Prepare rajma masala and serve over cooked rice.' },
+  { name: 'Peanut Banana Shake', time: '5 min', cost: 30, category: 'Shakes', ingredients: 'Banana, peanut butter, milk, ice', steps: 'Blend all ingredients until smooth and chilled.' },
+  { name: 'Bread Pizza', time: '10 min', cost: 50, category: 'Pizza', ingredients: 'Bread, pizza sauce, cheese, vegetables', steps: 'Top bread, cheese and vegetables, toast until crispy.' },
+]
+
 const defaultBudget = {
   period: 'monthly',
   amount: 3000,
@@ -1343,7 +1354,9 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
     ]
     const question = input.toLowerCase()
     let answer = 'Try a combo with Free Delivery or SWIGGY60 to get the best value.'
-    if (question.includes('pool') || question.includes('hostel') || question.includes('share')) {
+    if (question.includes('recipe') || question.includes('cook') || question.includes('ingredients')) {
+      answer = 'Try Budget Masala Dosa: potato, onion, dosa batter and curry leaves. Estimated cost ₹45 for one serving.'
+    } else if (question.includes('pool') || question.includes('hostel') || question.includes('share')) {
       answer = 'Pool a hostel or office order. Sharing the ₹49 delivery fee can reduce the per-person cost to ₹10–₹20.'
     } else if (question.includes('cheap') || question.includes('alternative') || question.includes('meal')) {
       answer = 'Try Idli Sambar ₹110, Masala Dosa ₹150, Veg Kathi Roll ₹130, or a value bowl under ₹180.'
@@ -1451,7 +1464,7 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
             <button onClick={onToggle} aria-label="Close BudgetBuddy"><X size={18} /></button>
           </div>
           <div className="budget-buddy-tabs">
-            {['Planner', 'Chat', 'History', 'Plan'].map(name => <button key={name} className={tab === name ? 'active' : ''} onClick={() => setTab(name)}>{name}</button>)}
+            {['Planner', 'Chat', 'History', 'Plan', 'Recipes'].map(name => <button key={name} className={tab === name ? 'active' : ''} onClick={() => setTab(name)}>{name}</button>)}
           </div>
           <div className="budget-buddy-body">
             {tab === 'Planner' && (
@@ -1497,6 +1510,21 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
             {tab === 'Plan' && (
               <div className="buddy-meal-plan">
                 {budget.mealPlan?.map(item => <div key={item.day}><span><b>{item.day}</b><small>{item.meal}</small></span><b>₹{item.cost}</b></div>)}
+              </div>
+            )}
+            {tab === 'Recipes' && (
+              <div className="buddy-recipes">
+                {recipeSuggestions.map(recipe => (
+                  <article key={recipe.name}>
+                    <div><small>{recipe.category} · {recipe.time}</small><b>{recipe.name}</b></div>
+                    <span>≈ ₹{recipe.cost}</span>
+                    <details>
+                      <summary>Ingredients & steps</summary>
+                      <p><b>Ingredients:</b> {recipe.ingredients}</p>
+                      <p><b>Steps:</b> {recipe.steps}</p>
+                    </details>
+                  </article>
+                ))}
               </div>
             )}
           </div>
