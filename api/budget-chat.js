@@ -35,7 +35,7 @@ ${JSON.stringify(context).slice(0, 18000)}`
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
+        model: 'llama-3.1-8b-instant',
         temperature: 0.55,
         max_tokens: 700,
         messages: [
