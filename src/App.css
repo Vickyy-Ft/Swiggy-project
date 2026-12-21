@@ -264,6 +264,7 @@ main { min-height: calc(100vh - 80px); }
 .order-detail-close { width: 100%; height: 46px; border: 0; border-radius: 7px; background: #fc8019; color: white; font-weight: 800; }
 .budget-buddy-fab { position: fixed; right: 24px; bottom: 24px; z-index: 90; width: 64px; height: 64px; border: 0; border-radius: 50%; background: #fc8019; color: white; display: grid; place-items: center; box-shadow: 0 8px 24px rgba(252,128,25,.38), 0 0 0 0 rgba(252,128,25,.35); animation: buddy-glow 2.2s infinite; }
 .budget-buddy-fab.open { transform: rotate(8deg); }
+.budget-buddy-logo { width: 64px; height: 64px; object-fit: cover; border-radius: 50%; }
 .buddy-robot { position: relative; width: 42px; height: 42px; display: block; }
 .buddy-antennna { position: absolute; left: 19px; top: -5px; width: 4px; height: 13px; border-radius: 4px; background: white; }
 .buddy-antennna::before { content: ''; position: absolute; width: 8px; height: 8px; border-radius: 50%; background: white; left: -2px; top: -5px; }
@@ -273,6 +274,7 @@ main { min-height: calc(100vh - 80px); }
 .budget-buddy-panel { position: fixed; right: 24px; bottom: 100px; z-index: 89; width: 340px; max-width: calc(100% - 30px); background: white; border: 1px solid #eee; border-radius: 16px; box-shadow: 0 18px 50px rgba(0,0,0,.18); overflow: hidden; }
 .budget-buddy-header { height: 68px; background: #fc8019; color: white; display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; }
 .budget-buddy-title { display: flex; align-items: center; gap: 9px; }.budget-buddy-title > span { font-size: 28px; }.budget-buddy-title div { display: flex; flex-direction: column; }.budget-buddy-title small { opacity: .85; margin-top: 2px; }
+.budget-buddy-title img { width: 46px; height: 46px; object-fit: cover; border-radius: 50%; border: 2px solid rgba(255,255,255,.75); background: white; }
 .budget-buddy-header button { border: 0; background: rgba(255,255,255,.18); color: white; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; }
 .budget-buddy-body { padding: 14px; }.buddy-message { background: #fff3e7; border-radius: 10px 10px 10px 3px; padding: 12px; color: #3d4152; line-height: 1.45; font-size: 14px; }
 .buddy-prompts { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 10px; }.buddy-prompts button { border: 1px solid #ffd0a8; background: white; color: #c95f10; border-radius: 16px; padding: 7px 9px; font-size: 12px; font-weight: 700; }

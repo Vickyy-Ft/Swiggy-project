@@ -1361,7 +1361,7 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget }) {
       {open && (
         <aside className="budget-buddy-panel" aria-label="Swiggy BudgetBuddy AI">
           <div className="budget-buddy-header">
-            <div className="budget-buddy-title"><span>🤖</span><div><b>BudgetBuddy AI</b><small>Smart saving assistant</small></div></div>
+            <div className="budget-buddy-title"><img src="/budget-logo.png" alt="BudgetBuddy" /><div><b>BudgetBuddy AI</b><small>Smart saving assistant</small></div></div>
             <button onClick={onToggle} aria-label="Close BudgetBuddy"><X size={18} /></button>
           </div>
           <div className="budget-buddy-tabs">
@@ -1418,11 +1418,7 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget }) {
         aria-label={open ? 'Close Swiggy BudgetBuddy AI' : 'Open Swiggy BudgetBuddy AI'}
         title="Swiggy BudgetBuddy AI"
       >
-        <span className="buddy-robot" aria-hidden="true">
-          <span className="buddy-antennna">•</span>
-          <span className="buddy-face"><i></i><i></i></span>
-          <span className="buddy-wallet">₹</span>
-        </span>
+        <img className="budget-buddy-logo" src="/budget-logo.png" alt="" aria-hidden="true" />
       </button>
     </>
   )
