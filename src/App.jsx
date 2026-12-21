@@ -177,7 +177,7 @@ function createLocalRestaurants(locationName) {
       category: categoryMap[index % categoryMap.length],
       rating,
       time: `${timeLow}–${timeLow + 10} mins`,
-      price: `₹${180 + (index % 7) * 30} for one`,
+      price: `₹${100 + (index % 7) * 20} for one`,
       image: `${foodImages[index % foodImages.length]}?auto=format&fit=crop&w=700&q=85`,
       offer: index % 4 === 0 ? '60% OFF up to ₹120' : index % 3 === 0 ? 'Flat ₹125 OFF' : 'Free delivery',
       veg: index % 4 === 0,
@@ -186,7 +186,7 @@ function createLocalRestaurants(locationName) {
   })
 }
 
-const menuItems = [
+const baseMenuItems = [
   { id: 101, category: 'Biryani', name: 'Classic Chicken Biryani', desc: 'Fragrant basmati rice with tender chicken and signature spices', price: 299, image: 'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?auto=format&fit=crop&w=300&q=80', veg: false, popular: true },
   { id: 102, category: 'North Indian', name: 'Paneer Butter Masala', desc: 'Soft paneer cubes in rich tomato and cashew gravy', price: 249, image: 'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=300&q=80', veg: true, popular: true },
   { id: 103, category: 'South Indian', name: 'Masala Dosa', desc: 'Crispy dosa stuffed with spiced potato, served with chutney', price: 159, image: 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=300&q=80', veg: true, popular: true },
@@ -211,6 +211,71 @@ const menuItems = [
   { id: 122, category: 'Coffee', name: 'Cappuccino', desc: 'Fresh espresso with steamed milk foam', price: 149, image: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=300&q=80', veg: true },
   { id: 123, category: 'Shakes', name: 'Chocolate Shake', desc: 'Creamy chocolate shake topped with cocoa', price: 179, image: 'https://images.unsplash.com/photo-1579954115563-e72bf138fc8d?auto=format&fit=crop&w=300&q=80', veg: true },
   { id: 124, category: 'Shakes', name: 'Mango Shake', desc: 'Fresh mango shake blended with chilled milk', price: 169, image: 'https://images.unsplash.com/photo-1623065422902-30a2d299bbe4?auto=format&fit=crop&w=300&q=80', veg: true },
+]
+
+const generatedDishNames = [
+  'Butter Naan', 'Garlic Naan', 'Tandoori Roti', 'Jeera Rice', 'Veg Pulao', 'Chicken 65',
+  'Chicken Tikka', 'Tandoori Chicken', 'Veg Manchurian', 'Chilli Paneer', 'Hakka Noodles',
+  'Kadai Paneer', 'Palak Paneer', 'Shahi Paneer', 'Chole Bhatura', 'Pav Bhaji',
+  'Aloo Paratha', 'Cheese Paratha', 'Onion Uttapam', 'Paper Roast Dosa', 'Rava Dosa',
+  'Upma', 'Podi Idli', 'Mini Meals', 'Veg Thali', 'Chicken Thali', 'Mutton Biryani',
+  'Egg Biryani', 'Veg Biryani', 'Hyderabadi Chicken Biryani', 'Malai Chaap',
+  'Paneer Tikka', 'Chicken Shawarma', 'Veg Shawarma', 'Falafel Wrap', 'Chicken Wings',
+  'Fish Fry', 'Grilled Chicken', 'Loaded Fries', 'Cheese Fries', 'Peri Peri Fries',
+  'Margherita Pizza', 'Corn Pizza', 'Cheese Burst Pizza', 'Paneer Pizza',
+  'Double Cheese Burger', 'Chicken Burger', 'Aloo Tikki Burger', 'French Fries',
+  'Spring Rolls', 'Chilli Chicken', 'Dragon Chicken', 'Hot Garlic Chicken',
+  'Fried Momos', 'Steamed Momos', 'Chicken Momos', 'Paneer Momos', 'Korean Chicken',
+  'Tacos', 'Nachos', 'Quesadilla', 'Cheese Pasta', 'Red Sauce Pasta', 'White Sauce Pasta',
+  'Mushroom Soup', 'Tomato Soup', 'Corn Soup', 'Green Salad', 'Fruit Bowl',
+  'Caesar Salad', 'Chicken Salad', 'Oatmeal Bowl', 'Fruit Smoothie',
+  'Vanilla Ice Cream', 'Chocolate Ice Cream', 'Butterscotch Sundae', 'Rasmalai',
+  'Kheer', 'Hot Gulab Jamun', 'Cheesecake', 'Chocolate Mousse', 'Fruit Custard',
+  'Blueberry Muffin', 'Cup Cake', 'Black Forest Cake', 'Brownie Sundae',
+  'Cold Coffee', 'Caramel Latte', 'Mocha', 'Masala Chai', 'Green Tea',
+  'Badam Milk', 'Oreo Shake', 'Strawberry Shake', 'Blueberry Shake',
+  'Fresh Lime Soda', 'Mint Lemonade', 'Tender Coconut', 'Kulcha with Chole',
+]
+
+const dishCategories = [
+  'North Indian', 'North Indian', 'North Indian', 'North Indian', 'North Indian', 'Biryani',
+  'Biryani', 'Biryani', 'Chinese', 'Chinese', 'Chinese', 'North Indian',
+  'North Indian', 'North Indian', 'North Indian', 'North Indian', 'North Indian',
+  'North Indian', 'South Indian', 'South Indian', 'South Indian', 'South Indian',
+  'South Indian', 'South Indian', 'North Indian', 'Biryani', 'Biryani',
+  'Biryani', 'Biryani', 'Biryani', 'North Indian', 'North Indian', 'Rolls',
+  'Rolls', 'Rolls', 'Burger', 'North Indian', 'Burger', 'Burger', 'Burger',
+  'Burger', 'Pizza', 'Pizza', 'Pizza', 'Pizza', 'Burger', 'Burger', 'Burger',
+  'Burger', 'Chinese', 'Chinese', 'Chinese', 'Chinese', 'Chinese', 'Chinese',
+  'Chinese', 'Chinese', 'Chinese', 'Chinese', 'Chinese', 'Chinese', 'Chinese',
+  'Healthy', 'Healthy', 'Healthy', 'Healthy', 'Healthy', 'Healthy', 'Healthy',
+  'Healthy', 'Healthy', 'Desserts', 'Desserts', 'Desserts', 'Desserts',
+  'Desserts', 'Desserts', 'Desserts', 'Desserts', 'Desserts', 'Cake',
+  'Cake', 'Cake', 'Cake', 'Coffee', 'Coffee', 'Coffee', 'Coffee', 'Coffee',
+  'Shakes', 'Shakes', 'Shakes', 'Shakes', 'Coffee', 'Coffee', 'Healthy', 'North Indian',
+]
+
+const generatedMenuItems = generatedDishNames.map((name, index) => {
+  const category = dishCategories[index] || 'North Indian'
+  const price = 89 + ((index * 37) % 190)
+  return {
+    id: 300 + index,
+    category,
+    name,
+    desc: `Fresh ${name.toLowerCase()} served hot and ready to enjoy`,
+    price: Math.round(price / 10) * 10,
+    image: baseMenuItems[index % baseMenuItems.length].image,
+    veg: index % 5 !== 1 && index % 7 !== 3,
+    popular: index % 9 === 0,
+  }
+})
+
+const menuItems = [
+  ...baseMenuItems.map(item => ({
+    ...item,
+    price: Math.max(79, Math.round((item.price * 0.72) / 10) * 10),
+  })),
+  ...generatedMenuItems,
 ]
 
 const demoOrders = [
@@ -460,7 +525,7 @@ function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, resta
       </section>
 
       <section className="content-section">
-        <div className="section-heading"><h2>{restaurants.length}+ restaurants delivering near {locationName}</h2></div>
+        <div className="section-heading"><h2>{restaurants.length}+ restaurants and 100+ dishes near {locationName}</h2></div>
         <div className="filter-row">
           <button className={filter === 'All' ? 'selected' : ''} onClick={() => setFilter('All')}>All <SlidersHorizontal size={15} /></button>
           <button className={filter === 'Fast Delivery' ? 'selected' : ''} onClick={() => setFilter('Fast Delivery')}>Fast Delivery</button>
@@ -620,20 +685,24 @@ function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section,
 }
 
 function RestaurantDetail({ restaurant, onBack, cart, addToCart, changeQty }) {
-  const restaurantMenu = menuItems.filter(item =>
+  const categoryMenu = menuItems.filter(item =>
     item.category === restaurant.category ||
-    (restaurant.category === 'Biryani' && item.category === 'Desserts') ||
-    (restaurant.category === 'North Indian' && item.category === 'Desserts') ||
-    (restaurant.category === 'South Indian' && item.category === 'Coffee') ||
-    (restaurant.category === 'Chinese' && item.category === 'Shakes') ||
-    (restaurant.category === 'Pizza' && item.category === 'Shakes')
+    (item.popular && (restaurant.category === 'Biryani' || restaurant.category === 'North Indian' || restaurant.category === 'Chinese'))
   )
-  const allRestaurantMenu = restaurantMenu.length ? restaurantMenu : menuItems.slice(0, 6)
+  const commonDishes = menuItems.filter(item =>
+    item.category === 'Desserts' ||
+    item.category === 'Coffee' ||
+    item.category === 'Shakes'
+  )
+  const allRestaurantMenu = [...new Map([
+    ...categoryMenu.slice(0, 10),
+    ...commonDishes.slice(0, 6),
+  ].map(item => [item.id, item])).values()]
   return (
     <section className="detail-page">
       <button className="back-button" onClick={onBack}><ArrowLeft size={18} /> Back</button>
       <div className="detail-header">
-        <div><h1>{restaurant.name}</h1><p>{restaurant.cuisine}</p><p><MapPin size={14} /> Near you · {restaurant.time}</p><div className="detail-rating"><span><Star size={14} fill="currentColor" /> {restaurant.rating}</span><span><Clock3 size={14} /> {restaurant.time}</span><span>₹300 for two</span></div></div>
+        <div><h1>{restaurant.name}</h1><p>{restaurant.cuisine}</p><p><MapPin size={14} /> Near you · {restaurant.time}</p><div className="detail-rating"><span><Star size={14} fill="currentColor" /> {restaurant.rating}</span><span><Clock3 size={14} /> {restaurant.time}</span><span>₹200 for two</span></div></div>
       </div>
       <div className="detail-offer"><BadgePercent size={20} /><div><b>{restaurant.offer}</b><span>Above ₹249</span></div></div>
       <div className="menu-heading"><h2>{restaurant.category} menu</h2><span>{allRestaurantMenu.length} items</span></div>
