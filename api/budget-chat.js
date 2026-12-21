@@ -35,7 +35,7 @@ ${JSON.stringify(context).slice(0, 18000)}`
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'llama-3.1-8b-instant',
+        model: 'openai/gpt-oss-20b',
         temperature: 0.55,
         max_tokens: 700,
         messages: [
