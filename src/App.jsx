@@ -772,14 +772,90 @@ function LocationModal({ location, onClose, onSelect }) {
   const [query, setQuery] = useState('')
   const [locationStatus, setLocationStatus] = useState('')
   const [pinnedLocation, setPinnedLocation] = useState(null)
+  const [pinnedPlace, setPinnedPlace] = useState(null)
+  const [remoteLocations, setRemoteLocations] = useState([])
+  const [isSearching, setIsSearching] = useState(false)
+  const [isResolvingPin, setIsResolvingPin] = useState(false)
   const mapContainerRef = useRef(null)
   const mapRef = useRef(null)
   const markerRef = useRef(null)
   const normalizedQuery = query.trim().toLowerCase()
-  const locations = locationOptions.filter(item =>
+  const staticLocations = locationOptions.filter(item =>
     item.main.toLowerCase().includes(normalizedQuery) ||
     item.detail.toLowerCase().includes(normalizedQuery)
   )
+  const locations = [...staticLocations, ...remoteLocations].filter((item, index, list) =>
+    list.findIndex(other =>
+      other.main.toLowerCase() === item.main.toLowerCase() &&
+      other.detail.toLowerCase() === item.detail.toLowerCase()
+    ) === index
+  )
+
+  const formatRemoteLocation = (place) => {
+    const address = place.address || {}
+    const main = address.neighbourhood ||
+      address.suburb ||
+      address.hamlet ||
+      address.village ||
+      address.town ||
+      address.city ||
+      address.district ||
+      address.state_district ||
+      address.county ||
+      place.name ||
+      place.display_name?.split(',')[0] ||
+      'Selected location'
+    const detailParts = [
+      address.city && address.city !== main ? address.city : '',
+      address.state || '',
+      address.country || 'India',
+    ].filter(Boolean)
+    return {
+      main,
+      detail: [...new Set(detailParts)].join(', '),
+      lat: Number(place.lat),
+      lng: Number(place.lon),
+    }
+  }
+
+  useEffect(() => {
+    if (query.trim().length < 2) {
+      setRemoteLocations([])
+      setIsSearching(false)
+      return
+    }
+
+    const controller = new AbortController()
+    const timer = window.setTimeout(async () => {
+      setIsSearching(true)
+      try {
+        const params = new URLSearchParams({
+          q: `${query.trim()}, India`,
+          format: 'json',
+          addressdetails: '1',
+          countrycodes: 'in',
+          limit: '12',
+          'accept-language': 'en',
+        })
+        const response = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, {
+          signal: controller.signal,
+          headers: { Accept: 'application/json' },
+        })
+        if (!response.ok) throw new Error('Location search unavailable')
+        const places = await response.json()
+        setRemoteLocations(places.map(formatRemoteLocation))
+      } catch (error) {
+        if (error.name !== 'AbortError') setRemoteLocations([])
+      } finally {
+        if (!controller.signal.aborted) setIsSearching(false)
+      }
+    }, 350)
+
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [query])
 
   useEffect(() => {
     const leafletCssId = 'leaflet-map-css'
@@ -813,7 +889,18 @@ function LocationModal({ location, onClose, onSelect }) {
           markerRef.current = window.L.marker(event.latlng).addTo(map)
         }
         setPinnedLocation({ lat, lng })
-        setLocationStatus(`Pinned location: ${lat.toFixed(5)}, ${lng.toFixed(5)}`)
+        setPinnedPlace(null)
+        setLocationStatus(`Resolving pinned location: ${lat.toFixed(5)}, ${lng.toFixed(5)}...`)
+        setIsResolvingPin(true)
+        fetch(`https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&lat=${lat}&lon=${lng}&accept-language=en`)
+          .then(response => response.ok ? response.json() : Promise.reject(new Error('Reverse geocoding unavailable')))
+          .then(place => {
+            const formatted = formatRemoteLocation(place)
+            setPinnedPlace(formatted)
+            setLocationStatus(`${formatted.main}, ${formatted.detail}`)
+          })
+          .catch(() => setLocationStatus(`Pinned location: ${lat.toFixed(5)}, ${lng.toFixed(5)} — confirm to use exact coordinates`))
+          .finally(() => setIsResolvingPin(false))
       })
       mapRef.current = map
     }
@@ -838,6 +925,11 @@ function LocationModal({ location, onClose, onSelect }) {
 
   const confirmPinnedLocation = () => {
     if (!pinnedLocation) return
+    if (pinnedPlace) {
+      onSelect(pinnedPlace)
+      return
+    }
+
     const earthRadius = 6371
     const toRadians = value => value * Math.PI / 180
     const nearest = [...locationOptions].sort((a, b) => {
@@ -874,12 +966,12 @@ function LocationModal({ location, onClose, onSelect }) {
         <div className="manual-map-section">
           <div className="manual-map-heading">
             <span><b>Choose on map</b><small>Tap anywhere to place the delivery pin</small></span>
-            {pinnedLocation && <button onClick={confirmPinnedLocation}>Confirm pin</button>}
+            {pinnedLocation && <button onClick={confirmPinnedLocation} disabled={isResolvingPin}>{isResolvingPin ? 'Finding...' : 'Confirm pin'}</button>}
           </div>
           <div ref={mapContainerRef} className="manual-location-map" aria-label="Interactive map for choosing a delivery location"></div>
           {locationStatus && <p className="location-status">{locationStatus}</p>}
         </div>
-        <div className="location-section-label">{query ? `${locations.length} locations found` : 'Locations across India'}</div>
+        <div className="location-section-label">{query ? (isSearching ? 'Searching India...' : `${locations.length} locations found`) : 'Locations across India'}</div>
         <div className="location-list">
           {locations.length === 0 && (
             <p className="location-empty">No matching location found. Try searching by city or state.</p>
