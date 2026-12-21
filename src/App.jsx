@@ -163,7 +163,13 @@ function createLocalRestaurants(locationName) {
   return localRestaurantNames.map((name, index) => {
     const rating = (3.9 + ((index * 7 + locationName.length) % 8) / 10).toFixed(1)
     const timeLow = 20 + (index % 5) * 5
-    const categoryMap = ['Biryani', 'Pizza', 'Burger', 'South Indian', 'Chinese', 'North Indian', 'Healthy', 'Biryani', 'Burger', 'Rolls', 'Coffee', 'Desserts', 'Rolls', 'Chinese', 'North Indian', 'Healthy']
+    const categoryMap = [
+      'Biryani', 'Pizza', 'Burger', 'South Indian', 'Chinese', 'North Indian', 'Healthy',
+      'Biryani', 'Burger', 'Rolls', 'Coffee', 'Desserts', 'Rolls', 'Chinese', 'North Indian',
+      'Healthy', 'North Indian', 'Pizza', 'Burger', 'South Indian', 'Biryani', 'North Indian',
+      'Chinese', 'North Indian', 'Pizza', 'Shakes', 'Chinese', 'Cake', 'North Indian', 'Coffee',
+      'Coffee', 'Desserts'
+    ]
     return {
       id: 1000 + locationName.length * 100 + index,
       name: index < 8 ? name : `${name} · ${locationName}`,
@@ -181,9 +187,30 @@ function createLocalRestaurants(locationName) {
 }
 
 const menuItems = [
-  { id: 101, name: 'Classic Chicken Biryani', desc: 'Fragrant basmati rice with tender chicken and signature spices', price: 299, image: 'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?auto=format&fit=crop&w=300&q=80', veg: false, popular: true },
-  { id: 102, name: 'Paneer Butter Masala', desc: 'Soft paneer cubes in rich tomato and cashew gravy', price: 249, image: 'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=300&q=80', veg: true, popular: true },
-  { id: 103, name: 'Masala Dosa', desc: 'Crispy dosa stuffed with spiced potato, served with chutney', price: 159, image: 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=300&q=80', veg: true },
+  { id: 101, category: 'Biryani', name: 'Classic Chicken Biryani', desc: 'Fragrant basmati rice with tender chicken and signature spices', price: 299, image: 'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?auto=format&fit=crop&w=300&q=80', veg: false, popular: true },
+  { id: 102, category: 'North Indian', name: 'Paneer Butter Masala', desc: 'Soft paneer cubes in rich tomato and cashew gravy', price: 249, image: 'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=300&q=80', veg: true, popular: true },
+  { id: 103, category: 'South Indian', name: 'Masala Dosa', desc: 'Crispy dosa stuffed with spiced potato, served with chutney', price: 159, image: 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=300&q=80', veg: true, popular: true },
+  { id: 104, category: 'Pizza', name: 'Farmhouse Pizza', desc: 'Paneer, onion, capsicum, tomato and olives', price: 349, image: 'https://images.unsplash.com/photo-1574071318508-1cdbab80d002?auto=format&fit=crop&w=300&q=80', veg: true, popular: true },
+  { id: 105, category: 'Pizza', name: 'Pepperoni Pizza', desc: 'Loaded with pepperoni, mozzarella and herbs', price: 399, image: 'https://images.unsplash.com/photo-1628840042765-356cda07504e?auto=format&fit=crop&w=300&q=80', veg: false },
+  { id: 106, category: 'Burger', name: 'Classic Veg Burger', desc: 'Crispy vegetable patty with fresh vegetables', price: 199, image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=300&q=80', veg: true, popular: true },
+  { id: 107, category: 'Burger', name: 'Chicken Smash Burger', desc: 'Juicy chicken patty with cheese and barbecue sauce', price: 299, image: 'https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=300&q=80', veg: false },
+  { id: 108, category: 'Chinese', name: 'Schezwan Noodles', desc: 'Hakka noodles tossed in spicy schezwan sauce', price: 229, image: 'https://images.unsplash.com/photo-1585032226651-759b368d7246?auto=format&fit=crop&w=300&q=80', veg: true },
+  { id: 109, category: 'Chinese', name: 'Chicken Fried Rice', desc: 'Wok-tossed rice with chicken and vegetables', price: 279, image: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=300&q=80', veg: false, popular: true },
+  { id: 110, category: 'South Indian', name: 'Idli Sambar', desc: 'Steamed idlis served with sambar and chutney', price: 129, image: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=300&q=80', veg: true },
+  { id: 111, category: 'South Indian', name: 'Vada Sambar', desc: 'Crispy medu vada with sambar and coconut chutney', price: 149, image: 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=300&q=80', veg: true },
+  { id: 112, category: 'North Indian', name: 'Dal Makhani', desc: 'Slow-cooked black lentils finished with butter', price: 219, image: 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=300&q=80', veg: true },
+  { id: 113, category: 'North Indian', name: 'Butter Chicken', desc: 'Tender chicken in creamy tomato gravy', price: 329, image: 'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=300&q=80', veg: false, popular: true },
+  { id: 114, category: 'Rolls', name: 'Paneer Kathi Roll', desc: 'Spiced paneer, onion and sauce in a soft wrap', price: 189, image: 'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?auto=format&fit=crop&w=300&q=80', veg: true },
+  { id: 115, category: 'Rolls', name: 'Chicken Kathi Roll', desc: 'Tender chicken with peppers and mint chutney', price: 229, image: 'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?auto=format&fit=crop&w=300&q=80', veg: false },
+  { id: 116, category: 'Healthy', name: 'Grilled Paneer Bowl', desc: 'Grilled paneer, grains and fresh vegetables', price: 269, image: 'https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=300&q=80', veg: true, popular: true },
+  { id: 117, category: 'Healthy', name: 'Protein Salad Bowl', desc: 'Beans, vegetables, greens and citrus dressing', price: 239, image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=300&q=80', veg: true },
+  { id: 118, category: 'Desserts', name: 'Chocolate Brownie', desc: 'Warm chocolate brownie with chocolate sauce', price: 179, image: 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=300&q=80', veg: true, popular: true },
+  { id: 119, category: 'Desserts', name: 'Gulab Jamun', desc: 'Traditional soft dumplings in cardamom syrup', price: 129, image: 'https://images.unsplash.com/photo-1666190094763-3b0b1f28cf3d?auto=format&fit=crop&w=300&q=80', veg: true },
+  { id: 120, category: 'Cake', name: 'Red Velvet Pastry', desc: 'Creamy red velvet sponge pastry', price: 149, image: 'https://images.unsplash.com/photo-1586788680434-30d324b2d46f?auto=format&fit=crop&w=300&q=80', veg: true },
+  { id: 121, category: 'Cake', name: 'Chocolate Truffle Cake', desc: 'Rich chocolate cake with truffle frosting', price: 199, image: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=300&q=80', veg: true },
+  { id: 122, category: 'Coffee', name: 'Cappuccino', desc: 'Fresh espresso with steamed milk foam', price: 149, image: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=300&q=80', veg: true },
+  { id: 123, category: 'Shakes', name: 'Chocolate Shake', desc: 'Creamy chocolate shake topped with cocoa', price: 179, image: 'https://images.unsplash.com/photo-1579954115563-e72bf138fc8d?auto=format&fit=crop&w=300&q=80', veg: true },
+  { id: 124, category: 'Shakes', name: 'Mango Shake', desc: 'Fresh mango shake blended with chilled milk', price: 169, image: 'https://images.unsplash.com/photo-1623065422902-30a2d299bbe4?auto=format&fit=crop&w=300&q=80', veg: true },
 ]
 
 const demoOrders = [
@@ -262,7 +289,15 @@ function App() {
 
   const filteredRestaurants = useMemo(() => {
     return locationRestaurants.filter(r => {
-      const matchesSearch = r.name.toLowerCase().includes(search.toLowerCase()) || r.cuisine.toLowerCase().includes(search.toLowerCase())
+      const query = search.toLowerCase()
+      const restaurantMatches = r.name.toLowerCase().includes(query) ||
+        r.cuisine.toLowerCase().includes(query) ||
+        r.category.toLowerCase().includes(query)
+      const dishMatches = menuItems.some(item =>
+        item.category === r.category &&
+        (item.name.toLowerCase().includes(query) || item.category.toLowerCase().includes(query))
+      )
+      const matchesSearch = restaurantMatches || dishMatches
       const matchesFilter = filter === 'All' || (filter === 'Pure Veg' ? r.veg : true)
       return matchesSearch && matchesFilter
     })
@@ -585,6 +620,15 @@ function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section,
 }
 
 function RestaurantDetail({ restaurant, onBack, cart, addToCart, changeQty }) {
+  const restaurantMenu = menuItems.filter(item =>
+    item.category === restaurant.category ||
+    (restaurant.category === 'Biryani' && item.category === 'Desserts') ||
+    (restaurant.category === 'North Indian' && item.category === 'Desserts') ||
+    (restaurant.category === 'South Indian' && item.category === 'Coffee') ||
+    (restaurant.category === 'Chinese' && item.category === 'Shakes') ||
+    (restaurant.category === 'Pizza' && item.category === 'Shakes')
+  )
+  const allRestaurantMenu = restaurantMenu.length ? restaurantMenu : menuItems.slice(0, 6)
   return (
     <section className="detail-page">
       <button className="back-button" onClick={onBack}><ArrowLeft size={18} /> Back</button>
@@ -592,9 +636,9 @@ function RestaurantDetail({ restaurant, onBack, cart, addToCart, changeQty }) {
         <div><h1>{restaurant.name}</h1><p>{restaurant.cuisine}</p><p><MapPin size={14} /> Near you · {restaurant.time}</p><div className="detail-rating"><span><Star size={14} fill="currentColor" /> {restaurant.rating}</span><span><Clock3 size={14} /> {restaurant.time}</span><span>₹300 for two</span></div></div>
       </div>
       <div className="detail-offer"><BadgePercent size={20} /><div><b>{restaurant.offer}</b><span>Above ₹249</span></div></div>
-      <div className="menu-heading"><h2>Recommended</h2><span>{menuItems.length} items</span></div>
+      <div className="menu-heading"><h2>{restaurant.category} menu</h2><span>{allRestaurantMenu.length} items</span></div>
       <div className="menu-list">
-        {menuItems.map(item => {
+        {allRestaurantMenu.map(item => {
           const inCart = cart.find(i => i.id === item.id)
           return (
             <article className="menu-item" key={item.id}>
