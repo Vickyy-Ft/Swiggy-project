@@ -102,18 +102,22 @@ main { min-height: calc(100vh - 80px); }
 .recommendation-row button { border: 1px solid #e0e0e0; background: white; border-radius: 18px; height: 34px; padding: 0 12px; color: #686b78; white-space: nowrap; }
 .recommendation-row button.selected { background: #fff3e7; border-color: #fc8019; color: #c95f10; }
 .page-container { min-height: calc(100vh - 80px); border: 0; }
-.search-box { height: 54px; border: 1px solid #dcdcdc; border-radius: 8px; display: flex; align-items: center; padding: 0 16px; max-width: 820px; margin: 0 auto 18px; }
+.search-box { height: 64px; border: 1.5px solid #dcdcdc; border-radius: 10px; display: flex; align-items: center; padding: 0 18px; max-width: 1100px; width: 100%; margin: 0 auto 18px; background: #fafafa; }
+.search-box:focus-within { border-color: #fc8019; box-shadow: 0 0 0 3px rgba(252,128,25,.10); background: white; }
+.search-box input { font-size: 18px; }
 .search-box input { flex: 1; height: 100%; border: 0; outline: 0; padding: 0 12px; }
 .search-box button { border: 0; background: none; color: #686b78; }
 .search-filters { justify-content: center; }
 .page-title { margin: 18px 0 24px; }
 .empty-state { text-align: center; color: #686b78; padding: 100px 20px; }
 .empty-state h3 { color: #3d4152; margin-bottom: 4px; }
-.offer-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
-.offer-card { border: 1px solid #f0d1b5; background: linear-gradient(135deg, #fff 60%, #fff5ed); text-align: left; border-radius: 12px; padding: 24px; }
-.offer-card > span { color: #fc8019; font-size: 11px; font-weight: 800; }
-.offer-card h3 { font-size: 20px; margin: 8px 0; }
-.offer-card p { color: #686b78; }
+.offer-grid { display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: 18px; }
+.offer-card { min-height: 175px; border: 1.5px solid #f0d1b5; background: linear-gradient(135deg, #fff 60%, #fff5ed); text-align: left; border-radius: 14px; padding: 28px; transition: transform .2s, border-color .2s; }
+.offer-card:hover { transform: translateY(-3px); border-color: #fc8019; }
+.offer-card > span { color: #fc8019; font-size: 13px; font-weight: 800; letter-spacing: 1px; }
+.offer-card h3 { font-size: 24px; margin: 12px 0 8px; }
+.offer-card p { color: #686b78; font-size: 14px; }
+.offer-code { display: inline-block; color: #c95f10; background: #fff3e7; border-radius: 6px; padding: 7px 9px; margin-top: 8px; font-size: 13px; }
 .account-page { max-width: 1000px; margin: 35px auto; }
 .account-hero { height: 260px; border-radius: 16px; background: #fc8019; color: white; display: flex; align-items: center; justify-content: space-around; overflow: hidden; }
 .account-hero span { font-size: 12px; letter-spacing: 2px; font-weight: 800; }
@@ -262,11 +266,26 @@ main { min-height: calc(100vh - 80px); }
 .manual-map-heading button { border: 0; border-radius: 7px; background: #fc8019; color: white; font-weight: 800; padding: 8px 12px; }
 .manual-location-map { height: 290px; width: 100%; border-radius: 10px; overflow: hidden; border: 1px solid #ddd; background: #e8edf2; }
 .otp-input { width: 100%; height: 48px; border: 0; outline: 0; }
-.checkout-modal { width: 460px; max-width: calc(100% - 30px); height: 620px; max-height: calc(100vh - 30px); overflow-y: auto; background: white; margin: auto; border-radius: 12px; padding: 28px; position: relative; }
+.checkout-modal { width: 580px; max-width: calc(100% - 30px); height: 760px; max-height: calc(100vh - 30px); overflow-y: auto; background: white; margin: auto; border-radius: 12px; padding: 28px; position: relative; }
 .checkout-modal h2 { margin: 0 0 20px; }
-.checkout-section { border: 1px solid #eee; border-radius: 10px; padding: 16px; margin-bottom: 14px; }
+.checkout-section { border: 1px solid #eee; border-radius: 10px; padding: 18px; margin-bottom: 14px; }
 .checkout-section h3 { margin: 0 0 10px; }.checkout-section p { display: flex; align-items: center; gap: 8px; color: #686b78; }.checkout-section > button:not(.payment-option) { border: 0; background: none; color: #fc8019; padding: 0; font-weight: 700; }
 .payment-option { width: 100%; height: 48px; border: 1px solid #eee; background: white; border-radius: 8px; margin-top: 8px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; }.payment-option.selected { border-color: #60b246; color: #60b246; }
+.coupon-input-row { height: 52px; border: 1.5px solid #ddd; border-radius: 8px; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 12px; color: #686b78; }
+.coupon-input-row:focus-within { border-color: #fc8019; }
+.coupon-input-row input { flex: 1; height: 100%; border: 0; outline: 0; font-size: 15px; text-transform: uppercase; }
+.coupon-input-row button { height: 36px; border: 0; border-radius: 6px; background: #fc8019; color: white; font-weight: 800; padding: 0 14px; }
+.coupon-status { color: #d64545; font-size: 13px; margin: 8px 2px 4px; }
+.coupon-status.success { color: #3e8e32; }
+.available-coupons { display: grid; gap: 8px; margin-top: 10px; }
+.available-coupons button { min-height: 68px; width: 100%; border: 1px solid #eee; background: white; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; text-align: left; }
+.available-coupons button.selected { border: 1.5px solid #60b246; background: #f7fff4; }
+.available-coupons button > span:first-child { display: flex; flex-direction: column; }
+.available-coupons b { color: #fc8019; font-size: 12px; }
+.available-coupons strong { color: #3d4152; font-size: 15px; margin: 3px 0; }
+.available-coupons small { color: #686b78; }
+.available-coupons button > span:last-child { color: #fc8019; font-weight: 800; white-space: nowrap; }
+.coupon-savings { display: flex; justify-content: space-between; color: #3e8e32; padding: 10px 4px 0; font-weight: 700; }
 .checkout-total { display: flex; justify-content: space-between; font-size: 18px; padding: 16px 4px; }.place-order { width: 100%; height: 48px; border: 0; border-radius: 7px; background: #60b246; color: white; font-weight: 800; }
 .order-modal { width: 420px; max-width: calc(100% - 30px); height: 430px; background: white; margin: auto; border-radius: 12px; padding: 45px 40px; text-align: center; }.order-check { width: 70px; height: 70px; border-radius: 50%; background: #60b246; color: white; display: grid; place-items: center; font-size: 38px; margin: auto; }.order-modal h2 { margin: 18px 0 4px; }.order-modal p { color: #686b78; }.order-progress { display: grid; grid-template-columns: repeat(3, 1fr); height: 5px; background: #eee; border-radius: 5px; margin: 35px 0 8px; }.order-progress span.done { background: #60b246; border-radius: 5px; }.progress-labels { display: flex; justify-content: space-between; color: #686b78; font-size: 11px; margin-bottom: 28px; }.progress-labels b { color: #60b246; }
 

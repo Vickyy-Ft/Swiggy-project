@@ -330,16 +330,17 @@ function App() {
       {loginOpen && <LoginModal onClose={() => setLoginOpen(false)} onDemo={() => { window.localStorage.setItem('swiggy-demo-user', 'Demo'); setDemoUser('Demo'); setLoginOpen(false); navigate('account') }} />}
       {locationOpen && <LocationModal location={location} onClose={() => { setLocationOpen(false); setReturnToAddressEditor(false) }} onSelect={updateSelectedLocation} />}
       {addressEditOpen && <AddressModal address={savedAddress} onClose={() => setAddressEditOpen(false)} onSave={(next) => { setSavedAddress(next); setLocation({ main: next.main, detail: next.detail, lat: next.lat, lng: next.lng }); setAddressEditOpen(false) }} onChooseLocation={() => { setAddressEditOpen(false); setReturnToAddressEditor(true); setLocationOpen(true) }} />}
-      {checkoutOpen && <CheckoutModal total={cartTotal} location={location} address={savedAddress} onClose={() => setCheckoutOpen(false)} onPlace={(payment) => {
+      {checkoutOpen && <CheckoutModal total={cartTotal} location={location} address={savedAddress} onClose={() => setCheckoutOpen(false)} onPlace={(payment, coupon, discount) => {
         const now = new Date()
         const newOrder = {
           id: `SWG${String(Date.now()).slice(-5)}`,
           date: `Today, ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
           restaurant: cart[0]?.name || 'Swiggy Order',
           items: cart.map(item => `${item.qty} × ${item.name}`),
-          total: cartTotal + 49,
+          total: Math.max(cartTotal + 49 - discount, 0),
           status: 'Preparing',
           payment,
+          coupon,
           address: `${savedAddress.line}, ${savedAddress.main}, ${savedAddress.detail}`,
         }
         const nextOrders = [newOrder, ...orders]
@@ -479,9 +480,14 @@ function OffersPage({ onOpen, liked, toggleLike, restaurants }) {
     <section className="page-container">
       <h2 className="page-title">Offers for you</h2>
       <div className="offer-grid">
-        {['60% OFF up to ₹120', 'Flat ₹125 OFF', 'Free delivery', 'Buy 1 Get 1'].map((offer, i) => (
-          <button className="offer-card" key={offer} onClick={() => onOpen(restaurants[i])}>
-            <span>EXCLUSIVE</span><h3>{offer}</h3><p>Use code: <b>{i === 0 ? 'SWIGGY60' : i === 1 ? 'FLAT125' : i === 2 ? 'FREEDEL' : 'BOGO'}</b></p>
+        {[
+          { title: '60% OFF up to ₹120', code: 'SWIGGY60', detail: 'Valid on orders above ₹249' },
+          { title: 'Flat ₹125 OFF', code: 'FLAT125', detail: 'Valid on orders above ₹499' },
+          { title: 'Free delivery', code: 'FREEDEL', detail: 'Save ₹49 on delivery fee' },
+          { title: 'Buy 1 Get 1', code: 'BOGO', detail: 'Valid on selected restaurants' },
+        ].map((offer, i) => (
+          <button className="offer-card" key={offer.code} onClick={() => onOpen(restaurants[i])}>
+            <span>EXCLUSIVE</span><h3>{offer.title}</h3><p>{offer.detail}</p><b className="offer-code">Use code: {offer.code}</b>
           </button>
         ))}
       </div>
@@ -844,8 +850,59 @@ function LocationModal({ location, onClose, onSelect }) {
 
 function CheckoutModal({ total, location, address, onClose, onPlace }) {
   const [payment, setPayment] = useState('Cash')
+  const [couponInput, setCouponInput] = useState('')
+  const [coupon, setCoupon] = useState('')
+  const [couponStatus, setCouponStatus] = useState('')
+  const availableCoupons = [
+    { code: 'SWIGGY60', title: '60% OFF up to ₹120', detail: 'On orders above ₹249', min: 249, discount: Math.min(total * 0.6, 120) },
+    { code: 'FLAT125', title: 'Flat ₹125 OFF', detail: 'On orders above ₹499', min: 499, discount: 125 },
+    { code: 'FREEDEL', title: 'Free delivery', detail: 'Save ₹49 on delivery', min: 0, discount: 49 },
+    { code: 'BOGO', title: 'Buy 1 Get 1', detail: 'On selected meals', min: 299, discount: Math.min(total * 0.5, 150) },
+  ]
+  const selectedCoupon = availableCoupons.find(item => item.code === coupon)
+  const discount = selectedCoupon && total >= selectedCoupon.min ? selectedCoupon.discount : 0
+  const applyCoupon = (code) => {
+    const match = availableCoupons.find(item => item.code === code.toUpperCase())
+    if (!match) {
+      setCouponStatus('Invalid coupon code')
+      setCoupon('')
+      return
+    }
+    if (total < match.min) {
+      setCouponStatus(`Add items worth ₹${match.min - total} more`)
+      setCoupon('')
+      return
+    }
+    setCoupon(match.code)
+    setCouponInput(match.code)
+    setCouponStatus(`${match.code} applied - you save ₹${Math.round(match.discount)}`)
+  }
+  const payable = Math.max(total + 49 - discount, 0)
   return (
-    <div className="overlay" onMouseDown={onClose}><div className="checkout-modal" onMouseDown={e => e.stopPropagation()}><button className="modal-close" onClick={onClose}><X size={20} /></button><h2>Checkout</h2><div className="checkout-section"><h3>Delivery address</h3><p><MapPin size={16} /> {address?.line}, {address?.main}, {address?.detail}</p><button onClick={() => document.querySelector('.location')?.click()}>Change</button></div><div className="checkout-section"><h3>Payment</h3>{['Cash', 'UPI', 'Card'].map(method => <button key={method} className={`payment-option ${payment === method ? 'selected' : ''}`} onClick={() => setPayment(method)}><span>{method}</span>{payment === method && <b>✓</b>}</button>)}</div><div className="checkout-total"><span>Amount payable</span><b>₹{total + 49}</b></div><button className="place-order" onClick={() => onPlace(payment)}>Place Order</button></div></div>
+    <div className="overlay" onMouseDown={onClose}>
+      <div className="checkout-modal" onMouseDown={event => event.stopPropagation()}>
+        <button className="modal-close" onClick={onClose}><X size={20} /></button>
+        <h2>Checkout</h2>
+        <div className="checkout-section"><h3>Delivery address</h3><p><MapPin size={16} /> {address?.line}, {address?.main}, {address?.detail}</p><button onClick={() => document.querySelector('.location')?.click()}>Change</button></div>
+        <div className="checkout-section coupon-section">
+          <h3>Apply coupon</h3>
+          <div className="coupon-input-row"><BadgePercent size={20} /><input value={couponInput} onChange={event => setCouponInput(event.target.value.toUpperCase())} placeholder="Enter coupon code" /><button onClick={() => applyCoupon(couponInput)}>Apply</button></div>
+          {couponStatus && <p className={`coupon-status ${coupon ? 'success' : ''}`}>{couponStatus}</p>}
+          <div className="available-coupons">
+            {availableCoupons.map(item => (
+              <button key={item.code} className={coupon === item.code ? 'selected' : ''} onClick={() => applyCoupon(item.code)}>
+                <span><b>{item.code}</b><strong>{item.title}</strong><small>{item.detail}</small></span>
+                <span>{coupon === item.code ? 'Applied ✓' : 'Apply'}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="checkout-section"><h3>Payment</h3>{['Cash', 'UPI', 'Card'].map(method => <button key={method} className={`payment-option ${payment === method ? 'selected' : ''}`} onClick={() => setPayment(method)}><span>{method}</span>{payment === method && <b>✓</b>}</button>)}</div>
+        {discount > 0 && <div className="coupon-savings"><span>Coupon discount</span><b>-₹{Math.round(discount)}</b></div>}
+        <div className="checkout-total"><span>Amount payable</span><b>₹{Math.round(payable)}</b></div>
+        <button className="place-order" onClick={() => onPlace(payment, coupon, discount)}>Place Order</button>
+      </div>
+    </div>
   )
 }
 
