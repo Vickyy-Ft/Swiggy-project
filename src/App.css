@@ -297,11 +297,13 @@ main { min-height: calc(100vh - 80px); }
 .coupon-input-row:focus-within { border-color: #fc8019; }
 .coupon-input-row input { flex: 1; height: 100%; border: 0; outline: 0; font-size: 15px; text-transform: uppercase; }
 .coupon-input-row button { height: 36px; border: 0; border-radius: 6px; background: #fc8019; color: white; font-weight: 800; padding: 0 14px; }
+.coupon-input-row button:disabled { background: #d4d4d4; cursor: not-allowed; }
 .coupon-status { color: #d64545; font-size: 13px; margin: 8px 2px 4px; }
 .coupon-status.success { color: #3e8e32; }
 .available-coupons { display: grid; gap: 8px; margin-top: 10px; }
 .available-coupons button { min-height: 68px; width: 100%; border: 1px solid #eee; background: white; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; text-align: left; }
 .available-coupons button.selected { border: 1.5px solid #60b246; background: #f7fff4; }
+.available-coupons button.unavailable { opacity: .62; cursor: not-allowed; background: #f8f8f8; }
 .available-coupons button > span:first-child { display: flex; flex-direction: column; }
 .available-coupons b { color: #fc8019; font-size: 12px; }
 .available-coupons strong { color: #3d4152; font-size: 15px; margin: 3px 0; }

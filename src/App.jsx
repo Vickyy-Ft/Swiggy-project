@@ -1161,21 +1161,29 @@ function CheckoutModal({ total, location, address, onClose, onPlace }) {
         <div className="checkout-section"><h3>Delivery address</h3><p><MapPin size={16} /> {address?.line}, {address?.main}, {address?.detail}</p><button onClick={() => document.querySelector('.location')?.click()}>Change</button></div>
         <div className="checkout-section coupon-section">
           <h3>Apply coupon</h3>
-          <div className="coupon-input-row"><BadgePercent size={20} /><input value={couponInput} onChange={event => setCouponInput(event.target.value.toUpperCase())} placeholder="Enter coupon code" /><button onClick={() => applyCoupon(couponInput)}>Apply</button></div>
+          <div className="coupon-input-row"><BadgePercent size={20} /><input value={couponInput} onChange={event => setCouponInput(event.target.value.toUpperCase())} placeholder="Enter coupon code" /><button disabled={!couponInput.trim()} onClick={() => applyCoupon(couponInput)}>Apply</button></div>
           {couponStatus && <p className={`coupon-status ${coupon ? 'success' : ''}`}>{couponStatus}</p>}
           <div className="available-coupons">
             {availableCoupons.map(item => (
+              (() => {
+                const eligible = total >= item.min
+                const remaining = Math.max(item.min - total, 0)
+                return (
               <button
                 key={item.code}
-                className={couponInput === item.code ? 'selected' : ''}
+                className={`${couponInput === item.code ? 'selected' : ''} ${eligible ? '' : 'unavailable'}`}
+                disabled={!eligible}
                 onClick={() => {
+                  if (!eligible) return
                   setCouponInput(item.code)
                   setCouponStatus(`${item.code} selected - tap Apply`)
                 }}
               >
                 <span><b>{item.code}</b><strong>{item.title}</strong><small>{item.detail}</small></span>
-                <span>{coupon === item.code ? 'Applied ✓' : couponInput === item.code ? 'Selected' : 'Apply'}</span>
+                <span>{coupon === item.code ? 'Applied ✓' : eligible ? (couponInput === item.code ? 'Selected' : 'Apply') : `Add ₹${remaining} more`}</span>
               </button>
+                )
+              })()
             ))}
           </div>
         </div>
