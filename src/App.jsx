@@ -1136,7 +1136,8 @@ function CheckoutModal({ total, location, address, onClose, onPlace }) {
   const selectedCoupon = availableCoupons.find(item => item.code === coupon)
   const discount = selectedCoupon && total >= selectedCoupon.min ? selectedCoupon.discount : 0
   const applyCoupon = (code) => {
-    const match = availableCoupons.find(item => item.code === code.toUpperCase())
+    const normalizedCode = code.trim().toUpperCase()
+    const match = availableCoupons.find(item => item.code === normalizedCode)
     if (!match) {
       setCouponStatus('Invalid coupon code')
       setCoupon('')
@@ -1164,9 +1165,16 @@ function CheckoutModal({ total, location, address, onClose, onPlace }) {
           {couponStatus && <p className={`coupon-status ${coupon ? 'success' : ''}`}>{couponStatus}</p>}
           <div className="available-coupons">
             {availableCoupons.map(item => (
-              <button key={item.code} className={coupon === item.code ? 'selected' : ''} onClick={() => applyCoupon(item.code)}>
+              <button
+                key={item.code}
+                className={couponInput === item.code ? 'selected' : ''}
+                onClick={() => {
+                  setCouponInput(item.code)
+                  setCouponStatus(`${item.code} selected - tap Apply`)
+                }}
+              >
                 <span><b>{item.code}</b><strong>{item.title}</strong><small>{item.detail}</small></span>
-                <span>{coupon === item.code ? 'Applied ✓' : 'Apply'}</span>
+                <span>{coupon === item.code ? 'Applied ✓' : couponInput === item.code ? 'Selected' : 'Apply'}</span>
               </button>
             ))}
           </div>
