@@ -455,7 +455,7 @@ function App() {
         setCart([])
         setCheckoutOpen(false)
       }} />}
-      {orderPlaced && <OrderModal onClose={() => setOrderPlaced(false)} />}
+      {orderPlaced && <OrderModal onClose={() => setOrderPlaced(false)} onTrack={() => { setOrderPlaced(false); setAccountSection('Orders'); navigate('account') }} />}
     </div>
   )
 }
@@ -604,11 +604,32 @@ function OffersPage({ onOpen, liked, toggleLike, restaurants }) {
 
 function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section, setSection, onOpen, orders, address, onEditAddress }) {
   const [selectedOrder, setSelectedOrder] = useState(null)
+  const [trackingStage, setTrackingStage] = useState(1)
+  const [etaMinutes, setEtaMinutes] = useState(24)
+  const latestOrder = orders[0]
+
+  useEffect(() => {
+    if (section !== 'Tracking') return
+    setTrackingStage(1)
+    setEtaMinutes(24)
+    const stageTimer = window.setInterval(() => {
+      setTrackingStage(current => Math.min(current + 1, 4))
+    }, 12000)
+    const etaTimer = window.setInterval(() => {
+      setEtaMinutes(current => Math.max(current - 1, 1))
+    }, 30000)
+    return () => {
+      window.clearInterval(stageTimer)
+      window.clearInterval(etaTimer)
+    }
+  }, [section])
+
   return (
     <section className="account-page">
       <div className="account-hero"><div><span>{demoUser ? 'WELCOME BACK' : 'WELCOME TO SWIGGY'}</span><h2>{demoUser ? `Hello, ${demoUser}!` : 'Sign in to your account'}</h2><p>{demoUser ? 'Manage orders, addresses and favourites' : 'Use quick demo access or sign in'}</p><button onClick={demoUser ? onLogout : onLogin}>{demoUser ? 'Log out' : 'Sign In'}</button></div><Utensils size={150} /></div>
       <div className="account-options">
         <button onClick={() => setSection(section === 'Orders' ? '' : 'Orders')}><ShoppingBag /><span><b>Orders</b><small>View your order history</small></span><b>›</b></button>
+        <button onClick={() => setSection(section === 'Tracking' ? '' : 'Tracking')}><Navigation /><span><b>Track order</b><small>{latestOrder ? `Order #${latestOrder.id}` : 'No active orders'}</small></span><b>›</b></button>
         <button onClick={() => setSection(section === 'Addresses' ? '' : 'Addresses')}><MapPin /><span><b>Addresses</b><small>Manage delivery locations</small></span><b>›</b></button>
         <button onClick={() => setSection(section === 'Favourites' ? '' : 'Favourites')}><Heart /><span><b>Favourites</b><small>{liked.length} saved restaurants</small></span><b>›</b></button>
       </div>
@@ -627,12 +648,55 @@ function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section,
                   <div className="order-history-items">{order.items.join(' · ')}</div>
                   <div className="order-history-bottom">
                     <span><b>₹{order.total}</b><small>{order.payment} payment</small></span>
-                    <div><small>Order #{order.id}</small><button onClick={() => setSelectedOrder(order)}>View details ›</button></div>
+                    <div><small>Order #{order.id}</small><div className="order-history-actions"><button onClick={() => setSection('Tracking')}>Track ›</button><button onClick={() => setSelectedOrder(order)}>View details ›</button></div></div>
                   </div>
                 </article>
               ))}
             </div>
           ) : <p>You have no recent orders.</p>}
+        </div>
+      )}
+      {section === 'Tracking' && (
+        <div className="account-panel order-tracking-panel">
+          {latestOrder ? (
+            <>
+              <div className="tracking-header">
+                <div><small>LIVE ORDER TRACKING</small><h3>Order #{latestOrder.id}</h3></div>
+                <span className="tracking-eta"><b>{etaMinutes} min</b><small>estimated delivery</small></span>
+              </div>
+              <div className="tracking-map" aria-label="Delivery tracking map">
+                <div className="tracking-road road-one"></div>
+                <div className="tracking-road road-two"></div>
+                <div className="tracking-route"></div>
+                <div className="tracking-marker restaurant-marker"><Utensils size={18} /></div>
+                <div className={`tracking-marker rider-marker stage-${trackingStage}`}><Navigation size={18} /></div>
+                <div className="tracking-marker home-marker"><MapPin size={18} /></div>
+              </div>
+              <div className="tracking-status-list">
+                {[
+                  ['Order confirmed', 'Restaurant received your order'],
+                  ['Preparing food', latestOrder.restaurant],
+                  ['Out for delivery', 'Delivery partner is on the way'],
+                  ['Delivered', 'Enjoy your meal'],
+                ].map(([title, detail], index) => {
+                  const stage = index + 1
+                  return (
+                    <div className={`tracking-status ${stage < trackingStage ? 'completed' : ''} ${stage === trackingStage ? 'active' : ''}`} key={title}>
+                      <span>{stage < trackingStage ? '✓' : stage}</span>
+                      <div><b>{title}</b><small>{detail}</small></div>
+                    </div>
+                  )
+                })}
+              </div>
+              <div className="tracking-order-summary">
+                <div><small>Delivering to</small><b>{latestOrder.address || address?.main || 'Delivery address not set'}</b></div>
+                <div><small>Payment</small><b>{latestOrder.payment} · ₹{latestOrder.total}</b></div>
+              </div>
+              <button className="tracking-support-button" onClick={() => setSelectedOrder(latestOrder)}>View order details</button>
+            </>
+          ) : (
+            <div className="tracking-empty"><Navigation size={42} /><h3>No active order</h3><p>Place an order to start live tracking.</p></div>
+          )}
         </div>
       )}
       {section === 'Addresses' && (
@@ -1116,9 +1180,19 @@ function CheckoutModal({ total, location, address, onClose, onPlace }) {
   )
 }
 
-function OrderModal({ onClose }) {
+function OrderModal({ onClose, onTrack }) {
   return (
-    <div className="overlay" onMouseDown={onClose}><div className="order-modal" onMouseDown={e => e.stopPropagation()}><div className="order-check">✓</div><h2>Order placed!</h2><p>Your food is being prepared.</p><div className="order-progress"><span className="done"></span><span></span><span></span></div><div className="progress-labels"><b>Confirmed</b><span>Preparing</span><span>On the way</span></div><button className="place-order" onClick={onClose}>Track Order</button></div></div>
+    <div className="overlay" onMouseDown={onClose}>
+      <div className="order-modal" onMouseDown={event => event.stopPropagation()}>
+        <button className="modal-close" onClick={onClose} aria-label="Close order confirmation"><X size={20} /></button>
+        <div className="order-check">✓</div>
+        <h2>Order placed!</h2>
+        <p>Your food is being prepared.</p>
+        <div className="order-progress"><span className="done"></span><span></span><span></span></div>
+        <div className="progress-labels"><b>Confirmed</b><span>Preparing</span><span>On the way</span></div>
+        <button className="place-order" onClick={onTrack}>Track Order</button>
+      </div>
+    </div>
   )
 }
 
