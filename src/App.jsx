@@ -284,6 +284,45 @@ const demoOrders = [
   { id: 'SWG10244', date: '18 Dec, 1:10 PM', restaurant: 'Dosa Adda', items: ['Masala Dosa', 'Filter Coffee'], total: 228, status: 'Delivered', payment: 'Cash' },
 ]
 
+const defaultBudget = {
+  period: 'monthly',
+  amount: 3000,
+  periodStart: new Date().toISOString().slice(0, 10),
+  spent: 0,
+  history: [],
+  mealPlan: [
+    { day: 'Monday', meal: 'Masala Dosa', cost: 110 },
+    { day: 'Tuesday', meal: 'Veg Biryani', cost: 150 },
+    { day: 'Wednesday', meal: 'Paneer Bowl', cost: 180 },
+    { day: 'Thursday', meal: 'Chicken Roll', cost: 190 },
+    { day: 'Friday', meal: 'Pizza Slice', cost: 160 },
+  ],
+}
+
+function loadBudget() {
+  try {
+    const saved = window.localStorage.getItem('swiggy-budget')
+    if (!saved) return defaultBudget
+    const parsed = JSON.parse(saved)
+    return { ...defaultBudget, ...parsed, history: Array.isArray(parsed.history) ? parsed.history : [] }
+  } catch {
+    return defaultBudget
+  }
+}
+
+function getBudgetMetrics(budget) {
+  const now = new Date()
+  const start = new Date(`${budget.periodStart}T00:00:00`)
+  const periodDays = budget.period === 'weekly' ? 7 : 30
+  const elapsed = Math.max(0, Math.floor((now - start) / 86400000))
+  const daysRemaining = Math.max(1, periodDays - elapsed)
+  const remaining = Math.max(Number(budget.amount) - Number(budget.spent), 0)
+  const safePerDay = Math.max(Math.floor(remaining / daysRemaining), 0)
+  const percentage = budget.amount > 0 ? Math.min((budget.spent / budget.amount) * 100, 100) : 0
+  const indicator = percentage >= 90 ? 'red' : percentage >= 70 ? 'yellow' : 'green'
+  return { daysRemaining, remaining, safePerDay, percentage, indicator }
+}
+
 function App() {
   const [page, setPage] = useState('home')
   const [cart, setCart] = useState([])
@@ -299,6 +338,7 @@ function App() {
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [orderPlaced, setOrderPlaced] = useState(false)
   const [budgetBuddyOpen, setBudgetBuddyOpen] = useState(false)
+  const [budget, setBudget] = useState(loadBudget)
   const [accountSection, setAccountSection] = useState('')
   const [demoUser, setDemoUser] = useState(() => window.localStorage.getItem('swiggy-demo-user'))
   const [addressEditOpen, setAddressEditOpen] = useState(false)
@@ -331,6 +371,23 @@ function App() {
       window.localStorage.removeItem('swiggy-saved-address')
     }
   }, [savedAddress])
+
+  useEffect(() => {
+    const now = new Date()
+    const start = new Date(`${budget.periodStart}T00:00:00`)
+    const periodDays = budget.period === 'weekly' ? 7 : 30
+    const elapsed = Math.floor((now - start) / 86400000)
+    if (elapsed >= periodDays) {
+      setBudget(previous => ({
+        ...previous,
+        periodStart: now.toISOString().slice(0, 10),
+        spent: 0,
+        history: [],
+      }))
+    } else {
+      window.localStorage.setItem('swiggy-budget', JSON.stringify(budget))
+    }
+  }, [budget])
 
   const updateSelectedLocation = (next) => {
     setLocation(next)
@@ -409,11 +466,11 @@ function App() {
         {selectedRestaurant ? (
           <RestaurantDetail restaurant={selectedRestaurant} onBack={() => setSelectedRestaurant(null)} cart={cart} addToCart={addToCart} changeQty={changeQty} />
         ) : page === 'search' ? (
-          <SearchPage search={search} setSearch={setSearch} filtered={filteredRestaurants} filter={filter} setFilter={setFilter} onOpen={setSelectedRestaurant} liked={liked} toggleLike={toggleLike} />
+          <SearchPage search={search} setSearch={setSearch} filtered={filteredRestaurants} filter={filter} setFilter={setFilter} onOpen={setSelectedRestaurant} liked={liked} toggleLike={toggleLike} budget={budget} />
         ) : page === 'offers' ? (
           <OffersPage onOpen={setSelectedRestaurant} liked={liked} toggleLike={toggleLike} restaurants={locationRestaurants} />
         ) : page === 'account' ? (
-          <AccountPage onLogin={() => setLoginOpen(true)} demoUser={demoUser} onLogout={() => { window.localStorage.removeItem('swiggy-demo-user'); setDemoUser('') }} liked={liked} restaurants={locationRestaurants} section={accountSection} setSection={setAccountSection} onOpen={setSelectedRestaurant} orders={orders} address={savedAddress} onEditAddress={() => setAddressEditOpen(true)} />
+          <AccountPage onLogin={() => setLoginOpen(true)} demoUser={demoUser} onLogout={() => { window.localStorage.removeItem('swiggy-demo-user'); setDemoUser('') }} liked={liked} restaurants={locationRestaurants} section={accountSection} setSection={setAccountSection} onOpen={setSelectedRestaurant} orders={orders} address={savedAddress} onEditAddress={() => setAddressEditOpen(true)} budget={budget} setBudget={setBudget} />
         ) : (
           <HomePage onOpen={setSelectedRestaurant} liked={liked} toggleLike={toggleLike} setPage={navigate} filter={homeFilter} setFilter={setHomeFilter} restaurants={locationRestaurants} locationName={location.main} />
         )}
@@ -427,7 +484,7 @@ function App() {
         <button className={page === 'account' ? 'active' : ''} onClick={() => navigate('account')}><User size={21} /><span>Account</span></button>
       </nav>
 
-      {cartOpen && <CartDrawer cart={cart} total={cartTotal} onClose={() => setCartOpen(false)} changeQty={changeQty} onCheckout={() => { setCartOpen(false); setCheckoutOpen(true) }} location={location} address={savedAddress} />}
+      {cartOpen && <CartDrawer cart={cart} total={cartTotal} onClose={() => setCartOpen(false)} changeQty={changeQty} onCheckout={() => { setCartOpen(false); setCheckoutOpen(true) }} location={location} address={savedAddress} budget={budget} />}
       {loginOpen && <LoginModal onClose={() => setLoginOpen(false)} onDemo={() => { window.localStorage.setItem('swiggy-demo-user', 'Demo'); setDemoUser('Demo'); setLoginOpen(false); navigate('account') }} />}
       {locationOpen && <LocationModal location={location} onClose={() => { setLocationOpen(false); setReturnToAddressEditor(false) }} onSelect={updateSelectedLocation} />}
       {addressEditOpen && <AddressModal address={savedAddress} onClose={() => setAddressEditOpen(false)} onSave={(next) => { setSavedAddress(next); setLocation({ main: next.main, detail: next.detail, lat: next.lat, lng: next.lng }); setAddressEditOpen(false) }} onChooseLocation={() => { setAddressEditOpen(false); setReturnToAddressEditor(true); setLocationOpen(true) }} />}
@@ -452,6 +509,19 @@ function App() {
         const nextOrders = [newOrder, ...orders]
         setOrders(nextOrders)
         window.localStorage.setItem('swiggy-order-history', JSON.stringify(nextOrders))
+        setBudget(previous => {
+          const historyEntry = {
+            id: newOrder.id,
+            date: newOrder.date,
+            amount: newOrder.total,
+            restaurant: newOrder.restaurant,
+          }
+          return {
+            ...previous,
+            spent: Number(previous.spent) + Number(newOrder.total),
+            history: [historyEntry, ...(previous.history || [])].slice(0, 30),
+          }
+        })
         setOrderPlaced(true)
         setCart([])
         setCheckoutOpen(false)
@@ -461,6 +531,8 @@ function App() {
         open={budgetBuddyOpen}
         onToggle={() => setBudgetBuddyOpen(value => !value)}
         cartTotal={cartTotal}
+        budget={budget}
+        setBudget={setBudget}
       />
     </div>
   )
@@ -570,16 +642,21 @@ function RestaurantCard({ r, onOpen, liked, toggleLike }) {
   )
 }
 
-function SearchPage({ search, setSearch, filtered, filter, setFilter, onOpen, liked, toggleLike }) {
+function SearchPage({ search, setSearch, filtered, filter, setFilter, onOpen, liked, toggleLike, budget }) {
+  const metrics = getBudgetMetrics(budget)
   const searchResults = filtered.filter(r => {
     if (filter === 'Rating 4.0+') return Number(r.rating) >= 4
     if (filter === 'Fast Delivery') return parseInt(r.time) <= 25
+    if (filter === 'Within My Budget') {
+      const price = Number(r.price.match(/\d+/)?.[0] || 0)
+      return price <= Math.max(metrics.safePerDay, 200)
+    }
     return filter === 'All' || (filter === 'Pure Veg' ? r.veg : true)
   })
   return (
     <section className="page-container">
       <div className="search-box"><Search size={21} /><input autoFocus value={search} onChange={e => setSearch(e.target.value)} placeholder="Search for restaurants and food" />{search && <button onClick={() => setSearch('')}><X size={18} /></button>}</div>
-      <div className="filter-row search-filters"><button className={filter === 'All' ? 'selected' : ''} onClick={() => setFilter('All')}>All</button><button className={filter === 'Pure Veg' ? 'selected' : ''} onClick={() => setFilter('Pure Veg')}>Pure Veg</button><button className={filter === 'Rating 4.0+' ? 'selected' : ''} onClick={() => setFilter('Rating 4.0+')}>Rating 4.0+</button><button className={filter === 'Fast Delivery' ? 'selected' : ''} onClick={() => setFilter('Fast Delivery')}>Fast Delivery</button></div>
+      <div className="filter-row search-filters"><button className={filter === 'All' ? 'selected' : ''} onClick={() => setFilter('All')}>All</button><button className={filter === 'Pure Veg' ? 'selected' : ''} onClick={() => setFilter('Pure Veg')}>Pure Veg</button><button className={filter === 'Rating 4.0+' ? 'selected' : ''} onClick={() => setFilter('Rating 4.0+')}>Rating 4.0+</button><button className={filter === 'Fast Delivery' ? 'selected' : ''} onClick={() => setFilter('Fast Delivery')}>Fast Delivery</button><button className={filter === 'Within My Budget' ? 'selected' : ''} onClick={() => setFilter('Within My Budget')}>Within My Budget</button></div>
       <h2 className="page-title">{search ? `Results for “${search}”` : 'Popular near you'}</h2>
       {searchResults.length ? <div className="restaurant-grid">{searchResults.map(r => <RestaurantCard key={r.id} r={r} onOpen={onOpen} liked={liked} toggleLike={toggleLike} />)}</div> : <div className="empty-state"><Search size={38} /><h3>No results found</h3><p>Try another dish or restaurant</p></div>}
     </section>
@@ -608,11 +685,12 @@ function OffersPage({ onOpen, liked, toggleLike, restaurants }) {
   )
 }
 
-function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section, setSection, onOpen, orders, address, onEditAddress }) {
+function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section, setSection, onOpen, orders, address, onEditAddress, budget, setBudget }) {
   const [selectedOrder, setSelectedOrder] = useState(null)
   const [trackingStage, setTrackingStage] = useState(1)
   const [etaMinutes, setEtaMinutes] = useState(24)
   const latestOrder = orders[0]
+  const metrics = getBudgetMetrics(budget)
 
   useEffect(() => {
     if (section !== 'Tracking') return
@@ -636,10 +714,35 @@ function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section,
       <div className="account-options">
         <button onClick={() => setSection(section === 'Orders' ? '' : 'Orders')}><ShoppingBag /><span><b>Orders</b><small>View your order history</small></span><b>›</b></button>
         <button onClick={() => setSection(section === 'Tracking' ? '' : 'Tracking')}><Navigation /><span><b>Track order</b><small>{latestOrder ? `Order #${latestOrder.id}` : 'No active orders'}</small></span><b>›</b></button>
+        <button onClick={() => setSection(section === 'Budget' ? '' : 'Budget')}><BadgePercent /><span><b>Budget Planner</b><small>{metrics.remaining} remaining · {metrics.safePerDay}/day</small></span><b>›</b></button>
         <button onClick={() => setSection(section === 'Addresses' ? '' : 'Addresses')}><MapPin /><span><b>Addresses</b><small>Manage delivery locations</small></span><b>›</b></button>
         <button onClick={() => setSection(section === 'Favourites' ? '' : 'Favourites')}><Heart /><span><b>Favourites</b><small>{liked.length} saved restaurants</small></span><b>›</b></button>
       </div>
       {section === 'Favourites' && <div className="account-panel"><h3>Saved favourites</h3>{liked.length ? <div className="restaurant-grid">{restaurants.filter(r => liked.includes(r.id)).map(r => <RestaurantCard key={r.id} r={r} onOpen={onOpen} liked={liked} toggleLike={() => {}} />)}</div> : <p>No favourites yet. Tap the heart on a restaurant to save it.</p>}</div>}
+      {section === 'Budget' && (
+        <div className="account-panel budget-planner-panel">
+          <div className="budget-planner-heading"><div><small>BUDGET PLANNER</small><h3>{budget.period === 'weekly' ? 'Weekly' : 'Monthly'} food budget</h3></div><span className={`budget-status ${metrics.indicator}`}>{metrics.indicator === 'green' ? 'On track' : metrics.indicator === 'yellow' ? 'Watch spending' : 'Over budget'}</span></div>
+          <div className="budget-metrics">
+            <div><small>Total spending</small><b>₹{budget.spent}</b></div>
+            <div><small>Remaining</small><b>₹{metrics.remaining}</b></div>
+            <div><small>Days remaining</small><b>{metrics.daysRemaining}</b></div>
+            <div><small>Safe to spend/day</small><b>₹{metrics.safePerDay}</b></div>
+          </div>
+          <div className="budget-progress"><span style={{ width: `${metrics.percentage}%` }} className={metrics.indicator}></span></div>
+          <div className="budget-controls">
+            <label><span>Budget period</span><select value={budget.period} onChange={event => setBudget(previous => ({ ...previous, period: event.target.value, periodStart: new Date().toISOString().slice(0, 10), spent: 0, history: [] }))}><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
+            <label><span>Budget amount</span><input type="number" min="100" value={budget.amount} onChange={event => setBudget(previous => ({ ...previous, amount: Math.max(Number(event.target.value), 0) }))} /></label>
+          </div>
+          <div className="budget-history">
+            <h4>Spending history</h4>
+            {budget.history?.length ? budget.history.slice(0, 6).map(entry => <div key={entry.id}><span><b>{entry.restaurant}</b><small>{entry.date}</small></span><b>₹{entry.amount}</b></div>) : <p>No spending recorded in this period.</p>}
+          </div>
+          <div className="budget-meals">
+            <h4>Weekly meal plan</h4>
+            {budget.mealPlan?.map(item => <div key={item.day}><span><b>{item.day}</b><small>{item.meal}</small></span><b>₹{item.cost}</b></div>)}
+          </div>
+        </div>
+      )}
       {section === 'Orders' && (
         <div className="account-panel order-history-panel">
           <div className="order-history-heading"><h3>Order history</h3><span>{orders.length} orders</span></div>
@@ -791,7 +894,13 @@ function RestaurantDetail({ restaurant, onBack, cart, addToCart, changeQty }) {
   )
 }
 
-function CartDrawer({ cart, total, onClose, changeQty, onCheckout, location, address }) {
+function CartDrawer({ cart, total, onClose, changeQty, onCheckout, location, address, budget }) {
+  const metrics = getBudgetMetrics(budget)
+  const projectedSpend = total + 49
+  const willOverspend = metrics.remaining < projectedSpend
+  const cheapestAlternative = menuItems
+    .filter(item => item.price <= Math.max(metrics.safePerDay, 100))
+    .sort((a, b) => a.price - b.price)[0]
   return (
     <div className="overlay" onMouseDown={onClose}>
       <aside className="cart-drawer" onMouseDown={e => e.stopPropagation()}>
@@ -800,6 +909,13 @@ function CartDrawer({ cart, total, onClose, changeQty, onCheckout, location, add
           <div className="cart-address"><Navigation size={18} /><div><b>Deliver to {address?.main || location.main}</b><span>{address ? `${address.label}: ${address.line}` : '123, 5th Cross Road'}</span></div><button onClick={() => { onClose(); document.querySelector('.location')?.click() }}>Change</button></div>
           <div className="cart-items">{cart.map(item => <div className="cart-item" key={item.id}><span className={`veg-mark ${item.veg ? 'green' : 'red'}`}></span><div><b>{item.name}</b><small>₹{item.price}</small></div><div className="qty-control"><button onClick={() => changeQty(item.id, -1)}><Minus size={14} /></button><span>{item.qty}</span><button onClick={() => changeQty(item.id, 1)}><Plus size={14} /></button></div></div>)}</div>
           <div className="bill"><div><span>Item Total</span><b>₹{total}</b></div><div><span>Delivery Fee</span><b>₹49</b></div><div className="grand-total"><span>To Pay</span><b>₹{total + 49}</b></div></div>
+          {willOverspend && (
+            <div className="budget-cart-warning">
+              <div><b>⚠ Budget warning</b><span>This order may exceed your remaining budget of ₹{metrics.remaining}.</span></div>
+              {cheapestAlternative && <p>Cheaper alternative: <b>{cheapestAlternative.name}</b> for ₹{cheapestAlternative.price}</p>}
+              <button onClick={onCheckout}>Continue Anyway</button>
+            </div>
+          )}
           <button className="checkout" onClick={onCheckout}>Proceed to Checkout</button>
         </>}
       </aside>
@@ -1202,15 +1318,24 @@ function CheckoutModal({ total, location, address, onClose, onPlace }) {
   )
 }
 
-function BudgetBuddy({ open, onToggle, cartTotal }) {
+function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget }) {
   const [message, setMessage] = useState('')
   const [reply, setReply] = useState('Tell me your budget and I’ll help you find the best meal.')
+  const [tab, setTab] = useState('Planner')
+  const metrics = getBudgetMetrics(budget)
 
   const sendMessage = (text) => {
     const input = text || message
     if (!input.trim()) return
     const question = input.toLowerCase()
     let answer = 'Try a combo with Free Delivery or SWIGGY60 to get the best value.'
+    if (question.includes('pool') || question.includes('hostel') || question.includes('share')) {
+      answer = 'Pool a hostel or office order. Sharing the ₹49 delivery fee can reduce the per-person cost to ₹10–₹20.'
+    } else if (question.includes('cheap') || question.includes('alternative') || question.includes('meal')) {
+      answer = 'Try Idli Sambar ₹110, Masala Dosa ₹150, Veg Kathi Roll ₹130, or a value bowl under ₹180.'
+    } else if (question.includes('plan') || question.includes('week')) {
+      answer = 'Weekly plan: dosa ₹110, veg biryani ₹150, paneer bowl ₹180, chicken roll ₹190, pizza ₹160.'
+    } else
     if (question.includes('budget') || /\d/.test(question)) {
       const amount = Number(question.match(/\d+/)?.[0])
       if (amount > 0) {
@@ -1239,13 +1364,47 @@ function BudgetBuddy({ open, onToggle, cartTotal }) {
             <div className="budget-buddy-title"><span>🤖</span><div><b>BudgetBuddy AI</b><small>Smart saving assistant</small></div></div>
             <button onClick={onToggle} aria-label="Close BudgetBuddy"><X size={18} /></button>
           </div>
+          <div className="budget-buddy-tabs">
+            {['Planner', 'Chat', 'History', 'Plan'].map(name => <button key={name} className={tab === name ? 'active' : ''} onClick={() => setTab(name)}>{name}</button>)}
+          </div>
           <div className="budget-buddy-body">
-            <div className="buddy-message">{reply}</div>
-            <div className="buddy-prompts">
-              <button onClick={() => sendMessage('What coupons can I use?')}>Best coupons</button>
-              <button onClick={() => sendMessage('My budget is 300')}>Budget ₹300</button>
-              <button onClick={() => sendMessage('Check my cart')}>My cart</button>
-            </div>
+            {tab === 'Planner' && (
+              <div className="buddy-planner">
+                <div className="buddy-period">
+                  <button className={budget.period === 'weekly' ? 'active' : ''} onClick={() => setBudget(previous => ({ ...previous, period: 'weekly', periodStart: new Date().toISOString().slice(0, 10), spent: 0, history: [] }))}>Weekly</button>
+                  <button className={budget.period === 'monthly' ? 'active' : ''} onClick={() => setBudget(previous => ({ ...previous, period: 'monthly', periodStart: new Date().toISOString().slice(0, 10), spent: 0, history: [] }))}>Monthly</button>
+                </div>
+                <label>Budget amount <div><span>₹</span><input type="number" min="100" value={budget.amount} onChange={event => setBudget(previous => ({ ...previous, amount: Math.max(Number(event.target.value), 0) }))} /></div></label>
+                <div className="buddy-metrics">
+                  <div><small>Total spent</small><b>₹{budget.spent}</b></div>
+                  <div><small>Remaining</small><b className={metrics.indicator}>₹{metrics.remaining}</b></div>
+                  <div><small>Days left</small><b>{metrics.daysRemaining}</b></div>
+                  <div><small>Safe/day</small><b>₹{metrics.safePerDay}</b></div>
+                </div>
+                <div className="buddy-progress"><span className={metrics.indicator} style={{ width: `${metrics.percentage}%` }}></span></div>
+              </div>
+            )}
+            {tab === 'Chat' && (
+              <>
+                <div className="buddy-message">{reply}</div>
+                <div className="buddy-prompts">
+                  <button onClick={() => sendMessage('What affordable meals should I order?')}>Affordable meals</button>
+                  <button onClick={() => sendMessage('Suggest a hostel pooled order')}>Pool an order</button>
+                  <button onClick={() => sendMessage('Check my cart')}>My cart</button>
+                  <button onClick={() => sendMessage('What coupons can I use?')}>Coupons</button>
+                </div>
+              </>
+            )}
+            {tab === 'History' && (
+              <div className="buddy-history">
+                {budget.history?.length ? budget.history.slice(0, 8).map(entry => <div key={entry.id}><span><b>{entry.restaurant}</b><small>{entry.date}</small></span><b>₹{entry.amount}</b></div>) : <p>No orders recorded yet.</p>}
+              </div>
+            )}
+            {tab === 'Plan' && (
+              <div className="buddy-meal-plan">
+                {budget.mealPlan?.map(item => <div key={item.day}><span><b>{item.day}</b><small>{item.meal}</small></span><b>₹{item.cost}</b></div>)}
+              </div>
+            )}
           </div>
           <div className="budget-buddy-input">
             <input value={message} onChange={event => setMessage(event.target.value)} onKeyDown={event => event.key === 'Enter' && sendMessage()} placeholder="Ask for a deal..." />
