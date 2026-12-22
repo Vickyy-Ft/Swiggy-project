@@ -1494,7 +1494,7 @@ function App() {
         ) : page === 'account' ? (
           <AccountPage onLogin={() => setLoginOpen(true)} demoUser={demoUser} onLogout={() => { window.localStorage.removeItem('swiggy-demo-user'); setDemoUser('') }} liked={liked} restaurants={locationRestaurants} section={accountSection} setSection={setAccountSection} trackedOrderId={trackedOrderId} onTrackOrderId={setTrackedOrderId} onOpen={setSelectedRestaurant} orders={orders} address={savedAddress} onEditAddress={() => setAddressEditOpen(true)} budget={budget} setBudget={handleBudgetChange} menuItems={menuItems} h2cProfile={h2cProfile} h2cBookings={h2cBookings} onH2CNew={() => openH2C()} onH2CTrack={bookingId => openH2C({ booking: bookingId })} onH2CBookAgain={booking => openH2C({ rebook: booking?.id || '' })} onH2CSaveProfile={saveH2CProfile} LocationModal={LocationModal} messmateProfile={messmateProfile} onSaveMessMateProfile={handleSaveMessMateProfile} messmateDishPrefs={messmateDishPrefs} onRemoveMessMateDishPref={handleMessMateRemoveDishPref} onOpenMessMate={() => openMessMate()} />
         ) : (
-          <HomePage onOpen={setSelectedRestaurant} liked={liked} toggleLike={toggleLike} setPage={navigate} filter={homeFilter} setFilter={setHomeFilter} restaurants={locationRestaurants} locationName={location.main} onH2C={openH2C} messmateProfile={messmateProfile} messmateTodayMenu={messmateTodayMenu} messmateCurrentSlot={messmateCurrentSlot} messmateSlotSummary={messmateCurrentSlotSummary} messmateActivePoolCount={messmateActivePools.length} messmateBudgetProtection={messmateBudgetProtection} onOpenMessMate={openMessMate} onOpenDineout={openDineout} onSwitchToHostel={() => handleSaveMessMateProfile({ ...messmateProfile, mode: 'hostel' })} />
+          <HomePage onOpen={setSelectedRestaurant} liked={liked} toggleLike={toggleLike} setPage={navigate} filter={homeFilter} setFilter={setHomeFilter} restaurants={locationRestaurants} locationName={location.main} onH2C={openH2C} messmateProfile={messmateProfile} messmateTodayMenu={messmateTodayMenu} messmateCurrentSlot={messmateCurrentSlot} messmateSlotSummary={messmateCurrentSlotSummary} messmateActivePoolCount={messmateActivePools.length} messmateBudgetProtection={messmateBudgetProtection} onOpenMessMate={openMessMate} onOpenDineout={openDineout} onOpenBudgetBuddy={() => setBudgetBuddyOpen(true)} onSwitchToHostel={() => handleSaveMessMateProfile({ ...messmateProfile, mode: 'hostel' })} />
         )}
       </main>
 
@@ -1614,7 +1614,7 @@ function App() {
   )
 }
 
-function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, restaurants, locationName, onH2C, messmateProfile, messmateTodayMenu, messmateCurrentSlot, messmateSlotSummary, messmateActivePoolCount, messmateBudgetProtection, onOpenMessMate, onOpenDineout, onSwitchToHostel }) {
+function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, restaurants, locationName, onH2C, messmateSlotSummary, messmateBudgetProtection, onOpenMessMate, onOpenDineout, onOpenBudgetBuddy }) {
   const [category, setCategory] = useState('All')
   const [recommendation, setRecommendation] = useState('Recommended')
   const [selectedOfferCode, setSelectedOfferCode] = useState('')
@@ -1657,12 +1657,11 @@ function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, resta
   })
   return (
     <>
-      <section className="hero-banner">
+      <section className="hero-banner hero-compact">
         <div className="hero-copy">
-          <span className="eyebrow">LUNCH SPECIALS</span>
-          <h1>Good food is just<br />a few clicks away</h1>
-          <p>Get 60% OFF on your first order</p>
-          <button onClick={() => setPage('search')}>Explore now <span>→</span></button>
+          <h1>Good food, fast delivery</h1>
+          <p>Get 60% OFF on your first student order.</p>
+          <button onClick={() => setPage('search')}>Order now <span>→</span></button>
         </div>
         <div className="hero-dishes">
           <div className="hero-circle"></div>
@@ -1670,29 +1669,78 @@ function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, resta
         </div>
       </section>
 
-      <H2CBanner
-        onBringLunch={() => onH2C({})}
-        onSchedule={() => onH2C({ mode: 'scheduled' })}
-      />
+      <section className="student-services-section" aria-labelledby="student-services-heading">
+        <div className="student-services-head">
+          <h2 id="student-services-heading">Student Services</h2>
+          <span>Everything for campus life in one place</span>
+        </div>
+        <div className="student-services-grid">
+          <article className="service-card tone-h2c">
+            <div className="service-card-visual service-h2c-video-wrap">
+              <video
+                className="service-h2c-video"
+                src="/h2c.mp4"
+                autoPlay
+                loop
+                muted
+                playsInline
+                preload="auto"
+                aria-label="Home 2 Campus delivery animation"
+              />
+            </div>
+            <div className="service-card-body">
+              <div className="service-card-top">
+                <span className="service-icon"><LunchboxIcon size={18} /></span>
+                <h3>Home 2 Campus</h3>
+              </div>
+              <p>Homemade lunch delivered to campus.</p>
+              <button type="button" className="service-btn" onClick={() => onH2C({})}>Book Delivery</button>
+            </div>
+          </article>
 
-      <MessMateHomeCard
-        profile={messmateProfile}
-        todayMenu={messmateTodayMenu}
-        activeSlot={messmateCurrentSlot}
-        slotSummary={messmateSlotSummary}
-        activePoolCount={messmateActivePoolCount}
-        budgetProtection={messmateBudgetProtection}
-        onOpenMessMate={() => onOpenMessMate({})}
-        onRateMeal={() => onOpenMessMate({ tab: 'today', action: 'rate' })}
-        onFindAlternatives={() => onOpenMessMate({ tab: 'alternatives' })}
-        onSwitchToHostel={onSwitchToHostel}
-      />
+          <article className="service-card tone-messmate">
+            <div className="service-card-body">
+              <div className="service-card-top">
+                <span className="service-icon"><FoodTrayIcon size={18} /></span>
+                <h3>MessMate</h3>
+                {messmateSlotSummary?.avgRating && (
+                  <span className="service-pill">★ {messmateSlotSummary.avgRating}</span>
+                )}
+              </div>
+              <p>Check today&apos;s hostel food and ratings.</p>
+              <button type="button" className="service-btn" onClick={() => onOpenMessMate({})}>View Menu</button>
+            </div>
+          </article>
 
-      <DineoutHomeBanner
-        onOpenDineout={onOpenDineout}
-        spotsCount={CAMPUS_DINEOUT_SPOTS.length}
-        safePerDay={messmateBudgetProtection?.dailyAvailable || 0}
-      />
+          <article className="service-card tone-budget">
+            <div className="service-card-body">
+              <div className="service-card-top">
+                <span className="service-icon logo">
+                  <img src="/budget-logo.png" alt="BudgetBuddy" />
+                </span>
+                <h3>BudgetBuddy</h3>
+                {messmateBudgetProtection && (
+                  <span className="service-pill">₹{messmateBudgetProtection.dailyAvailable}/day</span>
+                )}
+              </div>
+              <p>Track spending and manage your budget.</p>
+              <button type="button" className="service-btn" onClick={onOpenBudgetBuddy}>View Budget</button>
+            </div>
+          </article>
+
+          <article className="service-card tone-dineout">
+            <div className="service-card-body">
+              <div className="service-card-top">
+                <span className="service-icon"><UtensilsCrossed size={18} /></span>
+                <h3>Campus Dineout</h3>
+                <span className="service-pill">{CAMPUS_DINEOUT_SPOTS.length} spots</span>
+              </div>
+              <p>Dine together and split bills.</p>
+              <button type="button" className="service-btn" onClick={onOpenDineout}>Explore</button>
+            </div>
+          </article>
+        </div>
+      </section>
 
       <section className="content-section categories-section">
         <div className="section-heading">
