@@ -146,7 +146,7 @@ function extractJsonObject(rawText) {
 function buildDeterministicRecommendation({ mealLabel, avgRating, reviewCount, sufficient, dailyAvailable, remaining, emergencyReserve, topPicks, activePoolCount, favouriteDishMatched }) {
   const rupee = v => `₹${Math.round(Number(v) || 0)}`
   if (!sufficient) {
-    return `Not enough verified reviews yet for today's ${mealLabel.toLowerCase()} (${reviewCount}/10 reviews). MessMate AI is holding community recommendations until at least 10 verified hostel students review this meal.`
+    return `Not enough verified reviews yet for today's ${mealLabel.toLowerCase()} (${reviewCount}/10 reviews). MessMate is holding community recommendations until at least 10 verified hostel students review this meal.`
   }
   if (favouriteDishMatched && avgRating < 3.0) {
     return `Overall ${mealLabel.toLowerCase()} rating is ${avgRating}/5 (${reviewCount} reviews), but one of your Favourite dishes (${favouriteDishMatched}) is on today's mess menu. Check individual dish ratings before spending from your ${rupee(dailyAvailable)} daily budget.`
@@ -254,7 +254,7 @@ NEVER include student names, IDs, or unsafe-food medical diagnoses. Be objective
         return response.status(200).json({ ok: true, insight: fallbackText, provider: 'local', fallback: true })
       }
 
-      const systemPrompt = `You are BudgetBuddy integrated with MessMate AI for hostel students.
+      const systemPrompt = `You are BudgetBuddy integrated with MessMate for hostel students.
 STRICT RULES:
 - Use ONLY the JSON context provided. Never invent restaurants, dishes, prices, or discounts.
 - All currency is ₹ (INR).

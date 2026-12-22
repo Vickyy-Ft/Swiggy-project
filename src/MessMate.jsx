@@ -101,7 +101,7 @@ export function MessMateHomeCard({
       <div className="mm-home-card">
         <div className="mm-home-copy">
           <div className="mm-home-top-badges">
-            <span className="mm-home-eyebrow"><FoodTrayIcon size={14} /> MESSMATE AI · {profile.hostelName}</span>
+            <span className="mm-home-eyebrow"><FoodTrayIcon size={14} /> MESSMATE · {profile.hostelName}</span>
             <span className={`mm-badge ${quality.tone}`}>
               {quality.sufficient
                 ? <><Star size={12} fill="currentColor" /> {slotSummary.avgRating}/5 · {quality.label}</>
@@ -561,7 +561,7 @@ export function MessMatePage({
           <div className="mm-brand-title">
             <span className="mm-brand-icon"><FoodTrayIcon size={22} /></span>
             <div>
-              <h1>MessMate AI</h1>
+              <h1>MessMate</h1>
               <small>{activeProfile.collegeName} · {activeProfile.hostelName} ({activeProfile.hostelBlock}) · {activeProfile.messName}</small>
             </div>
           </div>
@@ -661,7 +661,7 @@ export function MessMatePage({
               <div className="mm-bb-avatar"><img src="/budget-logo.png" alt="BudgetBuddy" /></div>
               <div className="mm-bb-content">
                 <div className="mm-bb-head">
-                  <b>BudgetBuddy × MessMate AI</b>
+                  <b>BudgetBuddy × MessMate</b>
                   <span className="mm-badge neutral">Not enough reviews yet ({slotSummary.totalReviews}/10)</span>
                 </div>
                 <p>

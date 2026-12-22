@@ -549,7 +549,7 @@ function App() {
     const titles = {
       h2c: 'H2C · Home 2 Campus — Swiggy',
       'h2c-parent': 'Parent Confirmation · H2C — Swiggy',
-      messmate: 'MessMate AI · Hostel Food & Budget — Swiggy',
+      messmate: 'MessMate · Hostel Food & Budget — Swiggy',
       dineout: 'Campus Dineout & Squad Split — Swiggy',
     }
     document.title = titles[route.name] || 'Swiggy — Good food is just a few clicks away'
@@ -1325,7 +1325,7 @@ function App() {
           <nav className="desktop-nav">
             <button onClick={() => navigate('home')} className={route.name === 'home' && page === 'home' && !selectedRestaurant ? 'active' : ''}><Home size={18} />Home</button>
             <button onClick={() => openH2C()} className={`nav-h2c ${route.name === 'h2c' ? 'active' : ''}`} aria-label="Home 2 Campus lunchbox delivery"><LunchboxIcon size={19} className="nav-h2c-icon" /><span>H2C</span></button>
-            <button onClick={() => openMessMate()} className={`nav-messmate ${route.name === 'messmate' ? 'active' : ''}`} aria-label="MessMate AI hostel food ratings and budget"><FoodTrayIcon size={19} className="nav-messmate-icon" /><span>MessMate</span></button>
+            <button onClick={() => openMessMate()} className={`nav-messmate ${route.name === 'messmate' ? 'active' : ''}`} aria-label="MessMate hostel food ratings and budget"><FoodTrayIcon size={19} className="nav-messmate-icon" /><span>MessMate</span></button>
             <button onClick={() => openDineout()} className={route.name === 'dineout' ? 'active' : ''} aria-label="Swiggy Campus Dineout and Squad Split"><UtensilsCrossed size={18} /><span>Dineout</span></button>
             <button onClick={() => navigate('search')} className={page === 'search' ? 'active' : ''}><Search size={18} />Search</button>
             <button onClick={() => navigate('offers')} className={page === 'offers' ? 'active' : ''}><BadgePercent size={18} />Offers</button>
@@ -1814,7 +1814,7 @@ function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section,
         <button onClick={() => setSection(section === 'Addresses' ? '' : 'Addresses')}><MapPin /><span><b>Addresses</b><small>Manage delivery locations</small></span><b>›</b></button>
         <button onClick={() => setSection(section === 'Favourites' ? '' : 'Favourites')}><Heart /><span><b>Favourites</b><small>{liked.length} saved restaurants</small></span><b>›</b></button>
         <button onClick={() => setSection(section === 'H2C' ? '' : 'H2C')}><LunchboxIcon /><span><b>Home 2 Campus</b><small>{(h2cBookings || []).filter(isActiveBooking).length} active lunchbox delivery · saved addresses &amp; savings</small></span><b>›</b></button>
-        <button onClick={() => setSection(section === 'MessMate' ? '' : 'MessMate')}><FoodTrayIcon /><span><b>MessMate AI</b><small>{messmateProfile?.mode === 'hostel' ? `Hostel Mode · ${messmateProfile.messName}` : 'Day Scholar Mode · switch anytime'}</small></span><b>›</b></button>
+        <button onClick={() => setSection(section === 'MessMate' ? '' : 'MessMate')}><FoodTrayIcon /><span><b>MessMate</b><small>{messmateProfile?.mode === 'hostel' ? `Hostel Mode · ${messmateProfile.messName}` : 'Day Scholar Mode · switch anytime'}</small></span><b>›</b></button>
       </div>
       {section === 'MessMate' && (
         <div className="account-panel">
