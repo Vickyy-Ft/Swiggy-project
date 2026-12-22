@@ -58,6 +58,12 @@ button { cursor: pointer; }
 .nav-drawer-links button:hover:not(.active) svg { color: #ff5900; }
 .nav-drawer-links button.active { background: #ff5900; color: #fff; font-weight: 700; box-shadow: 0 6px 16px rgba(255, 89, 0, 0.26); }
 .nav-drawer-links button.active svg { color: #fff !important; }
+.nav-drawer-profile { padding: 10px 14px !important; background: #F8F9FA !important; border: 1px solid #ECEEF2 !important; }
+.nav-drawer-profile span { display: grid; line-height: 1.2; }
+.nav-drawer-profile strong { font-size: 14.5px; font-weight: 800; color: #1D1D1F; }
+.nav-drawer-profile small { font-size: 11.5px; font-weight: 500; color: #686B78; margin-top: 2px; }
+.nav-drawer-profile.active { background: #FF5200 !important; border-color: #FF5200 !important; }
+.nav-drawer-profile.active strong, .nav-drawer-profile.active small { color: #FFFFFF !important; }
 .nav-dots-divider { height: 1px; background: #eef0f3; margin: 6px 8px; }
 .nav-dots-cart b { margin-left: auto; background: #24963f; color: #fff; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; display: grid; place-items: center; font-size: 11.5px; }
 @keyframes navFadeIn { from { opacity: 0; } to { opacity: 1; } }

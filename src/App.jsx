@@ -1395,6 +1395,17 @@ function App() {
                   </button>
                 </div>
                 <nav className="nav-drawer-links" aria-label="Main navigation">
+                  <button
+                    onClick={closeNavAnd(() => navigate('account'))}
+                    className={`nav-drawer-profile ${page === 'account' ? 'active' : ''}`}
+                  >
+                    <CircleUserRound size={20} />
+                    <span>
+                      <strong>{demoUser ? demoUser : 'Demo'}</strong>
+                      <small>{demoUser ? 'View profile' : 'Sign in / Profile'}</small>
+                    </span>
+                  </button>
+                  <div className="nav-dots-divider" role="separator" />
                   <button onClick={closeNavAnd(() => navigate('home'))} className={route.name === 'home' && page === 'home' && !selectedRestaurant ? 'active' : ''}><Home size={19} /><span>Home</span></button>
                   <button onClick={closeNavAnd(() => openH2C())} className={`nav-h2c ${route.name === 'h2c' ? 'active' : ''}`}><LunchboxIcon size={20} className="nav-h2c-icon" /><span>H2C</span></button>
                   <button onClick={closeNavAnd(() => openMessMate())} className={`nav-messmate ${route.name === 'messmate' ? 'active' : ''}`}><FoodTrayIcon size={20} className="nav-messmate-icon" /><span>MessMate</span></button>
@@ -1402,7 +1413,6 @@ function App() {
                   <div className="nav-dots-divider" role="separator" />
                   <button onClick={closeNavAnd(() => navigate('search'))} className={page === 'search' ? 'active' : ''}><Search size={19} /><span>Search</span></button>
                   <button onClick={closeNavAnd(() => navigate('offers'))} className={page === 'offers' ? 'active' : ''}><BadgePercent size={19} /><span>Offers</span></button>
-                  <button onClick={closeNavAnd(() => navigate('account'))} className={page === 'account' ? 'active' : ''}><CircleUserRound size={19} /><span>{demoUser ? demoUser : 'Sign In'}</span></button>
                   <button onClick={closeNavAnd(() => setCartOpen(true))} className="nav-dots-cart"><ShoppingBag size={19} /><span>Cart</span>{cartCount > 0 && <b>{cartCount}</b>}</button>
                 </nav>
               </aside>
