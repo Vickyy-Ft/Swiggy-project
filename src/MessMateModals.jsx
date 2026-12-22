@@ -599,7 +599,7 @@ export function NotificationsDrawer({
                       <b>{item.title}</b>
                       <p>{item.body}</p>
                       {item.actionTab && (
-                        <button type="button" className="mm-btn soft sm" onClick={() => { onNavigateAction(item.actionTab); onClose() }}>
+                        <button type="button" className="mm-btn soft sm" onClick={() => { onNavigateAction(item.actionTab, item.actionSlot); onClose() }}>
                           {item.actionLabel || 'Open'}
                         </button>
                       )}

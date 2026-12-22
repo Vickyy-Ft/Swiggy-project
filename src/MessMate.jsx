@@ -1851,7 +1851,15 @@ export function MessMatePage({
           settings={notifSettings}
           onUpdateSettings={onUpdateNotifSettings}
           onMarkAllRead={onMarkAllNotificationsRead}
-          onNavigateAction={tabName => setActiveTab(tabName)}
+          onNavigateAction={(tabName, slotKey) => {
+            setActiveTab(tabName)
+            if (slotKey) setSelectedSlot(slotKey)
+            if (tabName === 'today') {
+              window.setTimeout(() => {
+                document.querySelector('.mm-meal-hero-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+              }, 80)
+            }
+          }}
           onClose={() => setNotifDrawerOpen(false)}
         />
       )}

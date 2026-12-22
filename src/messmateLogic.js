@@ -89,7 +89,7 @@ export const HOSTEL_PRESETS = [
     collegeName: 'National Institute of Campus Tech',
     hostelName: 'Cauvery Hostel',
     hostelBlock: 'Block B',
-    messName: 'Annapurna Mess',
+    messName: 'Hostel Mess A',
     gate: 'Cauvery Hostel Gate',
   },
   {
@@ -302,7 +302,7 @@ export function normalizeStudentProfile(raw, h2cProfile = null, budget = null) {
     collegeName: String(raw.collegeName || fallback.collegeName).trim().slice(0, 120),
     hostelName: String(raw.hostelName || fallback.hostelName).trim().slice(0, 80),
     hostelBlock: String(raw.hostelBlock || fallback.hostelBlock).trim().slice(0, 40),
-    messName: String(raw.messName || fallback.messName).trim().slice(0, 80),
+    messName: String(raw.messName || fallback.messName).trim().replace(/^Annapurna Mess$/i, 'Hostel Mess A').slice(0, 80),
     hostelGate: String(raw.hostelGate || fallback.hostelGate).trim().slice(0, 80),
     dietaryPreference: ['veg', 'non_veg', 'eggetarian'].includes(raw.dietaryPreference) ? raw.dietaryPreference : 'veg',
     allergies: Array.isArray(raw.allergies) ? raw.allergies.filter(Boolean).slice(0, 12) : [],
