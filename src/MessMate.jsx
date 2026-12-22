@@ -33,6 +33,7 @@ import {
   formatTime12Hr,
   generatePrivateOtp,
   getLocalDateStr,
+  getMessDishImage,
   isWithinMealRatingWindow,
   predictUpcomingMealQuality,
   rebalanceHostelPool,
@@ -906,15 +907,32 @@ export function MessMatePage({
                       const isVeg = typeof dish === 'string' ? true : dish.veg !== false
                       const dishStat = slotSummary.dishRatings.find(d => d.name === dishName)
                       const pref = dishPreferences?.[dishName] || ''
+                      const dishImg = (typeof dish === 'object' && dish?.image) || getMessDishImage(dishName, selectedMealSlot)
+                      const ratingTone = !dishStat ? 'neutral' : dishStat.avg >= 4 ? 'green' : dishStat.avg >= 3 ? 'yellow' : 'red'
                       return (
                         <div className="mm-dish-row" key={dishName}>
                           <div className="mm-dish-info">
-                            <span className={`mm-veg-dot ${isVeg ? 'veg' : 'nonveg'}`} />
-                            <div>
-                              <b>{dishName}</b>
+                            <div className="mm-dish-thumb">
+                              <img
+                                src={dishImg}
+                                alt={dishName}
+                                loading="lazy"
+                                onError={event => { event.currentTarget.style.display = 'none' }}
+                              />
+                              <span className={`mm-veg-dot ${isVeg ? 'veg' : 'nonveg'}`} title={isVeg ? 'Veg' : 'Non-veg'} />
+                            </div>
+                            <div className="mm-dish-meta">
+                              <div className="mm-dish-name-row">
+                                <b>{dishName}</b>
+                                <span className={`mm-dish-rating-pill tone-${ratingTone}`}>
+                                  <Star size={11} fill="currentColor" />
+                                  {dishStat ? `${dishStat.avg.toFixed(1)}` : '—'}
+                                  <small>{dishStat ? `(${dishStat.count})` : 'No votes'}</small>
+                                </span>
+                              </div>
                               <small>
-                                {dishStat ? `${dishStat.avg}/5 (${dishStat.count} dish votes)` : 'No dish votes yet'}
-                                {dish.allergens?.length ? ` · Contains: ${dish.allergens.join(', ')}` : ''}
+                                {dishStat ? `${dishStat.avg.toFixed(1)}/5 from ${dishStat.count} vote${dishStat.count === 1 ? '' : 's'}` : 'Not rated yet'}
+                                {dish.allergens?.length ? ` · ${dish.allergens.join(', ')}` : ''}
                               </small>
                             </div>
                           </div>

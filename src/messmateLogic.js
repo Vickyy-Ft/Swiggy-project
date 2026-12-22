@@ -411,6 +411,38 @@ const WEEKLY_TEMPLATE = {
   ],
 }
 
+const MESS_DISH_IMAGE_RULES = [
+  [/idli|pongal|upma|vada/i, 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=240&q=80'],
+  [/dosa/i, 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=240&q=80'],
+  [/biryani|pulao|bisi bele/i, 'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?auto=format&fit=crop&w=240&q=80'],
+  [/fried rice/i, 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=240&q=80'],
+  [/maggi|noodle/i, 'https://images.unsplash.com/photo-1585032226651-759b368d7246?auto=format&fit=crop&w=240&q=80'],
+  [/paneer|kurma/i, 'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=240&q=80'],
+  [/chicken/i, 'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=240&q=80'],
+  [/dal|rajma|chana|chole|kadi|sambar|rasam/i, 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=240&q=80'],
+  [/paratha|chapati|roti|phulka|naan|puri|bhature/i, 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=240&q=80'],
+  [/coffee|chai|tea/i, 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=240&q=80'],
+  [/lassi|buttermilk|juice|shake/i, '/shakes.jpg'],
+  [/gulab jamun|sweet|biscuit|dessert/i, 'https://images.unsplash.com/photo-1551024506-0bccd828d307?auto=format&fit=crop&w=240&q=80'],
+  [/samosa|kachori|puff|pakoda|bajji|chips|papad/i, 'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?auto=format&fit=crop&w=240&q=80'],
+  [/poha|egg|fry|poriyal|gobi|bhindi|curry|rice|curd|raita|chutney|pickle/i, 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=240&q=80'],
+]
+
+const MESS_SLOT_FALLBACK_IMAGES = {
+  breakfast: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=240&q=80',
+  lunch: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=240&q=80',
+  snacks: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=240&q=80',
+  dinner: 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=240&q=80',
+}
+
+export function getMessDishImage(dishName, mealType = 'lunch') {
+  const label = String(dishName || '')
+  for (const [pattern, url] of MESS_DISH_IMAGE_RULES) {
+    if (pattern.test(label)) return url
+  }
+  return MESS_SLOT_FALLBACK_IMAGES[mealType] || MESS_SLOT_FALLBACK_IMAGES.lunch
+}
+
 export function buildDefaultMenus(todayStr = getLocalDateStr(), messKey = buildMessKey(HOSTEL_PRESETS[0])) {
   const menus = {}
   // Today uses the exact example menus from the brief at index 0, while past 6 days rotate realistically.
