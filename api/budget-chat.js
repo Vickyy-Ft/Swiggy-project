@@ -275,15 +275,24 @@ function buildLocalReply(conversation, context) {
     const nextOffer = offers
       .filter(item => amount < (Number(item.minimum) || 0))
       .sort((a, b) => (Number(a.minimum) || 0) - (Number(b.minimum) || 0))[0]
-    if (eligible.length) return `With ${rupee(amount)}, live offers you qualify for: ${eligible.map(offerSummary).join('; ')}.`
-    if (nextOffer) return `With ${rupee(amount)}, add ${rupee((Number(nextOffer.minimum) || 0) - amount)} more to unlock ${offerSummary(nextOffer)}.`
+    if (eligible.length) {
+      const rows = eligible.map(item => `| **${item.code || 'OFFER'}** | ${item.detail || item.label || 'Live offer'} | ${Number(item.minimum) > 0 ? rupee(Number(item.minimum)) : 'None'} |`)
+      return [`### Offers for ${rupee(amount)}`, '| Code | Offer | Min Order |', '| --- | --- | --- |', ...rows].join('\n')
+    }
+    if (nextOffer) return `With **${rupee(amount)}**, add **${rupee((Number(nextOffer.minimum) || 0) - amount)}** more to unlock **${nextOffer.code}** (${nextOffer.detail || nextOffer.label}).`
   }
-  const budgetSummary = Number.isFinite(remaining) && budget.amount
-    ? `You have ${rupee(remaining)} remaining in your budget (${rupee(safePerDay)} safe per day). `
-    : ''
-  const menuLine = picks.length ? `Live affordable picks: ${dishList}.` : 'No live menu items are available right now.'
-  const couponHint = offers[0]?.code ? ` Live offers: ${offers.map(offerSummary).join('; ')}.` : ''
-  return `${budgetSummary}${menuLine}${couponHint}`
+  const sections = []
+  if (Number.isFinite(remaining) && budget.amount) {
+    sections.push(`**Budget:** ${rupee(remaining)} remaining (${rupee(safePerDay)}/day safe)`)
+  }
+  if (picks.length) {
+    sections.push('', '### Affordable Live Picks', ...picks.map(item => `- **${item.name}** — ${rupee(item.price)}`))
+  }
+  if (offers.length) {
+    const rows = offers.map(item => `| **${item.code || 'OFFER'}** | ${item.detail || item.label || 'Live offer'} | ${Number(item.minimum) > 0 ? rupee(Number(item.minimum)) : 'None'} |`)
+    sections.push('', '### Live Offers', '| Code | Offer | Min Order |', '| --- | --- | --- |', ...rows)
+  }
+  return sections.length ? sections.join('\n') : 'No live menu items or offers are available right now.'
 }
 
 async function callGemini(apiKey, model, systemPrompt, conversation) {
