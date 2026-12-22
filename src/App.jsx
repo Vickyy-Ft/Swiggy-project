@@ -117,6 +117,25 @@ function buildMealPlan(menuItems, metrics) {
   })
 }
 
+const STUDENT_RECIPES = [
+  { id: 'rec-masala-oats', name: '10-Min Masala Oats', category: 'Homemade', price: 35, veg: true, desc: 'Simmer oats with chopped onion, tomato, peas, turmeric, and salt for 5 mins.' },
+  { id: 'rec-egg-bhurji', name: 'Egg Bhurji Toast', category: 'Homemade', price: 45, veg: false, desc: 'Scramble 2 eggs with onion, green chilli, and masala. Serve with toasted bread.' },
+  { id: 'rec-curd-rice', name: 'Curd Rice Tadka', category: 'South Indian', price: 30, veg: true, desc: 'Mash warm rice with curd and salt. Top with mustard seeds, curry leaves, and ginger.' },
+  { id: 'rec-paneer-wrap', name: 'Paneer Bhurji Wrap', category: 'Rolls', price: 65, veg: true, desc: 'Saute crumbled paneer with capsicum and chilli powder. Roll tightly in a chapati.' },
+  { id: 'rec-pb-banana', name: 'Peanut Butter Banana Toast', category: 'Healthy', price: 40, veg: true, desc: 'Spread peanut butter on whole-wheat toast and top with sliced banana and cinnamon.' },
+  { id: 'rec-lemon-rice', name: 'Quick Lemon Rice', category: 'South Indian', price: 35, veg: true, desc: 'Temper mustard, peanuts, and turmeric in oil. Toss cooked rice with fresh lemon juice.' },
+  { id: 'rec-veg-maggi', name: 'Loaded Veggie Maggi', category: 'Chinese', price: 30, veg: true, desc: 'Cook Maggi with carrots, peas, corn, extra chilli flakes, and a dash of soy sauce.' },
+  { id: 'rec-sprouts-chaat', name: 'Protein Sprouts Chaat', category: 'Healthy', price: 35, veg: true, desc: 'Mix steamed moong sprouts with onion, tomato, chaat masala, coriander, and lemon.' },
+  { id: 'rec-dal-khichdi', name: 'One-Pot Dal Khichdi', category: 'North Indian', price: 40, veg: true, desc: 'Pressure cook rice, moong dal, turmeric, and jeera. Finish with a spoon of ghee.' },
+  { id: 'rec-besan-chilla', name: 'Besan Chilla (2 pcs)', category: 'Homemade', price: 35, veg: true, desc: 'Whisk gram flour, water, onion, and ajwain. Pan-cook crisp on both sides.' },
+  { id: 'rec-bread-upma', name: 'Masala Bread Upma', category: 'South Indian', price: 30, veg: true, desc: 'Cube leftover bread and toss with tempered onion, tomato, curry leaves, and chilli.' },
+  { id: 'rec-aloo-poha', name: 'Aloo Poha', category: 'Homemade', price: 30, veg: true, desc: 'Rinse flattened rice, saute diced potato and peanuts with mustard seeds, mix and steam.' },
+  { id: 'rec-chana-salad', name: 'Chickpea Salad Bowl', category: 'Healthy', price: 45, veg: true, desc: 'Toss boiled chana with cucumber, onion, tomato, roasted cumin, and lime juice.' },
+  { id: 'rec-tomato-pasta', name: 'Desi Tomato Pasta', category: 'Chinese', price: 55, veg: true, desc: 'Boil pasta and toss in garlic, tomato puree, oregano, chilli flakes, and cheese.' },
+  { id: 'rec-veg-sandwich', name: 'Grilled Veg Sandwich', category: 'Homemade', price: 40, veg: true, desc: 'Layer cucumber, tomato, potato, and mint chutney between buttered bread slices.' },
+  { id: 'rec-cold-coffee', name: 'Hostel Cold Coffee', category: 'Coffee', price: 25, veg: true, desc: 'Shake instant coffee, cold milk, sugar, and ice in a bottle for 30 seconds until frothy.' },
+]
+
 function buildRecipePicks(menuItems, metrics) {
   const sorted = sortMenuByPrice(menuItems)
   const baseItems = sorted.filter(item => Number(item.id) < 300)
@@ -130,9 +149,9 @@ function buildRecipePicks(menuItems, metrics) {
     if (seenCategories.has(item.category)) continue
     seenCategories.add(item.category)
     picks.push(item)
-    if (picks.length === 6) break
+    if (picks.length === 10) break
   }
-  return picks
+  return [...STUDENT_RECIPES, ...picks]
 }
 
 const H2C_OPTION_LABELS = { express: 'Express', scheduled: 'Scheduled', pooled: 'Smart Pooled' }
