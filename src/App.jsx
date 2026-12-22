@@ -1396,8 +1396,8 @@ function App() {
                 </div>
                 <nav className="nav-drawer-links" aria-label="Main navigation">
                   <button
-                    onClick={closeNavAnd(() => navigate('account'))}
-                    className={`nav-drawer-profile ${page === 'account' ? 'active' : ''}`}
+                    onClick={closeNavAnd(() => { setAccountSection(''); navigate('account') })}
+                    className={`nav-drawer-profile ${page === 'account' && !accountSection ? 'active' : ''}`}
                   >
                     <CircleUserRound size={20} />
                     <span>
@@ -1413,6 +1413,8 @@ function App() {
                   <div className="nav-dots-divider" role="separator" />
                   <button onClick={closeNavAnd(() => navigate('search'))} className={page === 'search' ? 'active' : ''}><Search size={19} /><span>Search</span></button>
                   <button onClick={closeNavAnd(() => navigate('offers'))} className={page === 'offers' ? 'active' : ''}><BadgePercent size={19} /><span>Offers</span></button>
+                  <button onClick={closeNavAnd(() => { setAccountSection('Orders'); navigate('account') })} className={page === 'account' && accountSection === 'Orders' ? 'active' : ''}><Clock3 size={19} /><span>History</span></button>
+                  <button onClick={closeNavAnd(() => { setAccountSection('Tracking'); navigate('account') })} className={page === 'account' && accountSection === 'Tracking' ? 'active' : ''}><Navigation size={19} /><span>Track Order</span></button>
                   <button onClick={closeNavAnd(() => setCartOpen(true))} className="nav-dots-cart"><ShoppingBag size={19} /><span>Cart</span>{cartCount > 0 && <b>{cartCount}</b>}</button>
                 </nav>
               </aside>
