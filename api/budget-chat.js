@@ -206,28 +206,39 @@ function buildLocalReply(conversation, context) {
     }
   }
 
-  if (question.includes('recipe') || question.includes('cook') || question.includes('ingredients')) {
-    const pick = picks[0]
-    if (!pick) return 'No live menu items are available to suggest a dish right now.'
-    return `${pick.name} is on the live menu for ${rupee(pick.price)}${pick.desc ? ` — ${pick.desc}` : ''}`
-  }
-  if (question.includes('pool') || question.includes('hostel') || question.includes('share')) {
-    const feeLine = hasDeliveryFee ? `the ${rupee(deliveryFee)} delivery fee` : 'the live delivery fee'
-    return `Pool a hostel or office order so ${feeLine} is split between everyone.${dishList ? ` Live value picks from the menu: ${dishList}.` : ''}`
-  }
-  if (question.includes('coupon') || question.includes('offer')) {
-    if (!offers.length) return 'No offers are listed in the live app data.'
-    const rows = offers.map(item => {
+  const formatOffersTable = (list, heading = '### Live Offers') => {
+    if (!list.length) return ''
+    const rows = list.map(item => {
       const code = item.code || 'OFFER'
       const detail = item.detail || item.label || 'Live offer'
       const minVal = Number(item.minimum) || 0
       return `| **${code}** | ${detail} | ${minVal > 0 ? rupee(minVal) : 'None'} |`
     })
+    return [heading, '| Code | Offer | Min |', '| --- | --- | --- |', ...rows].join('\n')
+  }
+
+  if (question.includes('recipe') || question.includes('cook') || question.includes('ingredients')) {
+    const pick = picks[0]
+    if (!pick) return 'No live menu items are available to suggest a dish right now.'
     return [
-      '### Available Live Coupons',
-      '| Code | Offer | Min Order |',
-      '| --- | --- | --- |',
-      ...rows,
+      `### ${pick.name}`,
+      `- **Price:** ${rupee(pick.price)}`,
+      ...(pick.desc ? [`- **Details:** ${pick.desc}`] : []),
+    ].join('\n')
+  }
+  if (question.includes('pool') || question.includes('hostel') || question.includes('share')) {
+    const feeLine = hasDeliveryFee ? `the **${rupee(deliveryFee)}** delivery fee` : 'the live delivery fee'
+    const pickLines = picks.map(item => `- **${item.name}** — ${rupee(item.price)}`)
+    return [
+      '### Pool & Save',
+      `Share a hostel or campus order to split ${feeLine} across everyone.`,
+      ...(pickLines.length ? ['', '#### Value Menu Picks', ...pickLines] : []),
+    ].join('\n')
+  }
+  if (question.includes('coupon') || question.includes('offer')) {
+    if (!offers.length) return 'No offers are listed in the live app data.'
+    return [
+      formatOffersTable(offers, '### Available Live Coupons'),
       '',
       'Pick the offer with the lowest minimum your cart qualifies for.',
     ].join('\n')
@@ -251,15 +262,20 @@ function buildLocalReply(conversation, context) {
   }
   if (question.includes('cart') || question.includes('order')) {
     if (!items.length) {
-      const budgetLine = Number.isFinite(remaining) ? ` You have ${rupee(remaining)} remaining in your budget.` : ''
-      return `Your cart is empty.${budgetLine}${picks.length ? ` Live menu picks: ${dishList}.` : ''}`
+      const parts = ['### Your Cart', 'Your cart is currently empty.']
+      if (Number.isFinite(remaining)) parts.push(`- **Budget remaining:** ${rupee(remaining)}`)
+      if (picks.length) parts.push('', '#### Quick Picks', ...picks.map(item => `- **${item.name}** — ${rupee(item.price)}`))
+      return parts.join('\n')
     }
-    const feeText = hasDeliveryFee ? ` with ${rupee(deliveryFee)} delivery` : ''
-    const totalText = Number.isFinite(Number(cart.estimatedTotal)) ? ` and an estimated total of ${rupee(cart.estimatedTotal)}` : ''
-    const totalLine = `Your cart subtotal is ${rupee(cart.subtotal)}${feeText}${totalText}.`
-    const budgetLine = Number.isFinite(remaining) ? ` You have ${rupee(remaining)} remaining in your budget.` : ''
-    const coupon = offers[0]?.code ? ` Check whether ${offers[0].code} is eligible at checkout.` : ''
-    return `${totalLine}${budgetLine}${coupon}`
+    const parts = [
+      '### Your Cart Summary',
+      `- **Subtotal:** ${rupee(cart.subtotal)}`,
+      ...(hasDeliveryFee ? [`- **Delivery fee:** ${rupee(deliveryFee)}`] : []),
+      ...(Number.isFinite(Number(cart.estimatedTotal)) ? [`- **Estimated total:** ${rupee(cart.estimatedTotal)}`] : []),
+      ...(Number.isFinite(remaining) ? [`- **Budget remaining:** ${rupee(remaining)}`] : []),
+    ]
+    if (offers[0]?.code) parts.push('', `Check whether **${offers[0].code}** is eligible at checkout.`)
+    return parts.join('\n')
   }
   const extractOrderAmount = text => {
     const trimmed = String(text || '').trim()
@@ -275,24 +291,34 @@ function buildLocalReply(conversation, context) {
     const nextOffer = offers
       .filter(item => amount < (Number(item.minimum) || 0))
       .sort((a, b) => (Number(a.minimum) || 0) - (Number(b.minimum) || 0))[0]
-    if (eligible.length) {
-      const rows = eligible.map(item => `| **${item.code || 'OFFER'}** | ${item.detail || item.label || 'Live offer'} | ${Number(item.minimum) > 0 ? rupee(Number(item.minimum)) : 'None'} |`)
-      return [`### Offers for ${rupee(amount)}`, '| Code | Offer | Min Order |', '| --- | --- | --- |', ...rows].join('\n')
+    if (eligible.length) return formatOffersTable(eligible, `### Offers for ${rupee(amount)}`)
+    if (nextOffer) {
+      return [
+        `### Almost Unlocked (${rupee(amount)})`,
+        `Add **${rupee((Number(nextOffer.minimum) || 0) - amount)}** more to unlock **${nextOffer.code}** (${nextOffer.detail || nextOffer.label}).`,
+      ].join('\n')
     }
-    if (nextOffer) return `With **${rupee(amount)}**, add **${rupee((Number(nextOffer.minimum) || 0) - amount)}** more to unlock **${nextOffer.code}** (${nextOffer.detail || nextOffer.label}).`
   }
   const sections = []
   if (Number.isFinite(remaining) && budget.amount) {
-    sections.push(`**Budget:** ${rupee(remaining)} remaining (${rupee(safePerDay)}/day safe)`)
+    sections.push([
+      '### Budget Snapshot',
+      `- **Remaining:** ${rupee(remaining)}`,
+      `- **Safe daily spend:** ${rupee(safePerDay)}/day`,
+    ].join('\n'))
   }
   if (picks.length) {
-    sections.push('', '### Affordable Live Picks', ...picks.map(item => `- **${item.name}** — ${rupee(item.price)}`))
+    sections.push([
+      '### Affordable Picks',
+      ...picks.map(item => `- **${item.name}** — ${rupee(item.price)}`),
+    ].join('\n'))
+  } else {
+    sections.push('No live menu items are available right now.')
   }
   if (offers.length) {
-    const rows = offers.map(item => `| **${item.code || 'OFFER'}** | ${item.detail || item.label || 'Live offer'} | ${Number(item.minimum) > 0 ? rupee(Number(item.minimum)) : 'None'} |`)
-    sections.push('', '### Live Offers', '| Code | Offer | Min Order |', '| --- | --- | --- |', ...rows)
+    sections.push(formatOffersTable(offers, '### Live Offers'))
   }
-  return sections.length ? sections.join('\n') : 'No live menu items or offers are available right now.'
+  return sections.join('\n\n')
 }
 
 async function callGemini(apiKey, model, systemPrompt, conversation) {
