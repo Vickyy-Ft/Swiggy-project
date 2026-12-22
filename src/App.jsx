@@ -1983,6 +1983,156 @@ function OffersPage({ onOpen, liked, toggleLike, restaurants }) {
   )
 }
 
+const LIVE_ROAD_PTS = [
+  [105, 218],
+  [290, 218],
+  [290, 144],
+  [520, 144],
+  [520, 74],
+  [695, 74],
+]
+
+function getPointOnRoad(t) {
+  const clamped = Math.max(0, Math.min(1, t))
+  const segLengths = []
+  let total = 0
+  for (let i = 0; i < LIVE_ROAD_PTS.length - 1; i += 1) {
+    const dx = LIVE_ROAD_PTS[i + 1][0] - LIVE_ROAD_PTS[i][0]
+    const dy = LIVE_ROAD_PTS[i + 1][1] - LIVE_ROAD_PTS[i][1]
+    const len = Math.hypot(dx, dy)
+    segLengths.push(len)
+    total += len
+  }
+  let target = clamped * total
+  for (let i = 0; i < segLengths.length; i += 1) {
+    if (target <= segLengths[i] || i === segLengths.length - 1) {
+      const ratio = segLengths[i] ? target / segLengths[i] : 0
+      const [x1, y1] = LIVE_ROAD_PTS[i]
+      const [x2, y2] = LIVE_ROAD_PTS[i + 1]
+      return {
+        x: x1 + (x2 - x1) * ratio,
+        y: y1 + (y2 - y1) * ratio,
+        angle: (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI,
+        segIndex: i,
+      }
+    }
+    target -= segLengths[i]
+  }
+  return { x: LIVE_ROAD_PTS[0][0], y: LIVE_ROAD_PTS[0][1], angle: 0, segIndex: 0 }
+}
+
+function buildPartialRoadPath(t) {
+  const pt = getPointOnRoad(t)
+  const pts = LIVE_ROAD_PTS.slice(0, pt.segIndex + 1).map(([x, y]) => `${x},${y}`)
+  pts.push(`${pt.x.toFixed(1)},${pt.y.toFixed(1)}`)
+  return pts.length > 1 ? `M ${pts.join(' L ')}` : ''
+}
+
+function LiveRoadMap({ stage, restaurant }) {
+  const targetByStage = stage >= 4 ? 1 : stage === 3 ? 0.72 : stage === 2 ? 0.28 : 0.08
+  const [progress, setProgress] = useState(stage >= 4 ? 1 : 0.08)
+
+  useEffect(() => {
+    if (stage >= 4) {
+      setProgress(1)
+      return undefined
+    }
+    let rafId
+    let lastTs = performance.now()
+    const step = (ts) => {
+      const dt = Math.min((ts - lastTs) / 1000, 0.1)
+      lastTs = ts
+      setProgress((prev) => {
+        if (stage === 3) {
+          // Continuous smooth cruise along road toward 92%
+          const next = prev + dt * 0.045
+          return next >= 0.92 ? 0.35 : next
+        }
+        const diff = targetByStage - prev
+        if (Math.abs(diff) < 0.002) return targetByStage
+        return prev + diff * Math.min(1, dt * 3)
+      })
+      rafId = window.requestAnimationFrame(step)
+    }
+    rafId = window.requestAnimationFrame(step)
+    return () => window.cancelAnimationFrame(rafId)
+  }, [stage, targetByStage])
+
+  const rider = getPointOnRoad(progress)
+  const fullPathD = `M ${LIVE_ROAD_PTS.map(([x, y]) => `${x},${y}`).join(' L ')}`
+  const donePathD = buildPartialRoadPath(progress)
+  const [startX, startY] = LIVE_ROAD_PTS[0]
+  const [endX, endY] = LIVE_ROAD_PTS[LIVE_ROAD_PTS.length - 1]
+
+  return (
+    <div className="tracking-map" aria-label="Live delivery tracking map">
+      <svg viewBox="0 0 800 280" preserveAspectRatio="xMidYMid slice" className="tracking-road-svg" role="img" aria-label="Route from restaurant to delivery location">
+        {/* City background & subtle blocks */}
+        <rect x="0" y="0" width="800" height="280" fill="#eef2ea" />
+        <rect x="28" y="24" width="110" height="72" rx="10" fill="#dde9d6" />
+        <rect x="590" y="160" width="165" height="90" rx="12" fill="#dde9d6" />
+        <rect x="160" y="26" width="90" height="60" rx="8" fill="#e5e9e0" />
+        <rect x="330" y="26" width="145" height="78" rx="8" fill="#e5e9e0" />
+        <rect x="330" y="182" width="150" height="68" rx="8" fill="#e5e9e0" />
+        <rect x="44" y="128" width="190" height="58" rx="8" fill="#e5e9e0" />
+        <rect x="560" y="106" width="190" height="36" rx="8" fill="#e5e9e0" />
+
+        {/* Secondary cross streets */}
+        <g stroke="#f7f9f5" strokeWidth="14" strokeLinecap="round">
+          <line x1="0" y1="74" x2="800" y2="74" />
+          <line x1="0" y1="144" x2="800" y2="144" />
+          <line x1="0" y1="218" x2="800" y2="218" />
+          <line x1="290" y1="0" x2="290" y2="280" />
+          <line x1="520" y1="0" x2="520" y2="280" />
+          <line x1="105" y1="0" x2="105" y2="280" />
+          <line x1="695" y1="0" x2="695" y2="280" />
+        </g>
+
+        {/* Main road curb & asphalt centerline */}
+        <path d={fullPathD} fill="none" stroke="#d5dcd0" strokeWidth="30" strokeLinecap="round" strokeLinejoin="round" />
+        <path d={fullPathD} fill="none" stroke="#ffffff" strokeWidth="24" strokeLinecap="round" strokeLinejoin="round" />
+
+        {/* Dashed upcoming route along road */}
+        <path d={fullPathD} fill="none" stroke="#ff5200" strokeWidth="3.5" strokeDasharray="8 9" strokeOpacity="0.45" strokeLinecap="round" strokeLinejoin="round" />
+
+        {/* Solid completed progress trail along road */}
+        {donePathD && (
+          <path d={donePathD} fill="none" stroke="#ff5200" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
+        )}
+
+        {/* Restaurant pin */}
+        <g transform={`translate(${startX}, ${startY})`}>
+          <circle r="19" fill="#ff5200" stroke="#ffffff" strokeWidth="3" />
+          <text x="0" y="5" textAnchor="middle" fill="#fff" fontSize="13" fontWeight="800">R</text>
+          <rect x="-56" y="25" width="112" height="20" rx="10" fill="rgba(255,255,255,0.95)" stroke="#eceef2" />
+          <text x="0" y="39" textAnchor="middle" fill="#1d1d1f" fontSize="10.5" fontWeight="700">{String(restaurant || 'Restaurant').slice(0, 16)}</text>
+        </g>
+
+        {/* Delivery destination pin */}
+        <g transform={`translate(${endX}, ${endY})`}>
+          <circle r="19" fill="#16a34a" stroke="#ffffff" strokeWidth="3" />
+          <circle r="5" fill="#ffffff" />
+          <rect x="-34" y="25" width="68" height="20" rx="10" fill="rgba(255,255,255,0.95)" stroke="#eceef2" />
+          <text x="0" y="39" textAnchor="middle" fill="#1d1d1f" fontSize="10.5" fontWeight="700">You</text>
+        </g>
+
+        {/* Animated rider marker following exact road angle */}
+        <g transform={`translate(${rider.x.toFixed(1)}, ${rider.y.toFixed(1)})`}>
+          {stage < 4 && <circle r="24" fill="#ff5200" fillOpacity="0.18" className="rider-pulse-ring" />}
+          <circle r="16" fill="#1d1d1f" stroke="#ffffff" strokeWidth="3" />
+          <g transform={`rotate(${rider.angle.toFixed(1)})`}>
+            <polygon points="8,0 -5,-5.5 -2,0 -5,5.5" fill="#ff5200" />
+          </g>
+        </g>
+      </svg>
+      <div className="tracking-live-pill">
+        <span className={stage < 4 ? 'pulse' : 'done'} />
+        {stage >= 4 ? 'Arrived at doorstep' : stage === 3 ? 'On the way via main road' : stage === 2 ? 'Preparing & picking up' : 'Order confirmed'}
+      </div>
+    </div>
+  )
+}
+
 function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section, setSection, trackedOrderId, onTrackOrderId, onOpen, orders, address, onEditAddress, budget, setBudget, menuItems, h2cProfile, h2cBookings, onH2CNew, onH2CTrack, onH2CBookAgain, onH2CSaveProfile, LocationModal, messmateProfile, onSaveMessMateProfile, messmateDishPrefs, onRemoveMessMateDishPref, onOpenMessMate }) {
   const [selectedOrder, setSelectedOrder] = useState(null)
   const [trackingStage, setTrackingStage] = useState(1)
@@ -2122,14 +2272,7 @@ function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section,
                   <small>{latestOrder.status === 'Delivered' ? latestOrder.date : String(latestOrder.status).startsWith('Cancelled') ? 'refund processed' : 'estimated delivery'}</small>
                 </span>
               </div>
-              <div className="tracking-map" aria-label="Delivery tracking map">
-                <div className="tracking-road road-one"></div>
-                <div className="tracking-road road-two"></div>
-                <div className="tracking-route"></div>
-                <div className="tracking-marker restaurant-marker"><Utensils size={18} /></div>
-                <div className={`tracking-marker rider-marker stage-${trackingStage}`}><Navigation size={18} /></div>
-                <div className="tracking-marker home-marker"><MapPin size={18} /></div>
-              </div>
+              <LiveRoadMap stage={trackingStage} restaurant={latestOrder.restaurant} />
               <div className="tracking-status-list">
                 {[
                   ['Order confirmed', 'Restaurant received your order'],

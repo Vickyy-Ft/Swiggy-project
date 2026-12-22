@@ -202,6 +202,8 @@ body:has(.app.mobile-preview-mode) { background: #e9eef4; }
 .app.mobile-preview-mode .account-hero svg { display: none; }
 .app.mobile-preview-mode .account-options { grid-template-columns: 1fr; gap: 10px; }
 .app.mobile-preview-mode .account-options button { height: auto; min-height: 66px; padding: 14px 16px; }
+.app.mobile-preview-mode .tracking-map { height: 220px; }
+.app.mobile-preview-mode .tracking-status-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .app.mobile-preview-mode .account-mobile-link { display: flex; }
 .app.mobile-preview-mode .h2c-stepper {
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -614,12 +616,15 @@ main { min-height: calc(100vh - 80px); }
 .tracking-header h3 { margin: 4px 0 0; }
 .tracking-eta { display: flex; flex-direction: column; align-items: flex-end; background: #fff3e7; border-radius: 10px; padding: 9px 12px; }
 .tracking-eta b { color: #c95f10; font-size: 18px; }.tracking-eta small { color: #686b78; letter-spacing: 0; }
-.tracking-map { height: 280px; position: relative; overflow: hidden; border-radius: 12px; background: #edf1e8; border: 1px solid #e2e7dc; }
-.tracking-road { position: absolute; background: #fff; border: 1px solid #dde3d8; box-shadow: 0 0 0 10px #f7f8f4; }.road-one { width: 120%; height: 28px; left: -10%; top: 48%; transform: rotate(-12deg); }.road-two { width: 28px; height: 130%; left: 56%; top: -15%; transform: rotate(18deg); }
-.tracking-route { position: absolute; width: 55%; height: 45%; left: 20%; top: 27%; border-top: 4px dashed #fc8019; border-right: 4px dashed #fc8019; border-radius: 0 80% 0 0; transform: rotate(-8deg); }
-.tracking-marker { position: absolute; z-index: 2; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; color: white; box-shadow: 0 5px 12px rgba(0,0,0,.18); }
-.restaurant-marker { left: 10%; bottom: 18%; background: #fc8019; }.home-marker { right: 8%; top: 12%; background: #60b246; }
-.rider-marker { left: 46%; top: 42%; background: #3d4152; transition: left .8s, top .8s; }.rider-marker.stage-2 { left: 38%; top: 36%; }.rider-marker.stage-3 { left: 58%; top: 28%; }.rider-marker.stage-4 { left: 82%; top: 18%; }
+.tracking-map { height: 280px; position: relative; overflow: hidden; border-radius: 14px; background: #eef2ea; border: 1px solid #dde3d8; }
+.tracking-road-svg { width: 100%; height: 100%; display: block; }
+.rider-pulse-ring { animation: riderPulse 1.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes riderPulse { 0% { transform: scale(0.75); opacity: 0.65; } 100% { transform: scale(1.45); opacity: 0; } }
+.tracking-live-pill { position: absolute; left: 12px; top: 12px; display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,0.95); border: 1px solid #eceef2; box-shadow: 0 4px 12px rgba(17,24,39,0.08); font-size: 12px; font-weight: 700; color: #1d1d1f; }
+.tracking-live-pill span { width: 8px; height: 8px; border-radius: 50%; background: #ff5200; }
+.tracking-live-pill span.pulse { animation: liveDot 1.2s ease-in-out infinite; }
+.tracking-live-pill span.done { background: #16a34a; }
+@keyframes liveDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }
 .tracking-status-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 18px 0; }
 .tracking-status { display: flex; align-items: flex-start; gap: 8px; opacity: .45; }.tracking-status.active, .tracking-status.completed { opacity: 1; }
 .tracking-status > span { width: 28px; height: 28px; border-radius: 50%; background: #eee; display: grid; place-items: center; flex-shrink: 0; font-size: 12px; font-weight: 800; }.tracking-status.completed > span { background: #60b246; color: white; }.tracking-status.active > span { background: #fc8019; color: white; }
