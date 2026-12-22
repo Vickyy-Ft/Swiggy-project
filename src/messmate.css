@@ -711,10 +711,110 @@ body:has(.mm-route-main) {
 .mm-prediction-banner p { margin: 0; font-size: 13.5px; max-width: 76ch; }
 .mm-pred-actions { display: flex; gap: 8px; }
 
+/* Compact Demo Dropdown + 65/35 Dashboard Layout */
+.mm-demo-bar.mm-demo-compact {
+  padding: 10px 14px;
+  display: grid;
+  gap: 8px;
+}
+.mm-demo-compact-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.mm-demo-compact-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--mm-orange-deep);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.mm-demo-select {
+  height: 36px;
+  min-width: 190px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid #E2E5EA;
+  background: #FFFFFF;
+  color: var(--mm-ink);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.mm-sidebar-pools-card {
+  margin-top: 16px;
+  display: grid;
+  gap: 12px;
+}
+.mm-sidebar-pools-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mm-sidebar-pools-head small {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--mm-orange-deep);
+}
+.mm-sidebar-pools-head h4 {
+  margin: 2px 0 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--mm-ink);
+}
+.mm-sidebar-pool-list {
+  display: grid;
+  gap: 10px;
+}
+.mm-sidebar-pool-item {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--mm-border);
+  border-radius: 12px;
+  background: #F8F9FA;
+  padding: 10px 12px;
+  display: grid;
+  gap: 6px;
+  cursor: pointer;
+  transition: border-color 200ms ease, background 200ms ease;
+}
+.mm-sidebar-pool-item:hover {
+  border-color: #FFD2BE;
+  background: #FFF6F1;
+}
+.mm-sidebar-pool-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--mm-ink);
+}
+.mm-sidebar-pool-top span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--mm-orange-deep);
+}
+.mm-sidebar-pool-item small {
+  font-size: 11.5px;
+  color: var(--mm-muted);
+  font-weight: 600;
+}
+
 /* Responsive Two-Column Dashboard Shell + Sticky BudgetBuddy Card */
 .mm-dashboard-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 310px;
+  grid-template-columns: minmax(0, 65fr) minmax(0, 35fr);
   gap: 20px;
   align-items: start;
 }

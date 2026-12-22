@@ -613,32 +613,29 @@ export function MessMatePage({
         </div>
       </header>
 
-      {/* Hackathon Demo Mode Bar */}
-      <section className="mm-demo-bar" aria-label="Hackathon Demo Mode Scenarios">
-        <div className="mm-demo-bar-head">
-          <span><Sparkles size={14} /> HACKATHON DEMO MODE</span>
+      {/* Compact Demo Scenario Dropdown */}
+      <section className="mm-demo-bar mm-demo-compact" aria-label="Demo scenarios">
+        <div className="mm-demo-compact-row">
+          <span className="mm-demo-compact-label"><Sparkles size={14} /> Demo Scenario</span>
+          <select
+            className="mm-demo-select"
+            aria-label="Choose demo scenario"
+            value={demoScenario}
+            onChange={event => selectDemoScenario(event.target.value)}
+          >
+            {DEMO_SCENARIOS.map(sc => (
+              <option key={sc.id} value={sc.id}>{sc.shortLabel}</option>
+            ))}
+          </select>
           {effectiveState.isDemo && (
             <button type="button" className="mm-link-btn" onClick={() => selectDemoScenario('live')}>
-              Reset to Live Mode
+              Reset to Live
             </button>
           )}
         </div>
-        <div className="mm-demo-pills">
-          {DEMO_SCENARIOS.map(sc => (
-            <button
-              key={sc.id}
-              type="button"
-              className={`mm-demo-pill-btn ${demoScenario === sc.id ? 'active' : ''}`}
-              onClick={() => selectDemoScenario(sc.id)}
-              title={sc.description}
-            >
-              {sc.shortLabel}
-            </button>
-          ))}
-        </div>
         {effectiveState.isDemo && (
           <div className="mm-demo-notice">
-            <b>DEMO DATA ACTIVE ({DEMO_SCENARIOS.find(s => s.id === demoScenario)?.title}):</b>{' '}
+            <b>DEMO DATA ({DEMO_SCENARIOS.find(s => s.id === demoScenario)?.title}):</b>{' '}
             {DEMO_SCENARIOS.find(s => s.id === demoScenario)?.description}
           </div>
         )}
@@ -1738,6 +1735,47 @@ export function MessMatePage({
               >
                 <BadgePercent size={16} /> Find Meals Within My Budget
               </button>
+            </div>
+
+            <div className="mm-card mm-sidebar-pools-card">
+              <div className="mm-sidebar-pools-head">
+                <div>
+                  <small>ACTIVE HOSTEL POOLS</small>
+                  <h4>Pools ({activePoolsForMess.length})</h4>
+                </div>
+                <button type="button" className="mm-link-btn" onClick={() => setActiveTab('pools')}>
+                  View All ›
+                </button>
+              </div>
+              {activePoolsForMess.length === 0 ? (
+                <p className="mm-muted-p">No active pools right now. Start one to split delivery fees.</p>
+              ) : (
+                <div className="mm-sidebar-pool-list">
+                  {activePoolsForMess.slice(0, 2).map(pool => {
+                    const count = (pool.orders || []).filter(o => o.status === 'confirmed').length
+                    const target = pool.minOrdersForFullBenefit || 4
+                    const remainingMs = Math.max(0, new Date(pool.expiresAt).getTime() - now.getTime())
+                    const pct = Math.min(100, Math.round((count / target) * 100))
+                    return (
+                      <button
+                        key={pool.id}
+                        type="button"
+                        className="mm-sidebar-pool-item"
+                        onClick={() => setActiveTab('pools')}
+                      >
+                        <div className="mm-sidebar-pool-top">
+                          <b>{pool.restaurantName}</b>
+                          <span><Timer size={12} /> {formatCountdownMs(remainingMs)}</span>
+                        </div>
+                        <div className="mm-bar-track">
+                          <span className={`mm-bar-fill ${count >= target ? 'green' : 'orange'}`} style={{ width: `${pct}%` }} />
+                        </div>
+                        <small>{count}/{target} students joined</small>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           </aside>
         )}
