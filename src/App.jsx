@@ -3140,8 +3140,9 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
       <button
         className={`budget-buddy-fab ${open ? 'open' : ''}`}
         onClick={() => {
-          setLogoSpinning(true)
-          window.setTimeout(() => setLogoSpinning(false), 300)
+          setLogoSpinning(false)
+          window.requestAnimationFrame(() => setLogoSpinning(true))
+          window.setTimeout(() => setLogoSpinning(false), 1150)
           onToggle()
         }}
         aria-label={open ? 'Close Swiggy BudgetBuddy' : 'Open Swiggy BudgetBuddy'}
