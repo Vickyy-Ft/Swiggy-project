@@ -381,6 +381,9 @@ main { min-height: calc(100vh - 80px); }
 .location-search:focus-within { border-color: #fc8019; box-shadow: 0 0 0 3px rgba(252,128,25,.10); background: white; }
 .location-search input { font-size: 16px; }
 .location-search input { flex: 1; height: 100%; border: 0; outline: 0; min-width: 0; }.location-search button { border: 0; background: none; color: #686b78; }
+.analyse-location-btn { width: 100%; margin: 0 0 12px; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid #ffd5be; background: #fff4ed; color: #ff5900; font-size: 14.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 9px; cursor: pointer; transition: background .15s ease, border-color .15s ease, transform .15s ease; }
+.analyse-location-btn:hover:not(:disabled) { background: #ffe8da; border-color: #ffb994; transform: translateY(-1px); }
+.analyse-location-btn:disabled { opacity: 0.7; cursor: wait; }
 .location-section-label { color: #686b78; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .8px; margin: 2px 0 6px; }
 .location-list { flex: 1; min-height: 100px; overflow-y: auto; padding-right: 4px; }
  .location-empty { margin: 18px 8px; color: #686b78; font-size: 14px; }

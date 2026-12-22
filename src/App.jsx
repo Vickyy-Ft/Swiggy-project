@@ -2398,6 +2398,51 @@ function LocationModal({ location, onClose, onSelect }) {
     }
   }, [location.lat, location.lng])
 
+  const analyseCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      setLocationStatus('Location access is not supported by this browser.')
+      return
+    }
+    setIsResolvingPin(true)
+    setLocationStatus('Analysing your current location...')
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const lat = position.coords.latitude
+        const lng = position.coords.longitude
+        setPinnedLocation({ lat, lng })
+        if (mapRef.current && window.L) {
+          mapRef.current.setView([lat, lng], 15)
+          if (markerRef.current) markerRef.current.setLatLng([lat, lng])
+          else markerRef.current = window.L.marker([lat, lng]).addTo(mapRef.current)
+        }
+        try {
+          const response = await fetch(`/api/location?type=reverse&lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`)
+          if (!response.ok) throw new Error('Reverse lookup failed')
+          const resolved = await response.json()
+          const place = {
+            main: resolved.main || 'Current location',
+            detail: resolved.detail || `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
+            lat: Number.isFinite(Number(resolved.lat)) ? Number(resolved.lat) : lat,
+            lng: Number.isFinite(Number(resolved.lng)) ? Number(resolved.lng) : lng,
+          }
+          setPinnedPlace(place)
+          setLocationStatus(`Detected: ${place.main}${place.detail ? `, ${place.detail}` : ''}`)
+        } catch {
+          setPinnedPlace(null)
+          setLocationStatus(`Pinned GPS (${lat.toFixed(4)}, ${lng.toFixed(4)}). Click Confirm pin to use it.`)
+        } finally {
+          setIsResolvingPin(false)
+        }
+      },
+      (error) => {
+        setIsResolvingPin(false)
+        if (error.code === 1) setLocationStatus('Location permission denied. Please allow location access or pick on the map.')
+        else setLocationStatus('Unable to detect your current location. Please try again or pick on the map.')
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+    )
+  }
+
   const confirmPinnedLocation = () => {
     if (!pinnedLocation) return
     if (pinnedPlace) {
@@ -2435,9 +2480,18 @@ function LocationModal({ location, onClose, onSelect }) {
         </div>
         <div className="location-search">
           <Search size={22} />
-          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search for a city, state or locality" />
+          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search for a college, city, state or locality" />
           {query && <button onClick={() => setQuery('')} aria-label="Clear location search"><X size={16} /></button>}
         </div>
+        <button
+          type="button"
+          className="analyse-location-btn"
+          onClick={analyseCurrentLocation}
+          disabled={isResolvingPin}
+        >
+          <Navigation size={17} />
+          <span>{isResolvingPin ? 'Analysing current location...' : 'Analyse my current location'}</span>
+        </button>
         <div className="manual-map-section">
           <div className="manual-map-heading">
             <span><b>Choose on map</b><small>Tap anywhere to place the delivery pin</small></span>
