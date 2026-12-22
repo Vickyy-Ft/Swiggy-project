@@ -88,7 +88,53 @@ body:has(.app.mobile-preview-mode) { background: #e8edf2; }
 .app.mobile-preview-mode .account-page { padding: 16px 12px 40px; }
 .app.mobile-preview-mode .account-hero { padding: 20px; }
 .app.mobile-preview-mode .account-hero svg { display: none; }
-.app.mobile-preview-mode .mobile-nav { display: grid; left: 50%; transform: translateX(-50%); width: min(412px, 100%); }
+.app.mobile-preview-mode .mobile-nav {
+  display: flex;
+  position: fixed;
+  z-index: 40;
+  bottom: 0;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: min(412px, 100%);
+  height: 68px;
+  background: #fff;
+  border-top: 1px solid #e5e7eb;
+  border-left: 1px solid #d7dde5;
+  border-right: 1px solid #d7dde5;
+  box-shadow: 0 -4px 18px rgba(17, 24, 39, 0.06);
+  justify-content: space-around;
+  align-items: center;
+  padding: 0 4px;
+  box-sizing: border-box;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.app.mobile-preview-mode .mobile-nav::-webkit-scrollbar { display: none; }
+.app.mobile-preview-mode .mobile-nav button {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: none;
+  color: #686b78;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 0 2px;
+  position: relative;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 180ms ease;
+}
+.app.mobile-preview-mode .mobile-nav button:hover,
+.app.mobile-preview-mode .mobile-nav button.active { color: #ff5200; }
+.app.mobile-preview-mode .mobile-nav b { top: 8px; right: calc(50% - 16px); }
+.app.mobile-preview-mode main { padding-bottom: 84px; }
 .app.mobile-preview-mode .budget-buddy-fab { right: max(14px, calc(50% - 192px)); bottom: 80px; width: 56px; height: 56px; }
 .app.mobile-preview-mode .budget-buddy-logo { width: 56px; height: 56px; }
 .app.mobile-preview-mode .budget-buddy-panel { width: min(412px, 100%); }
