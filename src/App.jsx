@@ -1764,6 +1764,18 @@ function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, resta
           </article>
 
           <article className="service-card tone-dineout">
+            <div className="service-card-visual service-dineout-video-wrap">
+              <video
+                className="service-dineout-video"
+                src="/campus-dineout.mp4"
+                autoPlay
+                loop
+                muted
+                playsInline
+                preload="auto"
+                aria-label="Campus Dineout squad dining animation"
+              />
+            </div>
             <div className="service-card-body">
               <div className="service-card-top">
                 <span className="service-icon"><UtensilsCrossed size={18} /></span>
