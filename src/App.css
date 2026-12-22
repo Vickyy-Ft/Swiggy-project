@@ -589,30 +589,33 @@ main { min-height: calc(100vh - 80px); }
 .dineout-cta-btn { border: 0; border-radius: 9px; background: #fc8019; color: #fff; font-weight: 800; font-size: 14px; padding: 12px 18px; white-space: nowrap; }
 .dineout-cta-btn:hover { background: #e66f0b; }
 
-.dineout-page { max-width: 1320px; margin: auto; padding: 24px 28px 90px; }
-.dineout-topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.dineout-page { max-width: 1440px; margin: auto; padding: 24px 24px 90px; }
+.dineout-topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
 .dineout-topbar .back-button { margin-bottom: 0; }
-.dineout-budget-chip { background: #f8f8f8; border: 1px solid #e6e8ef; border-radius: 999px; padding: 7px 14px; font-size: 13px; color: #3d4152; }
-.dineout-hero { display: flex; justify-content: space-between; align-items: center; gap: 24px; background: #fffaf5; border: 1.5px solid #f7d9be; border-radius: 16px; padding: 26px; margin-bottom: 18px; }
-.dineout-hero h1 { margin: 10px 0 6px; font-size: 28px; letter-spacing: -.6px; }
-.dineout-hero p { margin: 0; color: #686b78; max-width: 65ch; line-height: 1.48; }
-.dineout-squad-box { min-width: 230px; background: #fff; border: 1px solid #eee; border-radius: 12px; padding: 14px 16px; display: grid; gap: 8px; }
-.dineout-squad-box small { font-size: 10.5px; font-weight: 800; letter-spacing: .7px; color: #fc8019; }
-.dineout-squad-box > span { font-size: 11.5px; color: #686b78; }
+.dineout-budget-chip { background: #FFFFFF; border: 1px solid #E9ECEF; border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 600; color: #1D1D1F; box-shadow: 0 2px 8px rgba(29, 29, 31, .04); }
+.dineout-hero { display: flex; justify-content: space-between; align-items: center; gap: 24px; background: #FFF6F1; border: 1px solid #FFD8C7; border-radius: 16px; padding: 24px 28px; margin-bottom: 20px; box-shadow: 0 4px 16px rgba(29, 29, 31, .04); }
+.dineout-hero h1 { margin: 8px 0 6px; font-size: 28px; font-weight: 800; color: #1D1D1F; letter-spacing: -.02em; }
+.dineout-hero p { margin: 0; color: #686B78; max-width: 65ch; line-height: 1.5; }
+.dineout-squad-box { min-width: 240px; background: #FFFFFF; border: 1px solid #E9ECEF; border-radius: 16px; padding: 16px; display: grid; gap: 8px; box-shadow: 0 4px 16px rgba(29, 29, 31, .05); }
+.dineout-squad-box small { font-size: 10.5px; font-weight: 800; letter-spacing: .06em; color: #FF5200; }
+.dineout-squad-box > span { font-size: 12px; color: #686B78; }
 .dineout-stepper { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.dineout-stepper button { width: 34px; height: 34px; border: 1px solid #e2e5e9; border-radius: 8px; background: #fff; color: #202124; display: grid; place-items: center; }
-.dineout-stepper b { font-size: 17px; }
-.dineout-toast { display: flex; align-items: center; gap: 8px; background: #edf7e9; border: 1px solid #b8dfab; color: #2d6f24; padding: 11px 14px; border-radius: 10px; font-size: 13.5px; font-weight: 700; margin-bottom: 14px; }
-.dineout-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-.dineout-card { border: 1px solid #eceef2; border-radius: 14px; background: #fff; overflow: hidden; display: flex; flex-direction: column; }
-.dineout-card-img { position: relative; height: 170px; background: #f2f2f2; }
-.dineout-card-img img { width: 100%; height: 100%; object-fit: cover; }
-.dineout-card-img:after { content: ""; position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, rgba(0,0,0,.78)); }
-.dineout-occasion-tag { position: absolute; top: 10px; left: 10px; z-index: 2; background: rgba(255,255,255,.94); color: #202124; font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 999px; }
-.dineout-card-body { padding: 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.dineout-stepper button { width: 36px; height: 36px; border: 1px solid #E2E5E9; border-radius: 10px; background: #F8F9FA; color: #1D1D1F; display: grid; place-items: center; transition: background 200ms ease, border-color 200ms ease, color 200ms ease; }
+.dineout-stepper button:hover { background: #FFF1EB; border-color: #FFD2BE; color: #FF5200; }
+.dineout-stepper b { font-size: 18px; color: #1D1D1F; }
+.dineout-toast { display: flex; align-items: center; gap: 8px; background: #EAF7ED; border: 1px solid #B8DFAB; color: #1F7A32; padding: 12px 16px; border-radius: 12px; font-size: 13.5px; font-weight: 700; margin-bottom: 16px; }
+.dineout-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+.dineout-card { border: 1px solid #E9ECEF; border-radius: 16px; background: #FFFFFF; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 4px 16px rgba(29, 29, 31, .045); transition: transform 200ms cubic-bezier(.22,1,.36,1), box-shadow 200ms ease, border-color 200ms ease; }
+.dineout-card:hover { transform: translateY(-2px); border-color: #FFD2BE; box-shadow: 0 10px 26px rgba(29, 29, 31, .08); }
+.dineout-card-img { position: relative; height: 176px; background: #F1F3F5; overflow: hidden; }
+.dineout-card-img img { width: 100%; height: 100%; object-fit: cover; transition: transform 280ms ease; }
+.dineout-card:hover .dineout-card-img img { transform: scale(1.03); }
+.dineout-card-img:after { content: ""; position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, rgba(0,0,0,.72)); }
+.dineout-occasion-tag { position: absolute; top: 12px; left: 12px; z-index: 2; background: rgba(255,255,255,.95); color: #1D1D1F; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,.1); }
+.dineout-card-body { padding: 18px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
 .dineout-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-.dineout-card-head h3 { margin: 0; font-size: 17px; }
-.dineout-card-head small { color: #686b78; font-size: 12.5px; }
+.dineout-card-head h3 { margin: 0; font-size: 17.5px; font-weight: 800; color: #1D1D1F; }
+.dineout-card-head small { color: #686B78; font-size: 12.5px; }
 .dineout-meta, .dineout-perk { margin: 0; display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: #5b5f6d; }
 .dineout-split-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: #f8f9fb; border-radius: 10px; padding: 10px 12px; margin-top: 2px; }
 .dineout-split-summary div { display: flex; flex-direction: column; }
