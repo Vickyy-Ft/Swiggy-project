@@ -342,10 +342,10 @@ main { min-height: calc(100vh - 80px); }
 .budget-buddy-fab { position: fixed; right: 24px; bottom: 24px; z-index: 90; width: 64px; height: 64px; border: 0; border-radius: 50%; background: #fc8019; color: white; display: grid; place-items: center; box-shadow: 0 8px 24px rgba(252,128,25,.38), 0 0 0 0 rgba(252,128,25,.35); animation: buddy-glow 1.8s infinite; transition: transform .18s cubic-bezier(.22,1,.36,1), box-shadow .18s ease; will-change: transform; }
 .budget-buddy-fab:hover { transform: scale(1.07); box-shadow: 0 12px 28px rgba(252,128,25,.46); }
 .budget-buddy-fab:active { transform: scale(0.95); }
-.budget-buddy-fab.open { transform: rotate(8deg); }
-.budget-buddy-fab.open:hover { transform: rotate(8deg) scale(1.07); }
-.budget-buddy-fab.open .budget-buddy-logo,
-.budget-buddy-logo.spinning { animation: logo-flip 1.1s cubic-bezier(.12,.85,.25,1) forwards; }
+.budget-buddy-fab.open { transform: none; }
+.budget-buddy-fab.open:hover { transform: scale(1.07); }
+.budget-buddy-fab.tossing { animation: coin-toss-arc 0.9s cubic-bezier(.22, .61, .36, 1) forwards !important; }
+.budget-buddy-logo.spinning { animation: logo-flip 0.9s cubic-bezier(.15, .85, .3, 1) forwards; }
 .budget-buddy-logo { width: 64px; height: 64px; object-fit: cover; border-radius: 50%; will-change: transform; backface-visibility: visible; }
 .buddy-robot { position: relative; width: 42px; height: 42px; display: block; }
 .buddy-antennna { position: absolute; left: 19px; top: -5px; width: 4px; height: 13px; border-radius: 4px; background: white; }
@@ -422,12 +422,17 @@ main { min-height: calc(100vh - 80px); }
 .buddy-conversation { max-height: 220px; overflow-y: auto; display: grid; gap: 8px; margin-bottom: 10px; }.buddy-turn { max-width: 88%; padding: 9px 10px; border-radius: 10px; font-size: 13px; line-height: 1.4; }.buddy-turn.user { justify-self: end; background: #fff3e7; color: #8a4a16; }.buddy-turn.assistant { justify-self: start; background: #f4f5f7; color: #3d4152; }
 .buddy-loading { min-height: 54px; display: flex; align-items: center; gap: 5px; background: #f4f5f7; border-radius: 10px; padding: 10px; }.buddy-loading span { width: 7px; height: 7px; border-radius: 50%; background: #fc8019; animation: buddy-thinking .6s infinite alternate; }.buddy-loading span:nth-child(2) { animation-delay: .12s; }.buddy-loading span:nth-child(3) { animation-delay: .24s; }.buddy-loading b { color: #686b78; font-size: 12px; margin-left: 4px; }.buddy-chat-error { color: #d64545; font-size: 12px; margin-top: 8px; }
 @keyframes buddy-thinking { from { transform: translateY(3px); opacity: .45; } to { transform: translateY(-3px); opacity: 1; } }
+@keyframes coin-toss-arc {
+  0% { transform: translateY(0) scale(1); }
+  28% { transform: translateY(-58px) scale(1.14); }
+  58% { transform: translateY(-22px) scale(1.06); }
+  78% { transform: translateY(0) scale(0.95); }
+  88% { transform: translateY(-10px) scale(1.02); }
+  100% { transform: translateY(0) scale(1); }
+}
 @keyframes logo-flip {
-  0% { transform: perspective(460px) rotateY(0deg) scale(1); }
-  20% { transform: perspective(460px) rotateY(540deg) scale(1.12); }
-  55% { transform: perspective(460px) rotateY(1260deg) scale(1.06); }
-  85% { transform: perspective(460px) rotateY(1710deg) scale(1.02); }
-  100% { transform: perspective(460px) rotateY(1800deg) scale(1); }
+  0% { transform: perspective(420px) rotateY(0deg); }
+  100% { transform: perspective(420px) rotateY(1800deg); }
 }
 .budget-buddy-input { border-top: 1px solid #eee; height: 58px; flex-shrink: 0; display: flex; align-items: center; padding: 8px 10px; }.budget-buddy-input input { flex: 1; height: 40px; border: 0; outline: 0; padding: 0 8px; }.budget-buddy-input button { width: 38px; height: 38px; border: 0; border-radius: 50%; background: #fc8019; color: white; font-size: 20px; }
 .budget-cart-warning { border: 1px solid #f1c75b; background: #fff9e8; border-radius: 10px; padding: 12px; margin: 12px 0 4px; }.budget-cart-warning div { display: flex; flex-direction: column; }.budget-cart-warning span { color: #686b78; margin-top: 4px; }.budget-cart-warning p { color: #686b78; }.budget-cart-warning button { width: 100%; height: 38px; border: 1px solid #fc8019; background: white; color: #fc8019; border-radius: 7px; font-weight: 800; }
