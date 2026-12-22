@@ -1415,6 +1415,7 @@ function App() {
                   <button onClick={closeNavAnd(() => navigate('offers'))} className={page === 'offers' ? 'active' : ''}><BadgePercent size={19} /><span>Offers</span></button>
                   <button onClick={closeNavAnd(() => { setAccountSection('Orders'); navigate('account') })} className={page === 'account' && accountSection === 'Orders' ? 'active' : ''}><Clock3 size={19} /><span>History</span></button>
                   <button onClick={closeNavAnd(() => { setAccountSection('Tracking'); navigate('account') })} className={page === 'account' && accountSection === 'Tracking' ? 'active' : ''}><Navigation size={19} /><span>Track Order</span></button>
+                  <button onClick={closeNavAnd(() => { setAccountSection('Favourites'); navigate('account') })} className={page === 'account' && accountSection === 'Favourites' ? 'active' : ''}><Heart size={19} /><span>Favourites</span></button>
                   <button onClick={closeNavAnd(() => setCartOpen(true))} className="nav-dots-cart"><ShoppingBag size={19} /><span>Cart</span>{cartCount > 0 && <b>{cartCount}</b>}</button>
                 </nav>
               </aside>
@@ -2002,16 +2003,12 @@ function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section,
 
   return (
     <section className="account-page">
-      <div className="account-hero"><div><span>{demoUser ? 'WELCOME BACK' : 'WELCOME TO SWIGGY'}</span><h2>{demoUser ? `Hello, ${demoUser}!` : 'Sign in to your account'}</h2><p>{demoUser ? 'Manage orders, addresses and favourites' : 'Use quick demo access or sign in'}</p><button onClick={demoUser ? onLogout : onLogin}>{demoUser ? 'Log out' : 'Sign In'}</button></div><Utensils size={150} /></div>
-      <div className="account-options">
-        <button onClick={() => setSection(section === 'Orders' ? '' : 'Orders')}><ShoppingBag /><span><b>Orders</b><small>View your order history</small></span><b>›</b></button>
-        <button onClick={() => setSection(section === 'Tracking' ? '' : 'Tracking')}><Navigation /><span><b>Track order</b><small>{latestOrder ? `Order #${latestOrder.id}` : 'No active orders'}</small></span><b>›</b></button>
-        <button onClick={() => setSection(section === 'Budget' ? '' : 'Budget')}><BadgePercent /><span><b>Budget Planner</b><small>{metrics.remaining} remaining · {metrics.safePerDay}/day</small></span><b>›</b></button>
-        <button onClick={() => setSection(section === 'Addresses' ? '' : 'Addresses')}><MapPin /><span><b>Addresses</b><small>Manage delivery locations</small></span><b>›</b></button>
-        <button onClick={() => setSection(section === 'Favourites' ? '' : 'Favourites')}><Heart /><span><b>Favourites</b><small>{liked.length} saved restaurants</small></span><b>›</b></button>
-        <button onClick={() => setSection(section === 'H2C' ? '' : 'H2C')}><LunchboxIcon /><span><b>Home 2 Campus</b><small>{(h2cBookings || []).filter(isActiveBooking).length} active lunchbox delivery · saved addresses &amp; savings</small></span><b>›</b></button>
-        <button onClick={() => setSection(section === 'MessMate' ? '' : 'MessMate')}><FoodTrayIcon /><span><b>MessMate</b><small>{messmateProfile?.mode === 'hostel' ? `Hostel Mode · ${messmateProfile.messName}` : 'Day Scholar Mode · switch anytime'}</small></span><b>›</b></button>
-      </div>
+      <div className="account-hero"><div><span>{demoUser ? 'WELCOME BACK' : 'WELCOME TO SWIGGY'}</span><h2>{demoUser ? `Hello, ${demoUser}!` : 'Sign in to your account'}</h2><p>{demoUser ? 'Manage your profile and saved delivery address' : 'Use quick demo access or sign in'}</p><button onClick={demoUser ? onLogout : onLogin}>{demoUser ? 'Log out' : 'Sign In'}</button></div><Utensils size={150} /></div>
+      {(!section || section === 'Addresses') && (
+        <div className="account-options">
+          <button onClick={() => setSection(section === 'Addresses' ? '' : 'Addresses')}><MapPin /><span><b>Addresses</b><small>Manage your delivery location</small></span><b>›</b></button>
+        </div>
+      )}
       {section === 'MessMate' && (
         <div className="account-panel">
           <MessMateProfilePanel
