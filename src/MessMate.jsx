@@ -217,6 +217,21 @@ export function MessMatePage({
   const [rateModalOpen, setRateModalOpen] = useState(initialAction === 'rate')
   const [hygieneModalOpen, setHygieneModalOpen] = useState(false)
   const [showAllReviews, setShowAllReviews] = useState(false)
+
+  useEffect(() => {
+    const anyModalOpen = hygieneModalOpen || Boolean(poolModal) || notifDrawerOpen || rateModalOpen || Boolean(confirmSwitchPool)
+    if (!anyModalOpen) return undefined
+    const handleEsc = (event) => {
+      if (event.key !== 'Escape') return
+      if (confirmSwitchPool) setConfirmSwitchPool(null)
+      else if (hygieneModalOpen) setHygieneModalOpen(false)
+      else if (poolModal) setPoolModal(null)
+      else if (notifDrawerOpen) setNotifDrawerOpen(false)
+      else if (rateModalOpen) setRateModalOpen(false)
+    }
+    window.addEventListener('keydown', handleEsc)
+    return () => window.removeEventListener('keydown', handleEsc)
+  }, [hygieneModalOpen, poolModal, notifDrawerOpen, rateModalOpen, confirmSwitchPool])
   const [poolModal, setPoolModal] = useState(null) // { mode: 'create'|'join', pool?, initialDish? }
   const [notifDrawerOpen, setNotifDrawerOpen] = useState(false)
   const [snoozedKey, setSnoozedKey] = useState('')
@@ -675,7 +690,14 @@ export function MessMatePage({
                 <p>
                   Purchase alerts stay paused until <b>{minReviewsRequired} verified students</b> rate this meal.
                 </p>
-                <div className="mm-review-progress" aria-label={`Review progress ${slotSummary.totalReviews} of ${minReviewsRequired}`}>
+                <div
+                  className="mm-review-progress"
+                  role="progressbar"
+                  aria-label="Review progress"
+                  aria-valuenow={slotSummary.totalReviews}
+                  aria-valuemin={0}
+                  aria-valuemax={minReviewsRequired}
+                >
                   <div className="mm-review-progress-bar">
                     <span style={{ width: `${reviewProgressPct}%` }} />
                   </div>
@@ -771,7 +793,14 @@ export function MessMatePage({
                           <img
                             src={item.image}
                             alt=""
-                            onError={event => { event.currentTarget.style.display = 'none' }}
+                            onError={event => {
+                              const fallback = getMessDishImage(item.name, selectedMealSlot)
+                              if (event.currentTarget.src !== fallback) {
+                                event.currentTarget.src = fallback
+                              } else {
+                                event.currentTarget.style.display = 'none'
+                              }
+                            }}
                           />
                           <span>{item.name}</span>
                           <b>₹{item.finalPayable}</b>
@@ -1657,7 +1686,14 @@ export function MessMatePage({
                   <span>Budget used</span>
                   <b>{budgetProtection.percentage}%</b>
                 </div>
-                <div className="mm-bb-progress-track">
+                <div
+                  className="mm-bb-progress-track"
+                  role="progressbar"
+                  aria-label="Monthly budget used"
+                  aria-valuenow={budgetProtection.percentage}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
                   <span
                     className={budgetProtection.percentage >= 85 ? 'red' : budgetProtection.percentage >= 60 ? 'yellow' : 'green'}
                     style={{ width: `${budgetProtection.percentage}%` }}

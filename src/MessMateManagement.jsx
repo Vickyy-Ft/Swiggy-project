@@ -660,8 +660,9 @@ export function HostelManagementView({
             type="button"
             className="mm-btn primary"
             onClick={() => {
-              if (roleCode.trim().length < 4) {
-                setGateError('Enter a management access code (at least 4 characters).')
+              const normalized = roleCode.trim().toUpperCase()
+              if (normalized !== 'WARDEN-DEMO') {
+                setGateError('Invalid access code. Use the demo code WARDEN-DEMO.')
                 return
               }
               setGateError('')

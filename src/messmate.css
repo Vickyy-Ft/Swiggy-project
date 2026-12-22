@@ -726,6 +726,7 @@ body:has(.mm-route-main) {
 .mm-budget-sidebar {
   position: sticky;
   top: 96px;
+  padding-bottom: 92px;
 }
 
 .mm-bb-sidebar-card {
