@@ -552,7 +552,7 @@ export function MessMatePage({
   const HYGIENE_TAG_PATTERN = /hygien|clean|hair|insect|bug|dirty|spoiled|stale|smell|undercook|raw|sick|stomach/i
   const hygieneComplaints = (slotSummary.topComplaints || []).filter(c => HYGIENE_TAG_PATTERN.test(c.tag))
   const tasteComplaints = (slotSummary.topComplaints || []).filter(c => !HYGIENE_TAG_PATTERN.test(c.tag))
-  const minReviewsRequired = config.minReviewsForTrigger || 10
+  const minReviewsRequired = config.minReviewsForRecommendation || 10
   const reviewProgressPct = Math.min(100, Math.round((slotSummary.totalReviews / minReviewsRequired) * 100))
   const proactiveHidden = snoozedKey === activeAlertKey || eatMessKey === activeAlertKey
   const totalConfirmedPoolsCount = activePoolsForMess.reduce((sum, p) => sum + (p.orders || []).filter(o => o.status === 'confirmed').length, 0)
@@ -848,8 +848,9 @@ export function MessMatePage({
         })}
       </nav>
 
-      {/* Tab Content */}
-      <div className="mm-container">
+      {/* Tab Content + Sticky Right BudgetBuddy Card */}
+      <div className={`mm-container ${activeTab !== 'management' ? 'mm-dashboard-layout' : ''}`}>
+        <div className="mm-dashboard-main">
         {activeTab === 'today' && (
           <div className="mm-today-tab">
             {/* Meal Slot Switcher */}
@@ -1265,7 +1266,19 @@ export function MessMatePage({
                 {recommendations.slice(0, 24).map(item => (
                   <article className="mm-alt-card" key={item.id}>
                     <div className="mm-alt-img">
-                      <img src={item.image} alt={item.name} />
+                      <img
+                        src={item.image}
+                        alt={item.name}
+                        loading="lazy"
+                        onError={event => {
+                          const fallback = getMessDishImage(item.name, selectedMealSlot)
+                          if (event.currentTarget.src !== fallback) {
+                            event.currentTarget.src = fallback
+                          } else {
+                            event.currentTarget.style.display = 'none'
+                          }
+                        }}
+                      />
                       {item.bestCoupon && (
                         <span className="mm-alt-coupon">{item.bestCoupon.code} · Save ₹{item.discount}</span>
                       )}
@@ -1559,6 +1572,78 @@ export function MessMatePage({
             analytics={analytics}
             config={config}
           />
+        )}
+        </div>
+
+        {activeTab !== 'management' && (
+          <aside className="mm-budget-sidebar" aria-label="BudgetBuddy live summary">
+            <div className="mm-card mm-bb-sidebar-card">
+              <div className="mm-bb-sidebar-head">
+                <img src="/budget-logo.png" alt="BudgetBuddy" />
+                <div>
+                  <small>BUDGETBUDDY</small>
+                  <h4>Food Budget</h4>
+                </div>
+              </div>
+
+              <div className="mm-bb-daily-hero">
+                <small>Today&apos;s available limit</small>
+                <strong>₹{budgetProtection.dailyAvailable}</strong>
+                <span>{budgetProtection.daysRemaining} day{budgetProtection.daysRemaining === 1 ? '' : 's'} left in period</span>
+              </div>
+
+              <div className="mm-bb-progress-wrap">
+                <div className="mm-bb-progress-head">
+                  <span>Budget used</span>
+                  <b>{budgetProtection.percentage}%</b>
+                </div>
+                <div className="mm-bb-progress-track">
+                  <span
+                    className={budgetProtection.percentage >= 85 ? 'red' : budgetProtection.percentage >= 60 ? 'yellow' : 'green'}
+                    style={{ width: `${budgetProtection.percentage}%` }}
+                  />
+                </div>
+              </div>
+
+              <dl className="mm-bb-stat-list">
+                <div>
+                  <dt>Monthly budget</dt>
+                  <dd>₹{budgetProtection.totalBudget}</dd>
+                </div>
+                <div>
+                  <dt>Amount spent</dt>
+                  <dd>₹{budgetProtection.spent}</dd>
+                </div>
+                <div>
+                  <dt>Remaining balance</dt>
+                  <dd className={budgetProtection.inEmergencyZone ? 'mm-red-text' : ''}>₹{budgetProtection.remaining}</dd>
+                </div>
+                <div>
+                  <dt>Protected reserve</dt>
+                  <dd className="mm-green-text">₹{budgetProtection.emergencyReserve}</dd>
+                </div>
+              </dl>
+
+              {budgetProtection.inEmergencyZone && (
+                <div className="mm-hygiene-separate-alert" style={{ marginTop: 0 }}>
+                  <ShieldAlert size={14} />
+                  <span>Emergency reserve active — prefer mess meals.</span>
+                </div>
+              )}
+
+              <button
+                type="button"
+                className="mm-btn primary mm-bb-sidebar-cta"
+                onClick={() => {
+                  setAltFilters(['Within My Budget'])
+                  setSimilarCategory('')
+                  setActiveTab('alternatives')
+                }}
+              >
+                <BadgePercent size={16} /> Find Meals Within My Budget
+              </button>
+            </div>
+          </aside>
         )}
       </div>
 
