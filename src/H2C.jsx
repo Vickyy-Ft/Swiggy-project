@@ -1251,16 +1251,40 @@ const CANCEL_REASONS = ['Plans changed', 'Lunchbox no longer needed', 'Parent un
 
 const MAP_HOME = { x: 150, y: 250 }
 const MAP_COLLEGE = { x: 650, y: 100 }
-const MAP_CTRL = { x: 390, y: 325 }
-const MAP_ROUTE = `M ${MAP_HOME.x} ${MAP_HOME.y} Q ${MAP_CTRL.x} ${MAP_CTRL.y} ${MAP_COLLEGE.x} ${MAP_COLLEGE.y}`
+const MAP_WAYPOINTS = [
+  MAP_HOME,
+  { x: 150, y: 150 },
+  { x: 650, y: 146 },
+  MAP_COLLEGE,
+]
+const MAP_ROUTE = `M ${MAP_WAYPOINTS.map(p => `${p.x} ${p.y}`).join(' L ')}`
+
+const MAP_SEGMENTS = (() => {
+  const segs = []
+  let total = 0
+  for (let i = 0; i < MAP_WAYPOINTS.length - 1; i += 1) {
+    const a = MAP_WAYPOINTS[i]
+    const b = MAP_WAYPOINTS[i + 1]
+    const len = Math.hypot(b.x - a.x, b.y - a.y)
+    segs.push({ a, b, len, start: total })
+    total += len
+  }
+  return { segs, total }
+})()
 
 function pointOnRoute(t) {
   const k = Math.max(0, Math.min(1, Number(t) || 0))
-  const inv = 1 - k
-  return {
-    x: inv * inv * MAP_HOME.x + 2 * inv * k * MAP_CTRL.x + k * k * MAP_COLLEGE.x,
-    y: inv * inv * MAP_HOME.y + 2 * inv * k * MAP_CTRL.y + k * k * MAP_COLLEGE.y,
+  const dist = k * MAP_SEGMENTS.total
+  for (const seg of MAP_SEGMENTS.segs) {
+    if (dist <= seg.start + seg.len || seg === MAP_SEGMENTS.segs[MAP_SEGMENTS.segs.length - 1]) {
+      const localT = seg.len > 0 ? Math.max(0, Math.min(1, (dist - seg.start) / seg.len)) : 0
+      return {
+        x: seg.a.x + (seg.b.x - seg.a.x) * localT,
+        y: seg.a.y + (seg.b.y - seg.a.y) * localT,
+      }
+    }
   }
+  return MAP_HOME
 }
 
 function partnerRoutePoint(stage, cancelled) {
@@ -1321,16 +1345,18 @@ function TrackingMap({ booking, partnerPoint, cancelled }) {
         <ellipse cx="82" cy="96" rx="62" ry="34" fill="#cfe8c4" opacity=".8" />
         <path d="M 0 318 C 120 300, 210 344, 320 332 C 420 322, 470 344, 520 360 L 0 360 Z" fill="#d4e8f4" />
 
-        {/* Roads */}
-        <g fill="none" stroke="#ffffff" strokeLinecap="round">
-          <path d="M -20 150 C 160 138, 300 176, 470 150 C 590 132, 690 156, 830 130" strokeWidth="22" />
-          <path d="M 110 -20 C 128 100, 108 220, 168 380" strokeWidth="18" />
-          <path d="M 690 -20 C 660 90, 706 220, 678 380" strokeWidth="16" />
-          <path d="M 420 -20 C 446 90, 400 210, 432 380" strokeWidth="12" />
+        {/* Roads aligned cleanly with route waypoints */}
+        <g fill="none" stroke="#ffffff" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M -20 151 L 150 150 L 650 146 L 830 145" strokeWidth="26" />
+          <path d="M 150 -20 L 150 380" strokeWidth="22" />
+          <path d="M 650 -20 L 650 380" strokeWidth="22" />
+          <path d="M 400 -20 L 400 380" strokeWidth="14" />
+          <path d="M -20 250 L 830 250" strokeWidth="14" />
         </g>
         <g fill="none" stroke="#f3dcc6" strokeWidth="2.5" strokeDasharray="10 14" strokeLinecap="round">
-          <path d="M -20 150 C 160 138, 300 176, 470 150 C 590 132, 690 156, 830 130" />
-          <path d="M 110 -20 C 128 100, 108 220, 168 380" />
+          <path d="M -20 151 L 150 150 L 650 146 L 830 145" />
+          <path d="M 150 -20 L 150 380" />
+          <path d="M 650 -20 L 650 380" />
         </g>
 
         {/* Trees */}
@@ -1339,10 +1365,9 @@ function TrackingMap({ booking, partnerPoint, cancelled }) {
           <circle cx="560" cy="212" r="10" /><circle cx="738" cy="204" r="12" /><circle cx="482" cy="292" r="10" />
         </g>
 
-        {/* Dotted route */}
-        <path d={MAP_ROUTE} fill="none" stroke="#ffffff" strokeWidth="11" strokeLinecap="round" opacity=".85" />
-        <path d={MAP_ROUTE} fill="none" stroke="#ffd9b6" strokeWidth="7" strokeLinecap="round" />
-        <path d={MAP_ROUTE} fill="none" stroke="#fc8019" strokeWidth="3.6" strokeLinecap="round" strokeDasharray="1 11" className="h2c-map-route-dash" />
+        {/* Dotted route locked inside road */}
+        <path d={MAP_ROUTE} fill="none" stroke="#ffd9b6" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+        <path d={MAP_ROUTE} fill="none" stroke="#fc8019" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1 11" className="h2c-map-route-dash" />
 
         {/* Partner marker */}
         {partnerPoint && (
