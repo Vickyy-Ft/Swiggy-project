@@ -422,6 +422,16 @@ body:has(.h2c-parent-main) {
   max-height: 232px;
 }
 
+.h2c-banner-video {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 232px;
+  border-radius: 16px;
+  object-fit: cover;
+  background: #fff3df;
+}
+
 .h2c-art-badge.badge-one {
   animation: h2c-float 4.2s ease-in-out .3s infinite;
 }
