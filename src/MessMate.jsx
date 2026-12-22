@@ -136,25 +136,25 @@ export function MessMateHomeCard({
           {lowRating && (
             <div className="mm-home-alert warn">
               <Sparkles size={15} />
-              <span>Today&apos;s {slotInfo.label.toLowerCase()} is rated {slotSummary.avgRating}/5. BudgetBuddy found affordable alternatives &amp; hostel pools within your budget.</span>
+              <span>Rated {slotSummary.avgRating}/5 today. See budget meals &amp; pools.</span>
             </div>
           )}
           {goodRating && (
             <div className="mm-home-alert good">
               <CheckCircle2 size={15} />
-              <span>Highly rated today ({slotSummary.avgRating}/5)! Enjoy your prepaid hostel meal (₹0 extra) and save today&apos;s ₹{budgetProtection.dailyAvailable} budget.</span>
+              <span>Great meal today ({slotSummary.avgRating}/5)! Save ₹{budgetProtection.dailyAvailable}.</span>
             </div>
           )}
 
           <div className="mm-home-actions">
             <button type="button" className="mm-btn primary" onClick={onOpenMessMate}>
-              <FoodTrayIcon size={17} /> Open MessMate Dashboard <ArrowRight size={16} />
+              <FoodTrayIcon size={17} /> Open MessMate <ArrowRight size={16} />
             </button>
             <button type="button" className="mm-btn soft" onClick={onRateMeal}>
-              <Star size={16} /> Rate Today&apos;s Meal
+              <Star size={16} /> Rate Meal
             </button>
             <button type="button" className="mm-btn ghost" onClick={onFindAlternatives}>
-              Find Affordable Alternatives
+              Alternatives
             </button>
           </div>
         </div>
@@ -662,15 +662,14 @@ export function MessMatePage({
               <div className="mm-bb-content">
                 <div className="mm-bb-head">
                   <b>BudgetBuddy × MessMate</b>
-                  <span className="mm-badge neutral">Not enough reviews yet ({slotSummary.totalReviews}/10)</span>
+                  <span className="mm-badge neutral">Needs {slotSummary.totalReviews}/10 reviews</span>
                 </div>
                 <p>
-                  Only <b>{slotSummary.totalReviews}</b> verified review(s) submitted for today&apos;s {slotObj.label.toLowerCase()} so far.
-                  Automatic outside-food recommendations are paused until at least <b>10 verified hostel students</b> rate this meal, preventing misleading alerts.
+                  Alerts stay paused until <b>10 hostel students</b> rate this meal.
                 </p>
               </div>
               <button type="button" className="mm-btn soft sm" onClick={handleOpenRateModal}>
-                <Star size={14} /> Add Verified Rating
+                <Star size={14} /> Rate Meal
               </button>
             </div>
           ) : highRatedConfirmed ? (
@@ -678,12 +677,11 @@ export function MessMatePage({
               <div className="mm-bb-avatar"><img src="/budget-logo.png" alt="BudgetBuddy" /></div>
               <div className="mm-bb-content">
                 <div className="mm-bb-head">
-                  <b>BudgetBuddy encourages today&apos;s hostel {slotObj.label.toLowerCase()}!</b>
-                  <span className="mm-badge green">{slotSummary.avgRating}/5 · {slotSummary.totalReviews} verified reviews</span>
+                  <b>Eat at the mess today!</b>
+                  <span className="mm-badge green">{slotSummary.avgRating}/5 · {slotSummary.totalReviews} reviews</span>
                 </div>
                 <p>
-                  Today&apos;s hostel {slotObj.label.toLowerCase()} is rated <b>{slotSummary.avgRating}/5</b> ({slotSummary.satisfactionPct}% satisfied).
-                  Eat your already-included hostel meal for <b>₹0 additional cost</b> and protect your <b>₹{budgetProtection.dailyAvailable}/day</b> budget (₹{budgetProtection.emergencyReserve} emergency reserve safe).
+                  Rated <b>{slotSummary.avgRating}/5</b> ({slotSummary.satisfactionPct}% happy). Costs <b>₹0 extra</b> and keeps your <b>₹{budgetProtection.dailyAvailable}/day</b> budget safe.
                 </p>
                 {activeAiInsight && <p className="mm-ai-quote"><Sparkles size={13} /> {activeAiInsight}</p>}
               </div>
@@ -694,16 +692,15 @@ export function MessMatePage({
                 <div className="mm-bb-avatar"><img src="/budget-logo.png" alt="BudgetBuddy" /></div>
                 <div className="mm-bb-content">
                   <div className="mm-bb-head">
-                    <b>Your Favourite Dish Is On Today&apos;s Menu!</b>
-                    <span className="mm-badge yellow">Personalized Preference Match</span>
+                    <b>{matchedFavouriteDish} is on the menu!</b>
+                    <span className="mm-badge yellow">Favourite Match</span>
                   </div>
                   <p>
-                    Overall {slotObj.label.toLowerCase()} rating is {slotSummary.avgRating}/5, but <b>{matchedFavouriteDish}</b> (marked Favourite by you) is being served today.
-                    We&apos;ve skipped unnecessary purchase prompts so you can check dish ratings before spending from your ₹{budgetProtection.dailyAvailable} daily budget.
+                    Rated {slotSummary.avgRating}/5 overall, but your favourite is served today. Check ratings before spending.
                   </p>
                   <div className="mm-bb-quick-actions">
-                    <button type="button" className="mm-btn soft sm" onClick={() => setActiveTab('alternatives')}>Browse Alternatives Anyway</button>
-                    <button type="button" className="mm-btn ghost sm" onClick={() => setEatMessKey(activeAlertKey)}>I&apos;ll eat at the mess</button>
+                    <button type="button" className="mm-btn soft sm" onClick={() => setActiveTab('alternatives')}>See Alternatives</button>
+                    <button type="button" className="mm-btn ghost sm" onClick={() => setEatMessKey(activeAlertKey)}>Eat at Mess</button>
                   </div>
                 </div>
               </div>
@@ -712,15 +709,14 @@ export function MessMatePage({
                 <div className="mm-bb-avatar"><img src="/budget-logo.png" alt="BudgetBuddy" /></div>
                 <div className="mm-bb-content">
                   <div className="mm-bb-head">
-                    <b>BudgetBuddy AI Proactive Meal Advisor</b>
-                    <span className={`mm-badge ${slotSummary.quality.tone}`}>{slotSummary.avgRating}/5 · {slotSummary.totalReviews} verified students</span>
+                    <b>Low rating alert</b>
+                    <span className={`mm-badge ${slotSummary.quality.tone}`}>{slotSummary.avgRating}/5 · {slotSummary.totalReviews} reviews</span>
                   </div>
                   <p>
-                    Today&apos;s hostel {slotObj.label.toLowerCase()} has received <b>{slotSummary.avgRating}/5</b> from <b>{slotSummary.totalReviews} students</b>.
+                    Rated <b>{slotSummary.avgRating}/5</b>
                     {slotSummary.topComplaints.length > 0 && (
-                      <> Most students mentioned <b>{slotSummary.topComplaints.slice(0, 2).map(c => c.tag.toLowerCase()).join(' and ')}</b>.</>
-                    )}{' '}
-                    You have <b>₹{budgetProtection.dailyAvailable}</b> available in today&apos;s budget{budgetProtection.emergencyReserve > 0 ? ` (keeping ₹${budgetProtection.emergencyReserve} month-end reserve safe)` : ''}. Would you like to explore affordable alternatives?
+                      <> · Top issue: <b>{slotSummary.topComplaints.slice(0, 2).map(c => c.tag.toLowerCase()).join(', ')}</b></>
+                    )}. Today&apos;s budget: <b>₹{budgetProtection.dailyAvailable}</b>.
                   </p>
                   {activeAiInsight && <p className="mm-ai-quote"><Sparkles size={13} /> {activeAiInsight}</p>}
                   {activePoolsForMess.length > 0 && (
@@ -732,13 +728,13 @@ export function MessMatePage({
                     </div>
                   )}
                   <div className="mm-bb-quick-actions">
-                    <button type="button" className="mm-btn primary sm" onClick={() => { setAltFilters(['Under ₹100']); setActiveTab('alternatives') }}>Show meals under ₹100</button>
-                    <button type="button" className="mm-btn soft sm" onClick={() => { setSimilarCategory(selectedMealSlot === 'breakfast' ? 'South Indian' : 'North Indian'); setActiveTab('alternatives') }}>Find similar food</button>
-                    <button type="button" className="mm-btn soft sm" onClick={() => setActiveTab('pools')}>Join Hostel Pool</button>
-                    <button type="button" className="mm-btn soft sm" onClick={() => { setAltSort('discount_desc'); setActiveTab('alternatives') }}>Show best available offers</button>
-                    <button type="button" className="mm-btn ghost sm" onClick={() => { setActiveTab('today'); reviewsSectionRef.current?.scrollIntoView({ behavior: 'smooth' }) }}>View hostel reviews</button>
-                    <button type="button" className="mm-btn ghost sm" onClick={() => { setSnoozedKey(activeAlertKey); showToast('Alert snoozed for this meal slot.') }}>Remind me later</button>
-                    <button type="button" className="mm-btn success sm" onClick={() => { setEatMessKey(activeAlertKey); showToast('Great choice! Prepaid hostel meal kept at ₹0 extra cost.') }}>I&apos;ll eat at the mess</button>
+                    <button type="button" className="mm-btn primary sm" onClick={() => { setAltFilters(['Under ₹100']); setActiveTab('alternatives') }}>Under ₹100</button>
+                    <button type="button" className="mm-btn soft sm" onClick={() => { setSimilarCategory(selectedMealSlot === 'breakfast' ? 'South Indian' : 'North Indian'); setActiveTab('alternatives') }}>Similar food</button>
+                    <button type="button" className="mm-btn soft sm" onClick={() => setActiveTab('pools')}>Join Pool</button>
+                    <button type="button" className="mm-btn soft sm" onClick={() => { setAltSort('discount_desc'); setActiveTab('alternatives') }}>Best offers</button>
+                    <button type="button" className="mm-btn ghost sm" onClick={() => { setActiveTab('today'); reviewsSectionRef.current?.scrollIntoView({ behavior: 'smooth' }) }}>Reviews</button>
+                    <button type="button" className="mm-btn ghost sm" onClick={() => { setSnoozedKey(activeAlertKey); showToast('Alert snoozed for this meal slot.') }}>Later</button>
+                    <button type="button" className="mm-btn success sm" onClick={() => { setEatMessKey(activeAlertKey); showToast('Great choice! Mess meal kept at ₹0 extra.') }}>Eat at Mess</button>
                   </div>
                 </div>
               </div>
@@ -771,12 +767,12 @@ export function MessMatePage({
       {/* Primary Dashboard Navigation Tabs */}
       <nav className="mm-main-tabs" aria-label="MessMate dashboard sections">
         {[
-          { id: 'today', label: "Today's Mess & Reviews", icon: FoodTrayIcon },
-          { id: 'alternatives', label: `Affordable Alternatives (${recommendations.length})`, icon: BadgePercent },
-          { id: 'pools', label: `Hostel Pools (${activePoolsForMess.length})`, icon: Users },
-          { id: 'analytics', label: 'Weekly Analytics', icon: TrendingUp },
-          { id: 'profile', label: 'Hostel Profile & Preferences', icon: ShieldCheck },
-          { id: 'management', label: 'Hostel Management', icon: Lock },
+          { id: 'today', label: 'Today & Reviews', icon: FoodTrayIcon },
+          { id: 'alternatives', label: `Alternatives (${recommendations.length})`, icon: BadgePercent },
+          { id: 'pools', label: `Pools (${activePoolsForMess.length})`, icon: Users },
+          { id: 'analytics', label: 'Analytics', icon: TrendingUp },
+          { id: 'profile', label: 'Profile', icon: ShieldCheck },
+          { id: 'management', label: 'Management', icon: Lock },
         ].map(t => {
           const Icon = t.icon
           return (
@@ -877,13 +873,13 @@ export function MessMatePage({
 
                 <div className="mm-score-actions">
                   <button type="button" className="mm-btn primary" onClick={handleOpenRateModal}>
-                    <Star size={16} /> {canEditExisting ? 'Edit Today\'s Rating' : 'Rate Today\'s Meal'}
+                    <Star size={16} /> {canEditExisting ? 'Edit Rating' : 'Rate Meal'}
                   </button>
                   <button type="button" className="mm-btn soft" onClick={() => setActiveTab('alternatives')}>
-                    Find Affordable Alternatives
+                    Alternatives
                   </button>
                   <button type="button" className="mm-btn danger-outline" onClick={() => setHygieneModalOpen(true)}>
-                    <ShieldAlert size={15} /> Report Hygiene Concern
+                    <ShieldAlert size={15} /> Report Issue
                   </button>
                 </div>
               </section>
@@ -1076,11 +1072,11 @@ export function MessMatePage({
                 <b>₹{budgetProtection.spent}</b>
               </div>
               <div>
-                <small>EMERGENCY RESERVE (PROTECTED)</small>
+                <small>RESERVE</small>
                 <b className="mm-green-text">₹{budgetProtection.emergencyReserve}</b>
               </div>
               <div>
-                <small>TODAY&apos;S AVAILABLE LIMIT</small>
+                <small>TODAY&apos;S LIMIT</small>
                 <b className="mm-orange-text">₹{budgetProtection.dailyAvailable}</b>
               </div>
             </div>
@@ -1103,7 +1099,7 @@ export function MessMatePage({
               </div>
 
               <div className="mm-alt-sort-row">
-                <span>Sorted by final payable amount (including delivery, packaging, platform fee, taxes &amp; coupons)</span>
+                <span>Sorted by final price (with fees &amp; coupons)</span>
                 <select value={altSort} onChange={e => setAltSort(e.target.value)} aria-label="Sort recommendations">
                   <option value="payable_asc">Lowest Final Payable</option>
                   <option value="discount_desc">Highest Coupon Discount</option>
@@ -1118,11 +1114,10 @@ export function MessMatePage({
                 <Flame size={34} />
                 <h3>No live meals match these exact filters</h3>
                 <p>
-                  MessMate never invents fake dishes or prices. Lowest real catalog meal after fees + eligible FREEDEL coupon is around ₹97–₹100.
-                  Try selecting <b>Under ₹100</b>, <b>Within My Budget</b>, or clearing restrictive filters.
+                  No catalog meal matches these filters. Lowest real total with FREEDEL is ~₹97–₹100.
                 </p>
                 <button type="button" className="mm-btn primary" onClick={() => { setAltFilters(['Under ₹100']); setSimilarCategory('') }}>
-                  Show Meals Under ₹100
+                  Meals Under ₹100
                 </button>
               </div>
             ) : (

@@ -124,7 +124,7 @@ export function H2CBanner({ onBringLunch, onSchedule }) {
         <div className="h2c-home-copy">
           <span className="h2c-home-label"><LunchboxIcon size={15} /> HOME 2 CAMPUS</span>
           <h2 id="h2c-banner-heading">Forgot your lunch at home?</h2>
-          <p>Get your homemade lunch delivered to your college.</p>
+          <p>Homemade lunch delivered to college.</p>
           <div className="h2c-home-actions">
             <button type="button" className="h2c-btn h2c-btn-primary" onClick={onBringLunch}>
               <LunchboxIcon size={18} /> Bring My Lunch <ArrowRight size={17} />
@@ -134,9 +134,9 @@ export function H2CBanner({ onBringLunch, onSchedule }) {
             </button>
           </div>
           <div className="h2c-home-perks">
-            <span><ShieldCheck size={15} /> Sealed lunchbox care</span>
-            <span><Timer size={15} /> Arrives before lunch break</span>
-            <span><Users size={15} /> Smart pooling saves more</span>
+            <span><ShieldCheck size={15} /> Sealed care</span>
+            <span><Timer size={15} /> Before lunch break</span>
+            <span><Users size={15} /> Pool to save</span>
           </div>
         </div>
         <div className="h2c-home-art">
