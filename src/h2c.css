@@ -425,23 +425,32 @@ body:has(.h2c-parent-main) {
 .h2c-banner-video-frame {
   position: relative;
   width: 100%;
-  aspect-ratio: 926 / 290;
+  aspect-ratio: 926 / 458;
   overflow: hidden;
   border-radius: 18px;
-  background: #fff6e6;
+  background: #fef3de;
   border: 1px solid rgba(252, 128, 25, 0.14);
   box-shadow: 0 10px 26px rgba(196, 104, 34, 0.08);
 }
 
-.h2c-banner-video {
+.h2c-banner-video-frame::after {
+  content: '';
   position: absolute;
-  left: 0;
-  top: 0;
+  top: 6%;
+  left: 30%;
+  width: 40%;
+  height: 14%;
+  background: #fef3de;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.h2c-banner-video {
   display: block;
   width: 100%;
-  height: auto;
-  transform: translateY(-18.1%);
-  background: #fff6e6;
+  height: 100%;
+  object-fit: cover;
+  background: #fef3de;
 }
 
 .h2c-art-badge.badge-one {
