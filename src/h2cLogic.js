@@ -17,6 +17,7 @@ export const H2C_PRICING = Object.freeze({
   poolMaxDetourKm: 3.5,
   poolWindowMinutes: 6,
   scheduledMaxDaysAhead: 60,
+  maxDistanceKm: 80,
   expressPickupBufferMinutes: 5,
   scheduledPickupBufferMinutes: 5,
   restaurantDeliveryFee: 49,
@@ -188,9 +189,15 @@ export function isValidTime(value) {
 }
 
 export function isValidCoordinate(lat, lng) {
-  return Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) &&
-    Math.abs(Number(lat)) <= 90 && Math.abs(Number(lng)) <= 180 &&
-    !(Number(lat) === 0 && Number(lng) === 0)
+  if (lat === null || lat === undefined || lng === null || lng === undefined) return false
+  if (typeof lat === 'boolean' || typeof lng === 'boolean') return false
+  if (typeof lat === 'string' && lat.trim() === '') return false
+  if (typeof lng === 'string' && lng.trim() === '') return false
+  const nLat = Number(lat)
+  const nLng = Number(lng)
+  return Number.isFinite(nLat) && Number.isFinite(nLng) &&
+    Math.abs(nLat) <= 90 && Math.abs(nLng) <= 180 &&
+    !(nLat === 0 && nLng === 0)
 }
 
 export function getWeekdayName(dateStr) {
@@ -291,6 +298,12 @@ export function calculateFees(route, option = 'express', poolSize = 1) {
 export function checkFeasibility({ route, college, option = 'express', scheduledDate, scheduledTime, now = new Date() }) {
   const nowDate = now instanceof Date ? now : new Date(now)
   const routeInfo = route || { distanceKm: 0.1, travelMinutes: 12 }
+  if (Number(routeInfo.distanceKm) > H2C_PRICING.maxDistanceKm) {
+    return {
+      feasible: false,
+      reason: `Home 2 Campus supports routes up to ${H2C_PRICING.maxDistanceKm} km within the same city/region (this route is ${routeInfo.distanceKm} km).`,
+    }
+  }
   const lunchMinutes = parseTimeToMinutes(college?.lunchBreak || '13:30')
   const lunchLabel = isValidTime(college?.lunchBreak) ? formatTime12(college.lunchBreak) : '1:30 PM'
   const travel = Number(routeInfo.travelMinutes) || 12
@@ -1143,8 +1156,11 @@ export function advanceH2CBookings(bookings, now = new Date()) {
       if (dispatchAllowed) next = assignPartnerToBooking(next, at)
     }
 
-    // 3) Automatic simulated milestone progress. Stage 7 (Reached College) waits for student OTP.
-    if (Number(next.stage) >= 3 && Number(next.stage) < 9) {
+    // 3) Automatic simulated milestone progress. Future-dated scheduled bookings wait at Stage 3; Stage 7 waits for student OTP.
+    const scheduledFuture = next.delivery?.option === 'scheduled' &&
+      next.delivery?.scheduledDate &&
+      next.delivery.scheduledDate > toDateInputValue(at)
+    if (Number(next.stage) >= 3 && Number(next.stage) < 9 && !scheduledFuture) {
       let cursor = new Date(next.stageChangedAt || next.updatedAt || next.createdAt).getTime()
       if (!Number.isFinite(cursor)) cursor = at.getTime()
       let guard = 0

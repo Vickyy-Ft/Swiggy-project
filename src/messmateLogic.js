@@ -161,20 +161,62 @@ export const DEMO_SCENARIOS = [
 ]
 
 const DAY_KEYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const DEFAULT_APP_TIMEZONE = 'Asia/Kolkata'
 
 function pad2(value) {
   return String(value).padStart(2, '0')
 }
 
-export function getLocalDateStr(date = new Date()) {
+function getZonedDateParts(date = new Date(), timeZone = DEFAULT_APP_TIMEZONE) {
   const d = date instanceof Date ? date : new Date(date)
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+  if (Number.isNaN(d.getTime())) return null
+  if (timeZone) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).formatToParts(d)
+      const map = {}
+      for (const part of parts) {
+        if (part.type !== 'literal') map[part.type] = Number(part.value)
+      }
+      if (Number.isFinite(map.year) && Number.isFinite(map.month) && Number.isFinite(map.day)) {
+        return {
+          year: map.year,
+          month: map.month,
+          day: map.day,
+          hour: map.hour === 24 ? 0 : (map.hour || 0),
+          minute: map.minute || 0,
+        }
+      }
+    } catch {
+      // Fallback to local clock if Intl timeZone is unsupported.
+    }
+  }
+  return {
+    year: d.getFullYear(),
+    month: d.getMonth() + 1,
+    day: d.getDate(),
+    hour: d.getHours(),
+    minute: d.getMinutes(),
+  }
+}
+
+export function getLocalDateStr(date = new Date(), timeZone = DEFAULT_APP_TIMEZONE) {
+  const parts = getZonedDateParts(date, timeZone)
+  if (!parts) return ''
+  return `${parts.year}-${pad2(parts.month)}-${pad2(parts.day)}`
 }
 
 export function shiftDateStr(dateStr, offsetDays) {
   const [y, m, d] = String(dateStr).split('-').map(Number)
-  const dt = new Date(y, (m || 1) - 1, (d || 1) + offsetDays)
-  return getLocalDateStr(dt)
+  const dt = new Date(Date.UTC(y, (m || 1) - 1, (d || 1) + offsetDays))
+  return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`
 }
 
 export function formatShortDate(dateStr) {
@@ -282,9 +324,9 @@ export function normalizeStudentProfile(raw, h2cProfile = null, budget = null) {
   }
 }
 
-export function detectCurrentMealSlot(now = new Date(), mealTimings = null) {
-  const d = now instanceof Date ? now : new Date(now)
-  const currentMins = d.getHours() * 60 + d.getMinutes()
+export function detectCurrentMealSlot(now = new Date(), mealTimings = null, timeZone = DEFAULT_APP_TIMEZONE) {
+  const parts = getZonedDateParts(now, timeZone)
+  const currentMins = parts ? parts.hour * 60 + parts.minute : 12 * 60
   for (const slot of MEAL_SLOTS) {
     const start = parseTimeMinutes(mealTimings?.[slot.key]?.start || slot.defaultStart)
     const end = parseTimeMinutes(mealTimings?.[slot.key]?.end || slot.defaultEnd)
@@ -298,16 +340,16 @@ export function detectCurrentMealSlot(now = new Date(), mealTimings = null) {
   return 'dinner'
 }
 
-export function isWithinMealRatingWindow(mealType, dateStr, now = new Date(), mealTimings = null, bypassWindow = false) {
+export function isWithinMealRatingWindow(mealType, dateStr, now = new Date(), mealTimings = null, bypassWindow = false, timeZone = DEFAULT_APP_TIMEZONE) {
   if (bypassWindow) return { allowed: true, reason: 'Demo rating window override active' }
-  const todayStr = getLocalDateStr(now)
+  const todayStr = getLocalDateStr(now, timeZone)
   if (dateStr !== todayStr) {
     return { allowed: false, reason: 'Ratings are only accepted for today’s served meals.' }
   }
   const slot = MEAL_SLOTS.find(item => item.key === mealType)
   if (!slot) return { allowed: false, reason: 'Invalid meal slot.' }
-  const d = now instanceof Date ? now : new Date(now)
-  const mins = d.getHours() * 60 + d.getMinutes()
+  const parts = getZonedDateParts(now, timeZone)
+  const mins = parts ? parts.hour * 60 + parts.minute : 0
   const start = parseTimeMinutes(mealTimings?.[slot.key]?.start || slot.ratingStart)
   const winStart = Math.max(0, start - 30)
   const winEnd = parseTimeMinutes(slot.ratingEnd)
@@ -615,6 +657,7 @@ export function buildDefaultHostelPools(messKey = buildMessKey(HOSTEL_PRESETS[0]
       restaurantId: 1005,
       restaurantName: 'The Punjabi Kitchen',
       restaurantCategory: 'North Indian',
+      baseDeliveryFee: 0,
       mealType: 'dinner',
       deliverySlot: '8:15 PM – 8:35 PM',
       minOrdersForFullBenefit: 4,
@@ -630,12 +673,12 @@ export function buildDefaultHostelPools(messKey = buildMessKey(HOSTEL_PRESETS[0]
           dishId: 300,
           dishName: 'Butter Naan',
           itemPrice: 90,
-          deliveryShare: 25,
+          deliveryShare: 0,
           packagingFee: 4,
           platformFee: 2,
           gst: 5,
           discount: 0,
-          finalPaid: 126,
+          finalPaid: 101,
           otp: '****',
           status: 'confirmed',
         },
@@ -646,12 +689,12 @@ export function buildDefaultHostelPools(messKey = buildMessKey(HOSTEL_PRESETS[0]
           dishId: 112,
           dishName: 'Dal Makhani',
           itemPrice: 160,
-          deliveryShare: 25,
+          deliveryShare: 0,
           packagingFee: 4,
           platformFee: 2,
           gst: 8,
           discount: 0,
-          finalPaid: 199,
+          finalPaid: 174,
           otp: '****',
           status: 'confirmed',
         },
@@ -902,7 +945,8 @@ export function computeBudgetProtection(budget = {}, profile = {}, now = new Dat
   const periodDays = budget.period === 'weekly' ? 7 : 30
   const elapsed = Number.isNaN(start.getTime()) ? 0 : Math.max(0, Math.floor((now - start) / 86400000))
   const daysRemaining = Math.max(1, periodDays - elapsed)
-  const totalBudget = Math.max(0, Number(budget.amount) || Number(profile?.monthlyFoodBudget) || 3000)
+  const hasExplicitBudget = budget && budget.amount !== undefined && budget.amount !== null && budget.amount !== '' && Number.isFinite(Number(budget.amount))
+  const totalBudget = hasExplicitBudget ? Math.max(0, Number(budget.amount)) : Math.max(0, Number(profile?.monthlyFoodBudget) || 3000)
   const spent = Math.max(0, Number(budget.spent) || 0)
   const remaining = Math.max(0, totalBudget - spent)
   const emergencyReserve = Math.min(remaining, Math.max(0, Number(profile?.emergencyReserve ?? 300)))
@@ -925,7 +969,7 @@ export function computeBudgetProtection(budget = {}, profile = {}, now = new Dat
 }
 
 const ALLERGEN_KEYWORDS = {
-  Peanuts: ['peanut', 'bisi bele', 'poha', 'chutney'],
+  Peanuts: ['peanut', 'bisi bele', 'poha', 'peanut chutney'],
   'Dairy / Lactose': ['paneer', 'cheese', 'butter', 'curd', 'milk', 'lassi', 'shake', 'ice cream', 'sundae', 'rasmalai', 'kheer', 'gulab jamun', 'makhani', 'shahi', 'cappuccino', 'latte', 'mocha', 'tea', 'coffee', 'brownie', 'cake', 'pastry', 'pasta'],
   Gluten: ['naan', 'roti', 'chapati', 'paratha', 'pizza', 'burger', 'noodles', 'pasta', 'roll', 'wrap', 'shawarma', 'momos', 'bhatura', 'kulcha', 'biscuit', 'samosa', 'cake', 'pastry', 'brownie', 'tacos'],
   Soy: ['manchurian', 'schezwan', 'hakka', 'chilli', 'noodles', 'fried rice', 'momos'],
@@ -975,6 +1019,8 @@ export function computeItemPricingBreakdown(item, restaurant, { activePoolMember
     let discount = 0
     if (offer.code === 'FREEDEL') discount = baseDeliveryFee
     else if (offer.code === 'SWIGGY60') discount = Math.min(Math.round(originalPrice * 0.6), 120)
+    else if (offer.code === 'SWIGGY40') discount = Math.min(Math.round(originalPrice * 0.4), 80)
+    else if (offer.code === 'WELCOME75') discount = 75
     else if (offer.code === 'FLAT125') discount = 125
     else if (offer.code === 'BOGO') discount = Math.min(Math.round(originalPrice * 0.5), 150)
     return { code: offer.code, title: offer.title, discount }
@@ -1022,7 +1068,8 @@ export function computeAffordableRecommendations({
   const allergies = new Set(profile?.allergies || [])
   const vegOnly = profile?.dietaryPreference === 'veg' || filters.includes('Vegetarian')
   const nonVegOnly = filters.includes('Non-Vegetarian')
-  const dailyBudget = Math.max(0, Number(budgetMetrics.dailyAvailable ?? budgetMetrics.safePerDay) || 150)
+  const rawDaily = budgetMetrics?.dailyAvailable ?? budgetMetrics?.safePerDay
+  const dailyBudget = Number.isFinite(Number(rawDaily)) ? Math.max(0, Number(rawDaily)) : 150
 
   const poolRestNames = new Set((Array.isArray(pools) ? pools : []).filter(p => p.status === 'open' || p.status === 'unlocked').map(p => p.restaurantName))
 
@@ -1087,8 +1134,10 @@ export function rebalanceHostelPool(pool, config = DEFAULT_MESSMATE_CONFIG) {
   const activeOrders = (pool.orders || []).filter(o => o.status === 'confirmed')
   const count = activeOrders.length
   const fullUnlocked = count >= (pool.minOrdersForFullBenefit || config.poolMinOrdersForFullBenefit)
-  const soloDelivery = DELIVERY_FEE
-  const deliveryShare = count > 0 ? Math.ceil(soloDelivery / count) : soloDelivery
+  const soloDelivery = Number.isFinite(Number(pool.baseDeliveryFee))
+    ? Math.max(0, Number(pool.baseDeliveryFee))
+    : DELIVERY_FEE
+  const deliveryShare = soloDelivery === 0 ? 0 : (count > 0 ? Math.ceil(soloDelivery / count) : soloDelivery)
   const platformFee = fullUnlocked ? 0 : config.platformFee
   const nextOrders = (pool.orders || []).map(order => {
     if (order.status !== 'confirmed') return order

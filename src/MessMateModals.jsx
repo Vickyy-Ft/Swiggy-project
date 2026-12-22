@@ -346,11 +346,14 @@ export function PoolCheckoutModal({
   const selectedRestaurant = safeRestaurants.find(r => r.name === selectedRestName) ||
     getRestaurantForCategory(initialDish?.category || 'South Indian', safeRestaurants)
 
-  const restaurantDishes = menuItems.filter(item => {
-    const matchesCat = item.category === selectedRestaurant.category || item.popular
-    const matchesVeg = profile?.dietaryPreference === 'veg' ? item.veg : true
-    return matchesCat && matchesVeg
-  }).slice(0, 14)
+  const getDishesForRestaurant = rest => {
+    const matchesVeg = item => (profile?.dietaryPreference === 'veg' ? item.veg : true)
+    const exactCat = menuItems.filter(item => item.category === rest?.category && matchesVeg(item))
+    if (exactCat.length >= 2) return exactCat.slice(0, 14)
+    return menuItems.filter(item => (item.category === rest?.category || item.popular) && matchesVeg(item)).slice(0, 14)
+  }
+
+  const restaurantDishes = getDishesForRestaurant(selectedRestaurant)
 
   const [selectedDishId, setSelectedDishId] = useState(() => {
     if (initialDish && restaurantDishes.some(d => d.id === initialDish.id)) return initialDish.id
@@ -366,11 +369,7 @@ export function PoolCheckoutModal({
   const handleRestaurantChange = restName => {
     setSelectedRestName(restName)
     const nextRest = safeRestaurants.find(r => r.name === restName) || safeRestaurants[0]
-    const nextDishes = menuItems.filter(item => {
-      const matchesCat = item.category === nextRest?.category || item.popular
-      const matchesVeg = profile?.dietaryPreference === 'veg' ? item.veg : true
-      return matchesCat && matchesVeg
-    })
+    const nextDishes = getDishesForRestaurant(nextRest)
     if (nextDishes.length) setSelectedDishId(nextDishes[0].id)
   }
   const currentConfirmed = (pool?.orders || []).filter(o => o.status === 'confirmed').length

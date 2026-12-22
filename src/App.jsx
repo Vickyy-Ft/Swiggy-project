@@ -15,6 +15,7 @@ import {
   DELIVERY_FEE,
   categories,
   createLocalRestaurants,
+  getOfferMinimum,
   homeOffers,
   locationOptions,
   menuItems,
@@ -179,7 +180,7 @@ function buildBuddyLocalReply(rawQuestion, { menuItems, metrics, cart, cartTotal
   const rupee = value => `₹${Math.round(Number(value) || 0)}`
   const h2c = h2cSummary || {}
   const comparison = h2c.comparison
-  const asksH2C = /h2c|lunchbox|lunch box|bring my lunch|homemade lunch|home 2 campus/.test(question)
+  const asksH2C = /h2c|lunchbox|lunch box|bring my lunch|homemade lunch|home 2 campus|tiffin|dabba|home food|packed lunch/.test(question)
   const asksCompare = question.includes('compare') && Boolean(comparison)
 
   if (comparison && (asksH2C || asksCompare)) {
@@ -242,7 +243,7 @@ function buildBuddyLocalReply(rawQuestion, { menuItems, metrics, cart, cartTotal
     }
     return `Your cart: ${cartItems.map(item => `${item.qty} × ${item.name} at ${rupee(item.price)} each`).join(', ')}. Subtotal ${rupee(cartSubtotal)}, delivery ${rupee(deliveryFee)}, estimated total ${rupee(cartSubtotal + deliveryFee)}. Budget remaining: ${rupee(remaining)}.`
   }
-  const amount = Number(question.match(/\d+/)?.[0])
+  const amount = extractOrderAmount(question)
   if (Number.isFinite(amount) && amount > 0) {
     const eligible = offers.filter(item => amount >= item.minimum)
     const nextOffer = offers.filter(item => amount < item.minimum).sort((a, b) => a.minimum - b.minimum)[0]
@@ -254,6 +255,101 @@ function buildBuddyLocalReply(rawQuestion, { menuItems, metrics, cart, cartTotal
     }
   }
   return `You have ${rupee(remaining)} remaining (${rupee(safePerDay)}/day). Live menu picks: ${dishList || 'none available'}.`
+}
+
+function extractOrderAmount(rawQuestion) {
+  const text = String(rawQuestion || '').trim()
+  const currencyMatch = text.match(/(?:₹|rs\.?|inr)\s*(\d+)/i) || text.match(/(\d+)\s*(?:₹|rs\.?|inr|rupees?)/i)
+  if (currencyMatch) return Number(currencyMatch[1])
+  const standaloneMatch = text.match(/^\s*(\d+)\s*$/)
+  if (standaloneMatch) return Number(standaloneMatch[1])
+  const orderPhraseMatch = text.match(/(?:order|cart|bill|spend|worth|of|under|above|for)\s*₹?\s*(\d{2,5})(?!\s*(?:friends?|people|students?|persons?|days?|weeks?|months?|mins?|minutes?|hours?|km))/i)
+  return orderPhraseMatch ? Number(orderPhraseMatch[1]) : NaN
+}
+
+function getIstMinutesOfDay(date) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(date)
+    const hour = Number(parts.find(p => p.type === 'hour')?.value || 0)
+    const minute = Number(parts.find(p => p.type === 'minute')?.value || 0)
+    return hour * 60 + minute
+  } catch {
+    return date.getHours() * 60 + date.getMinutes()
+  }
+}
+
+function parseClockMinutes(hhmm, fallbackMinutes) {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '').trim())
+  if (!match) return fallbackMinutes
+  return Math.min(23, Number(match[1])) * 60 + Math.min(59, Number(match[2]))
+}
+
+function isWithinQuietHours(settings, nowDate = new Date()) {
+  if (!settings?.quietHoursEnabled) return false
+  const startMin = parseClockMinutes(settings.quietStart, 22 * 60 + 30)
+  const endMin = parseClockMinutes(settings.quietEnd, 7 * 60)
+  const nowMin = getIstMinutesOfDay(nowDate)
+  if (startMin === endMin) return false
+  return startMin > endMin ? (nowMin >= startMin || nowMin < endMin) : (nowMin >= startMin && nowMin < endMin)
+}
+
+function isFreeDeliveryRestaurant(restaurantName, restaurants = []) {
+  const normalized = String(restaurantName || '').trim().toLowerCase()
+  if (!normalized) return false
+  const baseName = normalized.split(' · ')[0]
+  const match = restaurants.find(r => {
+    const name = String(r.name || '').trim().toLowerCase()
+    return name === normalized || name.split(' · ')[0] === baseName
+  })
+  return String(match?.offer || '').toLowerCase().includes('free delivery')
+}
+
+function computeCartBill(cart = [], restaurants = []) {
+  const itemTotal = cart.reduce((sum, i) => sum + Number(i.price || 0) * Number(i.qty || 1), 0)
+  if (!cart.length) {
+    return { itemTotal: 0, deliveryFee: 0, packagingFee: 0, platformFee: 0, gst: 0, hasMessMateItems: false, autoCoupon: '', autoDiscount: 0, preCouponTotal: 0 }
+  }
+  const hasMessMateItems = cart.some(i => i.source === 'messmate')
+  const allFreeDelivery = cart.every(i => Boolean(i.freeDelivery) || isFreeDeliveryRestaurant(i.restaurant, restaurants))
+  const deliveryFee = allFreeDelivery ? 0 : DELIVERY_FEE
+  const packagingFee = hasMessMateItems
+    ? cart.reduce((sum, i) => sum + (i.source === 'messmate' ? Number(i.packagingFee || 0) * Number(i.qty || 1) : 0), 0)
+    : 0
+  const platformFee = hasMessMateItems
+    ? cart.reduce((max, i) => Math.max(max, i.source === 'messmate' ? Number(i.platformFee || 0) : 0), 0)
+    : 0
+  const gst = hasMessMateItems
+    ? cart.reduce((sum, i) => sum + (i.source === 'messmate' ? Math.round((Number(i.gst || 0) || Math.round(Number(i.price || 0) * 0.05)) * Number(i.qty || 1)) : 0), 0)
+    : 0
+  const messmateAutoCoupons = [...new Set(cart.map(i => i.autoCoupon).filter(Boolean))]
+  const autoCoupon = hasMessMateItems && messmateAutoCoupons.length === 1 ? messmateAutoCoupons[0] : ''
+  const autoDiscount = computeCouponDiscount(autoCoupon, itemTotal, deliveryFee)
+  const preCouponTotal = itemTotal + deliveryFee + packagingFee + platformFee + gst
+  return { itemTotal, deliveryFee, packagingFee, platformFee, gst, hasMessMateItems, autoCoupon, autoDiscount, preCouponTotal }
+}
+
+function getCheckoutCoupons(itemTotal, deliveryFee) {
+  return [
+    { code: 'SWIGGY60', title: '60% OFF up to ₹120', detail: 'On orders above ₹249', min: 249, discount: Math.min(Math.round(itemTotal * 0.6), 120) },
+    { code: 'FLAT125', title: 'Flat ₹125 OFF', detail: 'On orders above ₹499', min: 499, discount: 125 },
+    { code: 'FREEDEL', title: 'Free delivery', detail: deliveryFee > 0 ? `Save ₹${deliveryFee} on delivery` : 'Delivery already free on your cart', min: 0, discount: deliveryFee },
+    { code: 'BOGO', title: 'Buy 1 Get 1', detail: 'On orders above ₹299', min: 299, discount: Math.min(Math.round(itemTotal * 0.5), 150) },
+    { code: 'SWIGGY40', title: '40% OFF up to ₹80', detail: 'On orders above ₹199', min: 199, discount: Math.min(Math.round(itemTotal * 0.4), 80) },
+    { code: 'WELCOME75', title: '₹75 OFF', detail: 'On orders above ₹299', min: 299, discount: 75 },
+  ]
+}
+
+function computeCouponDiscount(code, itemTotal, deliveryFee) {
+  const normalized = String(code || '').trim().toUpperCase()
+  if (!normalized) return 0
+  const match = getCheckoutCoupons(itemTotal, deliveryFee).find(c => c.code === normalized)
+  if (!match || itemTotal < match.min) return 0
+  return match.discount
 }
 
 function loadBudget() {
@@ -274,33 +370,48 @@ function getBudgetMetrics(budget) {
   const periodDays = budget.period === 'weekly' ? 7 : 30
   const elapsed = Math.max(0, Math.floor((now - start) / 86400000))
   const daysRemaining = Math.max(1, periodDays - elapsed)
-  const remaining = Math.max(Number(budget.amount) - Number(budget.spent), 0)
+  const amount = Math.max(0, Number(budget.amount) || 0)
+  const spent = Math.max(0, Number(budget.spent) || 0)
+  const remaining = Math.max(amount - spent, 0)
   const safePerDay = Math.max(Math.floor(remaining / daysRemaining), 0)
-  const percentage = budget.amount > 0 ? Math.min((budget.spent / budget.amount) * 100, 100) : 0
+  const percentage = amount > 0 ? Math.min((spent / amount) * 100, 100) : (spent > 0 ? 100 : 0)
   const indicator = percentage >= 90 ? 'red' : percentage >= 70 ? 'yellow' : 'green'
-  return { daysRemaining, remaining, safePerDay, percentage, indicator }
+  return { daysRemaining, remaining, safePerDay, percentage, indicator, spent }
 }
 
 function App() {
   const [page, setPage] = useState('home')
-  const [cart, setCart] = useState([])
+  const [cart, setCart] = useState(() => {
+    const saved = loadStorageJson('swiggy-cart', [])
+    return Array.isArray(saved) ? saved : []
+  })
   const [cartOpen, setCartOpen] = useState(false)
   const [loginOpen, setLoginOpen] = useState(false)
   const [selectedRestaurant, setSelectedRestaurant] = useState(null)
   const [search, setSearch] = useState('')
-  const [liked, setLiked] = useState([])
+  const [liked, setLiked] = useState(() => {
+    const saved = loadStorageJson('swiggy-liked', [])
+    return Array.isArray(saved) ? saved : []
+  })
   const [filter, setFilter] = useState('All')
   const [homeFilter, setHomeFilter] = useState('All')
   const [locationOpen, setLocationOpen] = useState(false)
-  const [location, setLocation] = useState({ main: 'Choose location', detail: 'Set your delivery location', lat: null, lng: null })
+  const [location, setLocation] = useState(() => {
+    const saved = loadStorageJson('swiggy-location', null)
+    if (saved && typeof saved === 'object' && saved.main) return saved
+    return { main: 'Choose location', detail: 'Set your delivery location', lat: null, lng: null }
+  })
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [orderPlaced, setOrderPlaced] = useState(false)
   const [budgetBuddyOpen, setBudgetBuddyOpen] = useState(false)
   const [budget, setBudget] = useState(loadBudget)
   const [accountSection, setAccountSection] = useState('')
+  const [trackedOrderId, setTrackedOrderId] = useState('')
   const [demoUser, setDemoUser] = useState(() => window.localStorage.getItem('swiggy-demo-user'))
   const [addressEditOpen, setAddressEditOpen] = useState(false)
   const [returnToAddressEditor, setReturnToAddressEditor] = useState(false)
+  const [returnToCart, setReturnToCart] = useState(false)
+  const [returnToCheckout, setReturnToCheckout] = useState(false)
   const [savedAddress, setSavedAddress] = useState(() => {
     try {
       const saved = window.localStorage.getItem('swiggy-saved-address')
@@ -387,6 +498,10 @@ function App() {
     const saved = loadStorageJson(MESSMATE_STORAGE_KEYS.notifications, [])
     return Array.isArray(saved) ? saved : []
   })
+
+  useEffect(() => { saveStorageJson('swiggy-cart', cart) }, [cart])
+  useEffect(() => { saveStorageJson('swiggy-liked', liked) }, [liked])
+  useEffect(() => { saveStorageJson('swiggy-location', location) }, [location])
 
   useEffect(() => {
     if (savedAddress) {
@@ -541,7 +656,21 @@ function App() {
     const slotLabel = MEAL_SLOTS.find(s => s.key === messmateCurrentSlot)?.label || 'Lunch'
     const menuDishes = (messmateTodayMenu?.meals?.[messmateCurrentSlot] || []).map(d => (typeof d === 'string' ? d : d.name))
     const readSet = new Set(messmateReadNotifs)
-    if (cats.todaysMenu && menuDishes.length) {
+    const inQuietHours = isWithinQuietHours(messmateNotifSettings, new Date(appNowMs))
+    if (inQuietHours) {
+      items.push({
+        id: 'quiet-hours-active',
+        categoryLabel: 'Quiet Hours',
+        title: `Quiet hours active (${messmateNotifSettings.quietStart || '22:30'}–${messmateNotifSettings.quietEnd || '07:00'} IST)`,
+        body: 'Routine meal & pool alerts are muted during quiet hours.',
+        timeLabel: 'Muted',
+        actionTab: 'today',
+        actionLabel: 'View Menu',
+        tone: 'neutral',
+        read: true,
+      })
+    }
+    if (!inQuietHours && cats.todaysMenu && menuDishes.length) {
       items.push({
         id: `menu-${messmateTodayStr}-${messmateCurrentSlot}`,
         categoryLabel: "Today's Hostel Menu",
@@ -554,7 +683,7 @@ function App() {
         read: readSet.has(`menu-${messmateTodayStr}-${messmateCurrentSlot}`),
       })
     }
-    if (cats.lowRatedAlerts && messmateCurrentSlotSummary.quality.sufficient && messmateCurrentSlotSummary.avgRating < 3.0) {
+    if (!inQuietHours && cats.lowRatedAlerts && messmateCurrentSlotSummary.quality.sufficient && messmateCurrentSlotSummary.avgRating < 3.0) {
       items.push({
         id: `low-${messmateTodayStr}-${messmateCurrentSlot}`,
         categoryLabel: 'Low-Rated Meal Alert',
@@ -567,7 +696,7 @@ function App() {
         read: readSet.has(`low-${messmateTodayStr}-${messmateCurrentSlot}`),
       })
     }
-    if (cats.hostelPools && messmateActivePools.length) {
+    if (!inQuietHours && cats.hostelPools && messmateActivePools.length) {
       items.push({
         id: `pools-${messmateTodayStr}-${messmateActivePools.length}`,
         categoryLabel: 'Available Hostel Pools',
@@ -640,11 +769,18 @@ function App() {
       }))
       setAddressEditOpen(true)
       setReturnToAddressEditor(false)
+    } else if (returnToCheckout) {
+      setCheckoutOpen(true)
+      setReturnToCheckout(false)
+    } else if (returnToCart) {
+      setCartOpen(true)
+      setReturnToCart(false)
     }
   }
 
   const cartCount = cart.reduce((sum, item) => sum + item.qty, 0)
   const cartTotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0)
+  const cartBill = useMemo(() => computeCartBill(cart, locationRestaurants), [cart, locationRestaurants])
 
   const filteredRestaurants = useMemo(() => {
     return locationRestaurants.filter(r => {
@@ -662,9 +798,12 @@ function App() {
     })
   }, [search, filter, locationRestaurants])
 
-  const addToCart = (item, restaurantName) => setCart(prev => {
+  const addToCart = (item, restaurantName, meta = {}) => setCart(prev => {
+    const resolvedFreeDelivery = Boolean(meta.freeDelivery) || isFreeDeliveryRestaurant(restaurantName, locationRestaurants)
     const found = prev.find(i => i.id === item.id)
-    return found ? prev.map(i => i.id === item.id ? { ...i, qty: i.qty + 1 } : i) : [...prev, { ...item, qty: 1, restaurant: restaurantName || '' }]
+    return found
+      ? prev.map(i => i.id === item.id ? { ...i, qty: i.qty + 1, ...(meta.source ? meta : {}), freeDelivery: i.freeDelivery ?? resolvedFreeDelivery } : i)
+      : [...prev, { ...item, ...meta, freeDelivery: resolvedFreeDelivery, qty: 1, restaurant: restaurantName || '' }]
   })
   const changeQty = (id, delta) => setCart(prev => prev.map(i => i.id === id ? { ...i, qty: i.qty + delta } : i).filter(i => i.qty > 0))
   const toggleLike = id => setLiked(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
@@ -719,9 +858,20 @@ function App() {
     goRoute('/')
   }
 
+  const handleBudgetChange = (updater) => {
+    const next = typeof updater === 'function' ? updater(budget) : updater
+    setBudget(next)
+    if (next && Number.isFinite(Number(next.amount)) && Number(next.amount) !== Number(messmateProfile.monthlyFoodBudget)) {
+      setMessmateProfile(prev => ({ ...prev, monthlyFoodBudget: Number(next.amount) }))
+    }
+  }
+
   const handleSaveMessMateProfile = (nextProfile) => {
     const normalized = normalizeStudentProfile(nextProfile, h2cProfile, budget)
     setMessmateProfile(normalized)
+    if (Number.isFinite(Number(normalized.monthlyFoodBudget)) && Number(normalized.monthlyFoodBudget) !== Number(budget.amount)) {
+      setBudget(prev => ({ ...prev, amount: Number(normalized.monthlyFoodBudget) }))
+    }
     const nextKey = buildMessKey(normalized)
     const today = getLocalDateStr()
     setMessmateMenus(prev => {
@@ -883,6 +1033,7 @@ function App() {
         restaurantId: restaurant.id,
         restaurantName: restaurant.name,
         restaurantCategory: restaurant.category,
+        baseDeliveryFee: String(restaurant.offer || '').toLowerCase().includes('free delivery') ? 0 : DELIVERY_FEE,
         mealType,
         deliverySlot,
         minOrdersForFullBenefit: messmateConfig.poolMinOrdersForFullBenefit,
@@ -907,8 +1058,12 @@ function App() {
       setMessmatePools(prev => [createdPool, ...prev])
     } else {
       const targetPool = messmatePools.find(p => p.id === poolId) || pool
+      const resolvedBaseDelivery = Number.isFinite(Number(targetPool?.baseDeliveryFee))
+        ? Number(targetPool.baseDeliveryFee)
+        : (String(restaurant?.offer || '').toLowerCase().includes('free delivery') ? 0 : DELIVERY_FEE)
       const updated = rebalanceHostelPool({
         ...targetPool,
+        baseDeliveryFee: resolvedBaseDelivery,
         orders: [...(targetPool?.orders || []), newOrderEntry],
       }, messmateConfig)
       const rebalancedUserOrder = updated.orders.find(o => o.orderId === orderId)
@@ -960,13 +1115,18 @@ function App() {
     const targetPool = messmatePools.find(p => p.id === poolId)
     const targetOrder = targetPool?.orders?.find(o => o.orderId === orderId)
     if (!targetPool || !targetOrder) return
-    const extraDelivery = Math.max(0, DELIVERY_FEE - (Number(targetOrder.deliveryShare) || 0))
+    const soloDelivery = Number.isFinite(Number(targetPool.baseDeliveryFee))
+      ? Math.max(0, Number(targetPool.baseDeliveryFee))
+      : DELIVERY_FEE
+    const extraDelivery = Math.max(0, soloDelivery - (Number(targetOrder.deliveryShare) || 0))
     setMessmatePools(prev => prev.map(p => {
       if (p.id !== poolId) return p
-      return {
-        ...p,
-        orders: p.orders.map(o => (o.orderId === orderId ? { ...o, status: 'switched_individual', deliveryShare: DELIVERY_FEE, finalPaid: o.finalPaid + extraDelivery } : o)),
-      }
+      const updatedOrders = p.orders.map(o => (
+        o.orderId === orderId
+          ? { ...o, status: 'switched_individual', deliveryShare: soloDelivery, finalPaid: o.finalPaid + extraDelivery }
+          : o
+      ))
+      return rebalanceHostelPool({ ...p, orders: updatedOrders }, messmateConfig)
     }))
     if (extraDelivery > 0) {
       applyBudgetEntry({
@@ -985,7 +1145,7 @@ function App() {
               ...ord,
               restaurant: `${targetPool.restaurantName} (Individual Delivery)`,
               total: Number(ord.total) + extraDelivery,
-              billBreakdown: ord.billBreakdown ? { ...ord.billBreakdown, deliveryFee: DELIVERY_FEE } : ord.billBreakdown,
+              billBreakdown: ord.billBreakdown ? { ...ord.billBreakdown, deliveryFee: soloDelivery } : ord.billBreakdown,
             }
           : ord
       ))
@@ -1189,13 +1349,13 @@ function App() {
             notifications={messmateNotifications}
             notifSettings={messmateNotifSettings}
             onUpdateNotifSettings={setMessmateNotifSettings}
-            onMarkAllNotificationsRead={() => setMessmateReadNotifs(messmateNotifications.map(n => n.id))}
+            onMarkAllNotificationsRead={() => setMessmateReadNotifs(prev => [...new Set([...prev, ...messmateNotifications.map(n => n.id)])])}
             config={messmateConfig}
             onUpdateConfig={setMessmateConfig}
             demoScenario={messmateDemoScenario}
             onChangeDemoScenario={setMessmateDemoScenario}
             budget={budget}
-            setBudget={setBudget}
+            setBudget={handleBudgetChange}
             menuItems={menuItems}
             restaurants={locationRestaurants}
             onAddToCart={addToCart}
@@ -1208,7 +1368,7 @@ function App() {
         ) : page === 'offers' ? (
           <OffersPage onOpen={setSelectedRestaurant} liked={liked} toggleLike={toggleLike} restaurants={locationRestaurants} />
         ) : page === 'account' ? (
-          <AccountPage onLogin={() => setLoginOpen(true)} demoUser={demoUser} onLogout={() => { window.localStorage.removeItem('swiggy-demo-user'); setDemoUser('') }} liked={liked} restaurants={locationRestaurants} section={accountSection} setSection={setAccountSection} onOpen={setSelectedRestaurant} orders={orders} address={savedAddress} onEditAddress={() => setAddressEditOpen(true)} budget={budget} setBudget={setBudget} menuItems={menuItems} h2cProfile={h2cProfile} h2cBookings={h2cBookings} onH2CNew={() => openH2C()} onH2CTrack={bookingId => openH2C({ booking: bookingId })} onH2CBookAgain={booking => openH2C({ rebook: booking?.id || '' })} onH2CSaveProfile={saveH2CProfile} LocationModal={LocationModal} messmateProfile={messmateProfile} onSaveMessMateProfile={handleSaveMessMateProfile} messmateDishPrefs={messmateDishPrefs} onRemoveMessMateDishPref={handleMessMateRemoveDishPref} onOpenMessMate={() => openMessMate()} />
+          <AccountPage onLogin={() => setLoginOpen(true)} demoUser={demoUser} onLogout={() => { window.localStorage.removeItem('swiggy-demo-user'); setDemoUser('') }} liked={liked} restaurants={locationRestaurants} section={accountSection} setSection={setAccountSection} trackedOrderId={trackedOrderId} onTrackOrderId={setTrackedOrderId} onOpen={setSelectedRestaurant} orders={orders} address={savedAddress} onEditAddress={() => setAddressEditOpen(true)} budget={budget} setBudget={handleBudgetChange} menuItems={menuItems} h2cProfile={h2cProfile} h2cBookings={h2cBookings} onH2CNew={() => openH2C()} onH2CTrack={bookingId => openH2C({ booking: bookingId })} onH2CBookAgain={booking => openH2C({ rebook: booking?.id || '' })} onH2CSaveProfile={saveH2CProfile} LocationModal={LocationModal} messmateProfile={messmateProfile} onSaveMessMateProfile={handleSaveMessMateProfile} messmateDishPrefs={messmateDishPrefs} onRemoveMessMateDishPref={handleMessMateRemoveDishPref} onOpenMessMate={() => openMessMate()} />
         ) : (
           <HomePage onOpen={setSelectedRestaurant} liked={liked} toggleLike={toggleLike} setPage={navigate} filter={homeFilter} setFilter={setHomeFilter} restaurants={locationRestaurants} locationName={location.main} onH2C={openH2C} messmateProfile={messmateProfile} messmateTodayMenu={messmateTodayMenu} messmateCurrentSlot={messmateCurrentSlot} messmateSlotSummary={messmateCurrentSlotSummary} messmateActivePoolCount={messmateActivePools.length} messmateBudgetProtection={messmateBudgetProtection} onOpenMessMate={openMessMate} onSwitchToHostel={() => handleSaveMessMateProfile({ ...messmateProfile, mode: 'hostel' })} />
         )}
@@ -1226,24 +1386,61 @@ function App() {
       </nav>
       )}
 
-      {cartOpen && <CartDrawer cart={cart} total={cartTotal} onClose={() => setCartOpen(false)} changeQty={changeQty} onCheckout={() => { setCartOpen(false); setCheckoutOpen(true) }} location={location} address={savedAddress} budget={budget} emergencyReserve={messmateProfile.emergencyReserve} />}
+      {cartOpen && (
+        <CartDrawer
+          cart={cart}
+          bill={cartBill}
+          onClose={() => setCartOpen(false)}
+          changeQty={changeQty}
+          onCheckout={() => { setCartOpen(false); setCheckoutOpen(true) }}
+          onChangeLocation={() => { setCartOpen(false); setReturnToCart(true); setLocationOpen(true) }}
+          location={location}
+          address={savedAddress}
+          budget={budget}
+          emergencyReserve={messmateProfile.emergencyReserve}
+        />
+      )}
       {loginOpen && <LoginModal onClose={() => setLoginOpen(false)} onDemo={() => { window.localStorage.setItem('swiggy-demo-user', 'Demo'); setDemoUser('Demo'); setLoginOpen(false); navigate('account') }} />}
-      {locationOpen && <LocationModal location={location} onClose={() => { setLocationOpen(false); setReturnToAddressEditor(false) }} onSelect={updateSelectedLocation} />}
+      {locationOpen && (
+        <LocationModal
+          location={location}
+          onClose={() => {
+            setLocationOpen(false)
+            setReturnToAddressEditor(false)
+            if (returnToCheckout) {
+              setCheckoutOpen(true)
+              setReturnToCheckout(false)
+            } else if (returnToCart) {
+              setCartOpen(true)
+              setReturnToCart(false)
+            }
+          }}
+          onSelect={updateSelectedLocation}
+        />
+      )}
       {addressEditOpen && <AddressModal address={savedAddress} onClose={() => setAddressEditOpen(false)} onSave={(next) => { setSavedAddress(next); setLocation({ main: next.main, detail: next.detail, lat: next.lat, lng: next.lng }); setAddressEditOpen(false) }} onChooseLocation={() => { setAddressEditOpen(false); setReturnToAddressEditor(true); setLocationOpen(true) }} />}
-      {checkoutOpen && <CheckoutModal total={cartTotal} location={location} address={savedAddress} onClose={() => setCheckoutOpen(false)} onPlace={(payment, coupon, discount) => {
+      {checkoutOpen && <CheckoutModal bill={cartBill} location={location} address={savedAddress} onChangeLocation={() => { setCheckoutOpen(false); setReturnToCheckout(true); setLocationOpen(true) }} onClose={() => setCheckoutOpen(false)} onPlace={(payment, coupon, discount) => {
         const now = new Date()
         const deliveryAddress = savedAddress
-          ? `${savedAddress.line}, ${savedAddress.main}, ${savedAddress.detail}`
+          ? [savedAddress.line, savedAddress.main, savedAddress.detail].filter(Boolean).join(', ')
           : location.main && location.main !== 'Choose location'
-            ? `${location.main}, ${location.detail}`
+            ? [location.main, location.detail].filter(Boolean).join(', ')
             : 'Delivery address not set'
+        const finalOrderTotal = Math.max(cartBill.preCouponTotal - discount, 0)
         const newOrder = {
           id: `SWG${String(Date.now()).slice(-5)}`,
           date: `Today, ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
           restaurant: cart[0]?.restaurant || cart[0]?.name || 'Swiggy Order',
           items: cart.map(item => `${item.qty} × ${item.name}`),
-          total: Math.max(cartTotal + 49 - discount, 0),
-          billBreakdown: { itemTotal: cartTotal, deliveryFee: 49, discount },
+          total: finalOrderTotal,
+          billBreakdown: {
+            itemTotal: cartBill.itemTotal,
+            deliveryFee: cartBill.deliveryFee,
+            packagingFee: cartBill.packagingFee,
+            platformFee: cartBill.platformFee,
+            gst: cartBill.gst,
+            discount,
+          },
           status: 'Preparing',
           payment,
           coupon,
@@ -1251,6 +1448,7 @@ function App() {
         }
         const nextOrders = [newOrder, ...orders]
         setOrders(nextOrders)
+        setTrackedOrderId(newOrder.id)
         window.localStorage.setItem('swiggy-order-history', JSON.stringify(nextOrders))
         setBudget(previous => {
           const historyEntry = {
@@ -1275,7 +1473,7 @@ function App() {
         onToggle={() => setBudgetBuddyOpen(value => !value)}
         cartTotal={cartTotal}
         budget={budget}
-        setBudget={setBudget}
+        setBudget={handleBudgetChange}
         cart={cart}
         orders={orders}
         menuItems={menuItems}
@@ -1291,19 +1489,43 @@ function App() {
 function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, restaurants, locationName, onH2C, messmateProfile, messmateTodayMenu, messmateCurrentSlot, messmateSlotSummary, messmateActivePoolCount, messmateBudgetProtection, onOpenMessMate, onSwitchToHostel }) {
   const [category, setCategory] = useState('All')
   const [recommendation, setRecommendation] = useState('Recommended')
+  const [selectedOfferCode, setSelectedOfferCode] = useState('')
+  const categoryRowRef = useRef(null)
+  const chainRowRef = useRef(null)
+  const hasRealLocation = Boolean(locationName) && locationName.toLowerCase() !== 'choose location'
+  const nearLabel = hasRealLocation ? `near ${locationName}` : 'near you'
+
+  const selectFilter = (nextFilter) => {
+    setFilter(nextFilter)
+    if (nextFilter !== 'Offers') setSelectedOfferCode('')
+  }
+
   const visibleRestaurants = restaurants.filter(r => {
     if (category !== 'All' && r.category !== category) return false
     if (filter === 'Pure Veg') return r.veg
-    if (filter === 'Fast Delivery') return parseInt(r.time) <= 25
+    if (filter === 'Fast Delivery') return parseInt(r.time, 10) <= 25
     if (filter === 'Ratings 4.0+') return Number(r.rating) >= 4
-    if (filter === 'Offers') return true
+    if (filter === 'Offers') {
+      if (!r.offer) return false
+      if (selectedOfferCode) {
+        const offerText = r.offer.toLowerCase()
+        if (selectedOfferCode === 'SWIGGY60') return offerText.includes('60%')
+        if (selectedOfferCode === 'FLAT125') return offerText.includes('125')
+        if (selectedOfferCode === 'FREEDEL') return offerText.includes('free delivery')
+        if (selectedOfferCode === 'SWIGGY40') return offerText.includes('40%')
+      }
+      return true
+    }
     return true
   })
+  const parsePriceNumber = value => Number(String(value || '').match(/\d+/)?.[0] || 0)
   const recommendedRestaurants = [...visibleRestaurants].sort((a, b) => {
     if (recommendation === 'Top Rated') return Number(b.rating) - Number(a.rating)
-    if (recommendation === 'Fastest') return parseInt(a.time) - parseInt(b.time)
-    if (recommendation === 'Price: Low to High') return a.price.localeCompare(b.price, undefined, { numeric: true })
-    return b.rating.length - a.rating.length
+    if (recommendation === 'Fastest') return parseInt(a.time, 10) - parseInt(b.time, 10)
+    if (recommendation === 'Price: Low to High') return parsePriceNumber(a.price) - parsePriceNumber(b.price)
+    const scoreA = Number(a.rating) * 12 - parseInt(a.time, 10) * 0.15
+    const scoreB = Number(b.rating) * 12 - parseInt(b.time, 10) * 0.15
+    return scoreB - scoreA
   })
   return (
     <>
@@ -1339,8 +1561,14 @@ function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, resta
       />
 
       <section className="content-section categories-section">
-        <div className="section-heading"><h2>What’s on your mind?</h2><div className="carousel-arrows"><button>‹</button><button>›</button></div></div>
-        <div className="category-row">
+        <div className="section-heading">
+          <h2>What’s on your mind?</h2>
+          <div className="carousel-arrows">
+            <button type="button" onClick={() => categoryRowRef.current?.scrollBy({ left: -340, behavior: 'smooth' })} aria-label="Scroll categories left">‹</button>
+            <button type="button" onClick={() => categoryRowRef.current?.scrollBy({ left: 340, behavior: 'smooth' })} aria-label="Scroll categories right">›</button>
+          </div>
+        </div>
+        <div className="category-row" ref={categoryRowRef}>
           <button className={`category ${category === 'All' ? 'category-selected' : ''}`} onClick={() => setCategory('All')}>
             <div><Utensils size={54} /></div><span>All</span>
           </button>
@@ -1356,7 +1584,18 @@ function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, resta
         <div className="section-heading"><h2>Offers for you</h2><button className="view-all-offers" onClick={() => setPage('offers')}>View all ›</button></div>
         <div className="home-offer-row">
           {homeOffers.map(offer => (
-            <button className={`home-offer-card ${offer.tone}`} key={offer.code} onClick={() => setFilter('Offers')}>
+            <button
+              className={`home-offer-card ${offer.tone}`}
+              key={offer.code}
+              onClick={() => {
+                if (filter === 'Offers' && selectedOfferCode === offer.code) {
+                  selectFilter('All')
+                } else {
+                  setSelectedOfferCode(offer.code)
+                  setFilter('Offers')
+                }
+              }}
+            >
               <span>{offer.label}</span><b>{offer.detail}</b><small>Use {offer.code}</small>
             </button>
           ))}
@@ -1364,20 +1603,28 @@ function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, resta
       </section>
 
       <section className="content-section">
-        <div className="section-heading"><h2>Top restaurant chains near {locationName}</h2><div className="carousel-arrows"><button>‹</button><button>›</button></div></div>
-        <div className="restaurant-row">
-          {restaurants.slice(0, 5).map(r => <RestaurantCard key={r.id} r={r} onOpen={onOpen} liked={liked} toggleLike={toggleLike} />)}
+        <div className="section-heading">
+          <h2>Top restaurant chains {nearLabel}</h2>
+          <div className="carousel-arrows">
+            <button type="button" onClick={() => chainRowRef.current?.scrollBy({ left: -460, behavior: 'smooth' })} aria-label="Scroll restaurant chains left">‹</button>
+            <button type="button" onClick={() => chainRowRef.current?.scrollBy({ left: 460, behavior: 'smooth' })} aria-label="Scroll restaurant chains right">›</button>
+          </div>
+        </div>
+        <div className="restaurant-row" ref={chainRowRef}>
+          {restaurants.slice(0, 10).map(r => <RestaurantCard key={r.id} r={r} onOpen={onOpen} liked={liked} toggleLike={toggleLike} />)}
         </div>
       </section>
 
       <section className="content-section">
-        <div className="section-heading"><h2>{restaurants.length}+ restaurants and 100+ dishes near {locationName}</h2></div>
+        <div className="section-heading"><h2>{restaurants.length}+ restaurants and 100+ dishes {nearLabel}</h2></div>
         <div className="filter-row">
-          <button className={filter === 'All' ? 'selected' : ''} onClick={() => setFilter('All')}>All <SlidersHorizontal size={15} /></button>
-          <button className={filter === 'Fast Delivery' ? 'selected' : ''} onClick={() => setFilter('Fast Delivery')}>Fast Delivery</button>
-          <button className={filter === 'Ratings 4.0+' ? 'selected' : ''} onClick={() => setFilter('Ratings 4.0+')}>Ratings 4.0+</button>
-          <button className={filter === 'Pure Veg' ? 'selected' : ''} onClick={() => setFilter('Pure Veg')}>Pure Veg</button>
-          <button className={filter === 'Offers' ? 'selected' : ''} onClick={() => setFilter('Offers')}>Offers</button>
+          <button className={filter === 'All' ? 'selected' : ''} onClick={() => selectFilter('All')}>All <SlidersHorizontal size={15} /></button>
+          <button className={filter === 'Fast Delivery' ? 'selected' : ''} onClick={() => selectFilter('Fast Delivery')}>Fast Delivery</button>
+          <button className={filter === 'Ratings 4.0+' ? 'selected' : ''} onClick={() => selectFilter('Ratings 4.0+')}>Ratings 4.0+</button>
+          <button className={filter === 'Pure Veg' ? 'selected' : ''} onClick={() => selectFilter('Pure Veg')}>Pure Veg</button>
+          <button className={filter === 'Offers' ? 'selected' : ''} onClick={() => { setSelectedOfferCode(''); setFilter('Offers') }}>
+            {filter === 'Offers' && selectedOfferCode ? `Offers · ${selectedOfferCode}` : 'Offers'}
+          </button>
         </div>
         <div className="recommendation-row">
           <span>Recommendations</span>
@@ -1398,7 +1645,7 @@ function RestaurantCard({ r, onOpen, liked, toggleLike }) {
     <article className="restaurant-card" onClick={() => onOpen(r)}>
       <div className="card-image">
         <img src={r.image} alt={r.name} />
-        <span className="offer">{r.offer}</span>
+        {r.offer && <span className="offer">{r.offer}</span>}
         <button className={`heart ${liked.includes(r.id) ? 'liked' : ''}`} onClick={(e) => { e.stopPropagation(); toggleLike(r.id) }} aria-label="Add to favourites"><Heart size={19} fill={liked.includes(r.id) ? 'currentColor' : 'none'} /></button>
       </div>
       <div className="card-info">
@@ -1413,56 +1660,74 @@ function RestaurantCard({ r, onOpen, liked, toggleLike }) {
 function SearchPage({ search, setSearch, filtered, filter, setFilter, onOpen, liked, toggleLike, budget }) {
   const metrics = getBudgetMetrics(budget)
   const searchResults = filtered.filter(r => {
-    if (filter === 'Rating 4.0+') return Number(r.rating) >= 4
-    if (filter === 'Fast Delivery') return parseInt(r.time) <= 25
+    if (filter === 'Ratings 4.0+' || filter === 'Rating 4.0+') return Number(r.rating) >= 4
+    if (filter === 'Fast Delivery') return parseInt(r.time, 10) <= 25
     if (filter === 'Within My Budget') {
       const price = Number(r.price.match(/\d+/)?.[0] || 0)
-      return price <= Math.max(metrics.safePerDay, 200)
+      return metrics.remaining <= 0 ? false : price <= metrics.safePerDay
     }
     return filter === 'All' || (filter === 'Pure Veg' ? r.veg : true)
   })
   return (
     <section className="page-container">
       <div className="search-box"><Search size={21} /><input autoFocus value={search} onChange={e => setSearch(e.target.value)} placeholder="Search for restaurants and food" />{search && <button onClick={() => setSearch('')}><X size={18} /></button>}</div>
-      <div className="filter-row search-filters"><button className={filter === 'All' ? 'selected' : ''} onClick={() => setFilter('All')}>All</button><button className={filter === 'Pure Veg' ? 'selected' : ''} onClick={() => setFilter('Pure Veg')}>Pure Veg</button><button className={filter === 'Rating 4.0+' ? 'selected' : ''} onClick={() => setFilter('Rating 4.0+')}>Rating 4.0+</button><button className={filter === 'Fast Delivery' ? 'selected' : ''} onClick={() => setFilter('Fast Delivery')}>Fast Delivery</button><button className={filter === 'Within My Budget' ? 'selected' : ''} onClick={() => setFilter('Within My Budget')}>Within My Budget</button></div>
-      <h2 className="page-title">{search ? `Results for “${search}”` : 'Popular near you'}</h2>
-      {searchResults.length ? <div className="restaurant-grid">{searchResults.map(r => <RestaurantCard key={r.id} r={r} onOpen={onOpen} liked={liked} toggleLike={toggleLike} />)}</div> : <div className="empty-state"><Search size={38} /><h3>No results found</h3><p>Try another dish or restaurant</p></div>}
+      <div className="filter-row search-filters"><button className={filter === 'All' ? 'selected' : ''} onClick={() => setFilter('All')}>All</button><button className={filter === 'Pure Veg' ? 'selected' : ''} onClick={() => setFilter('Pure Veg')}>Pure Veg</button><button className={filter === 'Ratings 4.0+' || filter === 'Rating 4.0+' ? 'selected' : ''} onClick={() => setFilter('Ratings 4.0+')}>Ratings 4.0+</button><button className={filter === 'Fast Delivery' ? 'selected' : ''} onClick={() => setFilter('Fast Delivery')}>Fast Delivery</button><button className={filter === 'Within My Budget' ? 'selected' : ''} onClick={() => setFilter('Within My Budget')}>Within My Budget</button></div>
+      <h2 className="page-title">{filter === 'Within My Budget' ? `Within your ₹${metrics.safePerDay}/day budget` : search ? `Results for “${search}”` : 'Popular near you'}</h2>
+      {searchResults.length ? <div className="restaurant-grid">{searchResults.map(r => <RestaurantCard key={r.id} r={r} onOpen={onOpen} liked={liked} toggleLike={toggleLike} />)}</div> : <div className="empty-state"><Search size={38} /><h3>No results found</h3><p>{filter === 'Within My Budget' ? `No restaurants matched your ₹${metrics.safePerDay}/day safe budget right now.` : 'Try another dish or restaurant'}</p></div>}
     </section>
   )
 }
 
 function OffersPage({ onOpen, liked, toggleLike, restaurants }) {
+  const offerCards = [
+    { title: '60% OFF up to ₹120', code: 'SWIGGY60', detail: 'Valid on orders above ₹249', match: '60%' },
+    { title: 'Flat ₹125 OFF', code: 'FLAT125', detail: 'Valid on orders above ₹499', match: '125' },
+    { title: 'Free delivery', code: 'FREEDEL', detail: 'Save ₹49 on delivery fee', match: 'free delivery' },
+    { title: 'Buy 1 Get 1', code: 'BOGO', detail: 'Valid on orders above ₹299', match: '60%' },
+    { title: '40% OFF up to ₹80', code: 'SWIGGY40', detail: 'Valid on orders above ₹199', match: '40%' },
+    { title: '₹75 OFF on ₹299+', code: 'WELCOME75', detail: 'Valid on orders above ₹299', match: '' },
+  ]
   return (
     <section className="page-container">
       <h2 className="page-title">Offers for you</h2>
       <div className="offer-grid">
-        {[
-          { title: '60% OFF up to ₹120', code: 'SWIGGY60', detail: 'Valid on orders above ₹249' },
-          { title: 'Flat ₹125 OFF', code: 'FLAT125', detail: 'Valid on orders above ₹499' },
-          { title: 'Free delivery', code: 'FREEDEL', detail: 'Save ₹49 on delivery fee' },
-          { title: 'Buy 1 Get 1', code: 'BOGO', detail: 'Valid on selected restaurants' },
-        ].map((offer, i) => (
-          <button className="offer-card" key={offer.code} onClick={() => onOpen(restaurants[i])}>
-            <span>EXCLUSIVE</span><h3>{offer.title}</h3><p>{offer.detail}</p><b className="offer-code">Use code: {offer.code}</b>
-          </button>
-        ))}
+        {offerCards.map((offer, i) => {
+          const targetRestaurant =
+            (offer.match && restaurants.find(r => String(r.offer || '').toLowerCase().includes(offer.match))) ||
+            restaurants[i % restaurants.length]
+          return (
+            <button className="offer-card" key={offer.code} onClick={() => targetRestaurant && onOpen(targetRestaurant)}>
+              <span>EXCLUSIVE</span><h3>{offer.title}</h3><p>{offer.detail}</p><b className="offer-code">Use code: {offer.code}</b>
+            </button>
+          )
+        })}
       </div>
       <h2 className="page-title">Top offers near you</h2>
-      <div className="restaurant-grid">{restaurants.slice(0, 4).map(r => <RestaurantCard key={r.id} r={r} onOpen={onOpen} liked={liked} toggleLike={toggleLike} />)}</div>
+      <div className="restaurant-grid">{restaurants.filter(r => Boolean(r.offer)).slice(0, 4).map(r => <RestaurantCard key={r.id} r={r} onOpen={onOpen} liked={liked} toggleLike={toggleLike} />)}</div>
     </section>
   )
 }
 
-function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section, setSection, onOpen, orders, address, onEditAddress, budget, setBudget, menuItems, h2cProfile, h2cBookings, onH2CNew, onH2CTrack, onH2CBookAgain, onH2CSaveProfile, LocationModal, messmateProfile, onSaveMessMateProfile, messmateDishPrefs, onRemoveMessMateDishPref, onOpenMessMate }) {
+function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section, setSection, trackedOrderId, onTrackOrderId, onOpen, orders, address, onEditAddress, budget, setBudget, menuItems, h2cProfile, h2cBookings, onH2CNew, onH2CTrack, onH2CBookAgain, onH2CSaveProfile, LocationModal, messmateProfile, onSaveMessMateProfile, messmateDishPrefs, onRemoveMessMateDishPref, onOpenMessMate }) {
   const [selectedOrder, setSelectedOrder] = useState(null)
   const [trackingStage, setTrackingStage] = useState(1)
   const [etaMinutes, setEtaMinutes] = useState(24)
-  const latestOrder = orders[0]
+  const latestOrder = orders.find(o => o.id === trackedOrderId) || orders[0]
   const metrics = getBudgetMetrics(budget)
   const mealPlan = buildMealPlan(menuItems, metrics)
 
   useEffect(() => {
-    if (section !== 'Tracking') return
+    if (section !== 'Tracking' || !latestOrder) return
+    if (latestOrder.status === 'Delivered') {
+      setTrackingStage(4)
+      setEtaMinutes(0)
+      return undefined
+    }
+    if (String(latestOrder.status).startsWith('Cancelled')) {
+      setTrackingStage(0)
+      setEtaMinutes(0)
+      return undefined
+    }
     setTrackingStage(1)
     setEtaMinutes(24)
     const stageTimer = window.setInterval(() => {
@@ -1475,7 +1740,7 @@ function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section,
       window.clearInterval(stageTimer)
       window.clearInterval(etaTimer)
     }
-  }, [section])
+  }, [section, latestOrder?.id, latestOrder?.status])
 
   return (
     <section className="account-page">
@@ -1530,9 +1795,14 @@ function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section,
           </div>
           <div className="budget-progress"><span style={{ width: `${metrics.percentage}%` }} className={metrics.indicator}></span></div>
           <div className="budget-controls">
-            <label><span>Budget period</span><select value={budget.period} onChange={event => setBudget(previous => ({ ...previous, period: event.target.value, periodStart: new Date().toISOString().slice(0, 10), spent: 0, history: [] }))}><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
+            <label><span>Budget period</span><select value={budget.period} onChange={event => setBudget(previous => ({ ...previous, period: event.target.value }))}><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
             <label><span>Budget amount</span><input type="number" min="100" value={budget.amount} onChange={event => setBudget(previous => ({ ...previous, amount: Math.max(Number(event.target.value), 0) }))} /></label>
           </div>
+          {budget.spent > 0 && (
+            <button type="button" className="buddy-mini-btn ghost" style={{ marginTop: 8 }} onClick={() => setBudget(previous => ({ ...previous, periodStart: new Date().toISOString().slice(0, 10), spent: 0, history: [] }))}>
+              Start fresh period (reset ₹{budget.spent} spent)
+            </button>
+          )}
           <div className="budget-history">
             <h4>Spending history</h4>
             {budget.history?.length ? budget.history.slice(0, 6).map(entry => <div key={entry.id}><span><b>{entry.restaurant}</b><small>{entry.date}{entry.type === 'refund' ? ' · refund' : ''}</small></span><b className={entry.type === 'refund' ? 'budget-refund-amount' : ''}>{entry.type === 'refund' ? '+' : ''}₹{entry.amount}</b></div>) : <p>No spending recorded in this period.</p>}
@@ -1557,7 +1827,7 @@ function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section,
                   <div className="order-history-items">{order.items.join(' · ')}</div>
                   <div className="order-history-bottom">
                     <span><b>₹{order.total}</b><small>{order.payment} payment</small></span>
-                    <div><small>Order #{order.id}</small><div className="order-history-actions"><button onClick={() => setSection('Tracking')}>Track ›</button><button onClick={() => setSelectedOrder(order)}>View details ›</button></div></div>
+                    <div><small>Order #{order.id}</small><div className="order-history-actions"><button onClick={() => { if (onTrackOrderId) onTrackOrderId(order.id); setSection('Tracking') }}>Track ›</button><button onClick={() => setSelectedOrder(order)}>View details ›</button></div></div>
                   </div>
                 </article>
               ))}
@@ -1570,8 +1840,11 @@ function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section,
           {latestOrder ? (
             <>
               <div className="tracking-header">
-                <div><small>LIVE ORDER TRACKING</small><h3>Order #{latestOrder.id}</h3></div>
-                <span className="tracking-eta"><b>{etaMinutes} min</b><small>estimated delivery</small></span>
+                <div><small>{latestOrder.status === 'Delivered' ? 'DELIVERED ORDER' : String(latestOrder.status).startsWith('Cancelled') ? 'CANCELLED ORDER' : 'LIVE ORDER TRACKING'}</small><h3>Order #{latestOrder.id}</h3></div>
+                <span className="tracking-eta">
+                  <b>{latestOrder.status === 'Delivered' ? 'Delivered' : String(latestOrder.status).startsWith('Cancelled') ? 'Cancelled' : `${etaMinutes} min`}</b>
+                  <small>{latestOrder.status === 'Delivered' ? latestOrder.date : String(latestOrder.status).startsWith('Cancelled') ? 'refund processed' : 'estimated delivery'}</small>
+                </span>
               </div>
               <div className="tracking-map" aria-label="Delivery tracking map">
                 <div className="tracking-road road-one"></div>
@@ -1679,6 +1952,7 @@ function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section,
 }
 
 function RestaurantDetail({ restaurant, onBack, cart, addToCart, changeQty }) {
+  const offerMinimum = getOfferMinimum(restaurant.offer)
   const categoryMenu = menuItems.filter(item =>
     item.category === restaurant.category ||
     (item.popular && (restaurant.category === 'Biryani' || restaurant.category === 'North Indian' || restaurant.category === 'Chinese'))
@@ -1696,9 +1970,17 @@ function RestaurantDetail({ restaurant, onBack, cart, addToCart, changeQty }) {
     <section className="detail-page">
       <button className="back-button" onClick={onBack}><ArrowLeft size={18} /> Back</button>
       <div className="detail-header">
-        <div><h1>{restaurant.name}</h1><p>{restaurant.cuisine}</p><p><MapPin size={14} /> Near you · {restaurant.time}</p><div className="detail-rating"><span><Star size={14} fill="currentColor" /> {restaurant.rating}</span><span><Clock3 size={14} /> {restaurant.time}</span><span>₹200 for two</span></div></div>
+        <div><h1>{restaurant.name}</h1><p>{restaurant.cuisine}</p><p><MapPin size={14} /> Near you · {restaurant.time}</p><div className="detail-rating"><span><Star size={14} fill="currentColor" /> {restaurant.rating}</span><span><Clock3 size={14} /> {restaurant.time}</span><span>{restaurant.price || '₹200 for two'}</span></div></div>
       </div>
-      <div className="detail-offer"><BadgePercent size={20} /><div><b>{restaurant.offer}</b><span>Above ₹249</span></div></div>
+      {restaurant.offer && (
+        <div className="detail-offer">
+          <BadgePercent size={20} />
+          <div>
+            <b>{restaurant.offer}</b>
+            <span>{offerMinimum === 0 ? 'No minimum order · Free delivery' : `Above ₹${offerMinimum}`}</span>
+          </div>
+        </div>
+      )}
       <div className="menu-heading"><h2>{restaurant.category} menu</h2><span>{allRestaurantMenu.length} items</span></div>
       <div className="menu-list">
         {allRestaurantMenu.map(item => {
@@ -1715,12 +1997,15 @@ function RestaurantDetail({ restaurant, onBack, cart, addToCart, changeQty }) {
   )
 }
 
-function CartDrawer({ cart, total, onClose, changeQty, onCheckout, location, address, budget, emergencyReserve = 0 }) {
+function CartDrawer({ cart, bill, onClose, changeQty, onCheckout, onChangeLocation, location, address, budget, emergencyReserve = 0 }) {
   const metrics = getBudgetMetrics(budget)
-  const projectedSpend = total + 49
+  const itemTotal = bill.itemTotal
+  const deliveryFee = bill.deliveryFee
+  const extraFeesTotal = bill.packagingFee + bill.platformFee + bill.gst
+  const netPayable = Math.max(bill.preCouponTotal - bill.autoDiscount, 0)
   const spendableAfterReserve = Math.max(0, metrics.remaining - Math.max(0, Number(emergencyReserve) || 0))
-  const willOverspend = metrics.remaining < projectedSpend
-  const dipsIntoReserve = !willOverspend && emergencyReserve > 0 && spendableAfterReserve < projectedSpend
+  const willOverspend = metrics.remaining < netPayable
+  const dipsIntoReserve = !willOverspend && emergencyReserve > 0 && spendableAfterReserve < netPayable
   const cheapestAlternative = menuItems
     .filter(item => item.price <= Math.max(metrics.safePerDay, 100))
     .sort((a, b) => a.price - b.price)[0]
@@ -1729,9 +2014,26 @@ function CartDrawer({ cart, total, onClose, changeQty, onCheckout, location, add
       <aside className="cart-drawer" onMouseDown={e => e.stopPropagation()}>
         <div className="drawer-header"><h2>Your Cart</h2><button onClick={onClose}><X size={20} /></button></div>
         {cart.length === 0 ? <div className="empty-cart"><ShoppingBag size={56} /><h3>Good food is waiting for you</h3><p>Your cart is empty. Add something delicious.</p><button onClick={onClose}>Browse restaurants</button></div> : <>
-          <div className="cart-address"><Navigation size={18} /><div><b>Deliver to {address?.main || location.main}</b><span>{address ? `${address.label}: ${address.line}` : '123, 5th Cross Road'}</span></div><button onClick={() => { onClose(); document.querySelector('.location')?.click() }}>Change</button></div>
+          <div className="cart-address"><Navigation size={18} /><div><b>Deliver to {address?.main || location.main}</b><span>{address ? `${address.label}: ${address.line}` : (location.main !== 'Choose location' ? location.detail : 'Choose delivery location')}</span></div><button onClick={() => { if (onChangeLocation) onChangeLocation() }}>Change</button></div>
           <div className="cart-items">{cart.map(item => <div className="cart-item" key={item.id}><span className={`veg-mark ${item.veg ? 'green' : 'red'}`}></span><div><b>{item.name}</b><small>₹{item.price}</small></div><div className="qty-control"><button onClick={() => changeQty(item.id, -1)}><Minus size={14} /></button><span>{item.qty}</span><button onClick={() => changeQty(item.id, 1)}><Plus size={14} /></button></div></div>)}</div>
-          <div className="bill"><div><span>Item Total</span><b>₹{total}</b></div><div><span>Delivery Fee</span><b>₹49</b></div><div className="grand-total"><span>To Pay</span><b>₹{total + 49}</b></div><small style={{ color: '#60b246', fontWeight: 700, display: 'block', marginTop: 4 }}>Tip: Apply coupon FREEDEL at checkout for ₹0 delivery (min ₹0).</small></div>
+          <div className="bill">
+            <div><span>Item Total</span><b>₹{itemTotal}</b></div>
+            <div><span>Delivery Fee</span><b>{deliveryFee === 0 ? 'FREE' : `₹${deliveryFee}`}</b></div>
+            {extraFeesTotal > 0 && (
+              <>
+                {bill.packagingFee > 0 && <div><span>Packaging Fee</span><b>₹{bill.packagingFee}</b></div>}
+                {bill.platformFee > 0 && <div><span>Platform Fee</span><b>₹{bill.platformFee}</b></div>}
+                {bill.gst > 0 && <div><span>GST (5%)</span><b>₹{bill.gst}</b></div>}
+              </>
+            )}
+            {bill.autoCoupon && bill.autoDiscount > 0 && (
+              <div><span>Coupon ({bill.autoCoupon})</span><b>-₹{bill.autoDiscount}</b></div>
+            )}
+            <div className="grand-total"><span>To Pay</span><b>₹{netPayable}</b></div>
+            {deliveryFee > 0 && !bill.autoCoupon && (
+              <small style={{ color: '#60b246', fontWeight: 700, display: 'block', marginTop: 4 }}>Tip: Apply coupon FREEDEL at checkout for ₹0 delivery (min ₹0).</small>
+            )}
+          </div>
           {(willOverspend || dipsIntoReserve) && (
             <div className="budget-cart-warning">
               <div>
@@ -1989,7 +2291,7 @@ function LocationModal({ location, onClose, onSelect }) {
   }
 
   return (
-    <div className="overlay" onMouseDown={onClose}>
+    <div className="overlay location-overlay" onMouseDown={onClose}>
       <div className="location-modal" onMouseDown={e => e.stopPropagation()}>
         <div className="location-modal-header">
           <div><small>DELIVERY LOCATION</small><h2>Choose your location</h2></div>
@@ -2026,19 +2328,19 @@ function LocationModal({ location, onClose, onSelect }) {
   )
 }
 
-function CheckoutModal({ total, location, address, onClose, onPlace }) {
+function CheckoutModal({ bill, location, address, onChangeLocation, onClose, onPlace }) {
+  const itemTotal = bill.itemTotal
+  const deliveryFee = bill.deliveryFee
   const [payment, setPayment] = useState('Cash')
-  const [couponInput, setCouponInput] = useState('')
-  const [coupon, setCoupon] = useState('')
-  const [couponStatus, setCouponStatus] = useState('')
-  const availableCoupons = [
-    { code: 'SWIGGY60', title: '60% OFF up to ₹120', detail: 'On orders above ₹249', min: 249, discount: Math.min(total * 0.6, 120) },
-    { code: 'FLAT125', title: 'Flat ₹125 OFF', detail: 'On orders above ₹499', min: 499, discount: 125 },
-    { code: 'FREEDEL', title: 'Free delivery', detail: 'Save ₹49 on delivery', min: 0, discount: 49 },
-    { code: 'BOGO', title: 'Buy 1 Get 1', detail: 'On selected meals', min: 299, discount: Math.min(total * 0.5, 150) },
-  ]
+  const [couponInput, setCouponInput] = useState(bill.autoCoupon || '')
+  const [coupon, setCoupon] = useState(bill.autoCoupon || '')
+  const [couponStatus, setCouponStatus] = useState(
+    bill.autoCoupon ? `${bill.autoCoupon} auto-applied from MessMate${bill.autoDiscount > 0 ? ` (-₹${bill.autoDiscount})` : ''}` : ''
+  )
+  const [locationError, setLocationError] = useState('')
+  const availableCoupons = getCheckoutCoupons(itemTotal, deliveryFee)
   const selectedCoupon = availableCoupons.find(item => item.code === coupon)
-  const discount = selectedCoupon && total >= selectedCoupon.min ? selectedCoupon.discount : 0
+  const discount = selectedCoupon && itemTotal >= selectedCoupon.min ? selectedCoupon.discount : 0
   const applyCoupon = (code) => {
     const normalizedCode = code.trim().toUpperCase()
     const match = availableCoupons.find(item => item.code === normalizedCode)
@@ -2047,22 +2349,39 @@ function CheckoutModal({ total, location, address, onClose, onPlace }) {
       setCoupon('')
       return
     }
-    if (total < match.min) {
-      setCouponStatus(`Add items worth ₹${match.min - total} more`)
+    if (itemTotal < match.min) {
+      setCouponStatus(`Add items worth ₹${match.min - itemTotal} more`)
       setCoupon('')
       return
     }
     setCoupon(match.code)
     setCouponInput(match.code)
-    setCouponStatus(`${match.code} applied - you save ₹${Math.round(match.discount)}`)
+    setCouponStatus(
+      match.discount > 0
+        ? `${match.code} applied - you save ₹${Math.round(match.discount)}`
+        : `${match.code} applied (delivery already free)`
+    )
   }
-  const payable = Math.max(total + 49 - discount, 0)
+  const hasSavedAddress = Boolean(address?.line || (address?.main && address.main !== 'Choose location'))
+  const hasSelectedLocation = Boolean(location?.main && location.main !== 'Choose location')
+  const addressText = hasSavedAddress
+    ? [address.line, address.main, address.detail].filter(Boolean).join(', ')
+    : hasSelectedLocation
+      ? [location.main, location.detail].filter(Boolean).join(', ')
+      : 'No delivery address selected — tap Change to pick your area'
+  const needsLocation = !hasSavedAddress && !hasSelectedLocation
+  const payable = Math.max(bill.preCouponTotal - discount, 0)
   return (
     <div className="overlay" onMouseDown={onClose}>
       <div className="checkout-modal" onMouseDown={event => event.stopPropagation()}>
         <button className="modal-close" onClick={onClose}><X size={20} /></button>
         <h2>Checkout</h2>
-        <div className="checkout-section"><h3>Delivery address</h3><p><MapPin size={16} /> {address?.line}, {address?.main}, {address?.detail}</p><button onClick={() => document.querySelector('.location')?.click()}>Change</button></div>
+        <div className="checkout-section">
+          <h3>Delivery address</h3>
+          <p><MapPin size={16} /> {addressText}</p>
+          <button type="button" onClick={() => { if (onChangeLocation) onChangeLocation() }}>Change</button>
+          {locationError && <p className="coupon-status" style={{ marginTop: 6 }}>{locationError}</p>}
+        </div>
         <div className="checkout-section coupon-section">
           <h3>Apply coupon</h3>
           <div className="coupon-input-row"><BadgePercent size={20} /><input value={couponInput} onChange={event => setCouponInput(event.target.value.toUpperCase())} placeholder="Enter coupon code" /><button disabled={!couponInput.trim()} onClick={() => applyCoupon(couponInput)}>Apply</button></div>
@@ -2070,8 +2389,8 @@ function CheckoutModal({ total, location, address, onClose, onPlace }) {
           <div className="available-coupons">
             {availableCoupons.map(item => (
               (() => {
-                const eligible = total >= item.min
-                const remaining = Math.max(item.min - total, 0)
+                const eligible = itemTotal >= item.min
+                const remaining = Math.max(item.min - itemTotal, 0)
                 return (
               <button
                 key={item.code}
@@ -2092,9 +2411,24 @@ function CheckoutModal({ total, location, address, onClose, onPlace }) {
           </div>
         </div>
         <div className="checkout-section"><h3>Payment</h3>{['Cash', 'UPI', 'Card'].map(method => <button key={method} className={`payment-option ${payment === method ? 'selected' : ''}`} onClick={() => setPayment(method)}><span>{method}</span>{payment === method && <b>✓</b>}</button>)}</div>
+        {bill.packagingFee > 0 && <div className="coupon-savings" style={{ color: '#686b78' }}><span>Packaging fee</span><b>₹{bill.packagingFee}</b></div>}
+        {bill.platformFee > 0 && <div className="coupon-savings" style={{ color: '#686b78' }}><span>Platform fee</span><b>₹{bill.platformFee}</b></div>}
+        {bill.gst > 0 && <div className="coupon-savings" style={{ color: '#686b78' }}><span>GST (5%)</span><b>₹{bill.gst}</b></div>}
+        <div className="coupon-savings" style={{ color: '#686b78' }}><span>Delivery fee</span><b>{deliveryFee === 0 ? 'FREE' : `₹${deliveryFee}`}</b></div>
         {discount > 0 && <div className="coupon-savings"><span>Coupon discount</span><b>-₹{Math.round(discount)}</b></div>}
         <div className="checkout-total"><span>Amount payable</span><b>₹{Math.round(payable)}</b></div>
-        <button className="place-order" onClick={() => onPlace(payment, coupon, discount)}>Place Order</button>
+        <button
+          className="place-order"
+          onClick={() => {
+            if (needsLocation) {
+              setLocationError('Please select a delivery location first.')
+              return
+            }
+            onPlace(payment, coupon, discount)
+          }}
+        >
+          Place Order
+        </button>
       </div>
     </div>
   )
@@ -2429,8 +2763,8 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
             {tab === 'Planner' && (
               <div className="buddy-planner">
                 <div className="buddy-period">
-                  <button className={budget.period === 'weekly' ? 'active' : ''} onClick={() => { setBudget(previous => ({ ...previous, period: 'weekly', periodStart: new Date().toISOString().slice(0, 10), spent: 0, history: [] })); recordActivity('budget', 'Switched budget period', `Weekly · ₹${budget.amount}`) }}>Weekly</button>
-                  <button className={budget.period === 'monthly' ? 'active' : ''} onClick={() => { setBudget(previous => ({ ...previous, period: 'monthly', periodStart: new Date().toISOString().slice(0, 10), spent: 0, history: [] })); recordActivity('budget', 'Switched budget period', `Monthly · ₹${budget.amount}`) }}>Monthly</button>
+                  <button className={budget.period === 'weekly' ? 'active' : ''} onClick={() => { setBudget(previous => ({ ...previous, period: 'weekly' })); recordActivity('budget', 'Switched budget period', `Weekly · ₹${budget.amount}`) }}>Weekly</button>
+                  <button className={budget.period === 'monthly' ? 'active' : ''} onClick={() => { setBudget(previous => ({ ...previous, period: 'monthly' })); recordActivity('budget', 'Switched budget period', `Monthly · ₹${budget.amount}`) }}>Monthly</button>
                 </div>
                 <label>Budget amount <div><span>₹</span><input type="number" min="100" value={budget.amount} onChange={event => { const amount = Math.max(Number(event.target.value), 0); setBudget(previous => ({ ...previous, amount })) }} onBlur={() => recordActivity('budget', 'Updated budget amount', `${budget.period} · ₹${budget.amount}`)} /></div></label>
                 <div className="buddy-metrics">

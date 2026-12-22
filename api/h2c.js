@@ -111,14 +111,21 @@ function verifyParentToken(token, bookingId) {
   return { ok: true, payload }
 }
 
+function parseCoordinate(value) {
+  if (value === null || value === undefined || typeof value === 'boolean') return NaN
+  if (typeof value === 'string' && value.trim() === '') return NaN
+  const numeric = Number(value)
+  return Number.isFinite(numeric) ? numeric : NaN
+}
+
 function sanitizeQuoteInput(body) {
   const pickup = body?.pickup || {}
   const college = body?.college || {}
   const option = ['express', 'scheduled', 'pooled'].includes(body?.option) ? body.option : 'express'
-  const pickupLat = Number(pickup.lat)
-  const pickupLng = Number(pickup.lng)
-  const collegeLat = Number(college.lat)
-  const collegeLng = Number(college.lng)
+  const pickupLat = parseCoordinate(pickup.lat)
+  const pickupLng = parseCoordinate(pickup.lng)
+  const collegeLat = parseCoordinate(college.lat)
+  const collegeLng = parseCoordinate(college.lng)
   if (![pickupLat, pickupLng, collegeLat, collegeLng].every(Number.isFinite)) {
     return { error: 'Pickup and college coordinates are required.' }
   }

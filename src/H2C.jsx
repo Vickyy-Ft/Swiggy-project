@@ -512,11 +512,35 @@ export function H2CPage({
     wizardTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  const goToStep = (nextStep) => {
+  const goToStep = (nextStep, { preserveErrors = false } = {}) => {
     setStep(nextStep)
-    setErrors({})
+    if (!preserveErrors) setErrors({})
     setStepNotice('')
     window.setTimeout(scrollToWizardTop, 30)
+  }
+
+  const handleStepperClick = (targetStep) => {
+    if (processing || targetStep === step) return
+    if (targetStep < step) {
+      goToStep(targetStep)
+      return
+    }
+    if (targetStep >= 2 && !validateStep1()) {
+      goToStep(1, { preserveErrors: true })
+      return
+    }
+    if (targetStep >= 3 && !validateStep2()) {
+      goToStep(2, { preserveErrors: true })
+      return
+    }
+    if (targetStep === 4 && (!routeReady || !quote.feasibility.feasible)) {
+      setStep(3)
+      setStepNotice(!routeReady
+        ? 'Add both pickup and college locations before continuing.'
+        : (quote.feasibility.reason || 'Choose a feasible delivery option before continuing.'))
+      return
+    }
+    goToStep(targetStep)
   }
 
   const restaurantBaseline = useMemo(
@@ -729,11 +753,11 @@ export function H2CPage({
     if (processing) return
     setPayError('')
     if (!validateStep1()) {
-      goToStep(1)
+      goToStep(1, { preserveErrors: true })
       return
     }
     if (!validateStep2()) {
-      goToStep(2)
+      goToStep(2, { preserveErrors: true })
       return
     }
     const freshNow = new Date()
@@ -950,7 +974,7 @@ export function H2CPage({
           const state = step === item.number ? 'current' : step > item.number ? 'done' : 'upcoming'
           return (
             <li key={item.number} className={`h2c-stepper-item ${state}`}>
-              <button type="button" onClick={() => { if (!processing) goToStep(item.number) }} disabled={processing} aria-current={state === 'current' ? 'step' : undefined}>
+              <button type="button" onClick={() => handleStepperClick(item.number)} disabled={processing} aria-current={state === 'current' ? 'step' : undefined}>
                 <span className="h2c-stepper-bubble">{step > item.number ? <Check size={17} /> : <Icon size={18} />}</span>
                 <span className="h2c-stepper-copy"><small>STEP {item.number}</small><b>{item.title}</b><em>{item.caption}</em></span>
               </button>
@@ -1263,7 +1287,7 @@ export function H2CPage({
 
               <div className="h2c-step-actions">
                 <button type="button" className="h2c-btn h2c-btn-ghost" onClick={goBack} disabled={processing}><ArrowLeft size={16} /> Back</button>
-                <button type="button" className="h2c-btn h2c-btn-primary h2c-btn-pay" onClick={handleConfirm} disabled={processing || !selectedOptionFeasible}>
+                <button type="button" className="h2c-btn h2c-btn-primary h2c-btn-pay" onClick={handleConfirm} disabled={processing || !routeReady || !selectedOptionFeasible}>
                   {processing ? <><RefreshCw size={17} className="h2c-spin" /> Processing simulated payment…</> : <><LockKeyhole size={16} /> Pay {formatRupees(total)} & Confirm Booking</>}
                 </button>
               </div>
@@ -2487,7 +2511,7 @@ export function H2CParentPage({ onExit, bookings = [], onParentAction }) {
                 <small>
                   Responded {ack.at ? formatTimeFromDate(ack.at) : 'just now'} · {localBooking
                     ? 'The student’s tracking dashboard updates automatically in this browser.'
-                    : 'Ask the student to refresh their tracking dashboard to see this update.'}
+                    : 'Demo note: status syncs automatically when student & parent share this browser session.'}
                 </small>
               </span>
             </div>

@@ -1,6 +1,6 @@
 const GEMINI_MODELS = ['gemini-flash-latest']
 const GROQ_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b']
-const GEMINI_TIMEOUT_MS = 4000
+const GEMINI_TIMEOUT_MS = 8000
 const GROQ_TIMEOUT_MS = 8000
 const MAX_CONTEXT_CHARS = 48000
 
@@ -105,7 +105,7 @@ function normalizeConversation(messages) {
 function buildH2CReply(question, context, { rupee }) {
   const h2c = context?.h2c
   const comparison = h2c?.comparison
-  const asksH2C = /h2c|lunchbox|lunch box|homemade lunch|bring my lunch|home 2 campus/.test(question)
+  const asksH2C = /h2c|lunchbox|lunch box|homemade lunch|home food|packed lunch|tiffin|dabba|bring my lunch|home 2 campus/.test(question)
   const asksCompare = /\bcompare\b/.test(question) && Boolean(comparison)
   if (!asksH2C && !asksCompare) return null
   const remaining = Number(h2c?.budget?.remaining ?? context?.budget?.remaining)
@@ -234,7 +234,15 @@ function buildLocalReply(conversation, context) {
     const coupon = offers[0]?.code ? ` Check whether ${offers[0].code} is eligible at checkout.` : ''
     return `${totalLine}${budgetLine}${coupon}`
   }
-  const amount = Number(question.match(/\d+/)?.[0])
+  const extractOrderAmount = text => {
+    const trimmed = String(text || '').trim()
+    if (/^\d{2,5}$/.test(trimmed)) return Number(trimmed)
+    const prefixed = trimmed.match(/(?:₹|rs\.?|inr)\s*(\d+)/i)
+    if (prefixed) return Number(prefixed[1])
+    const suffixed = trimmed.match(/\b(\d+)\s*(?:₹|rs\.?|inr|rupees?|budget|spend|worth|order|cart|bill)\b/i)
+    return suffixed ? Number(suffixed[1]) : NaN
+  }
+  const amount = extractOrderAmount(question)
   if (Number.isFinite(amount) && amount > 0) {
     const eligible = offers.filter(item => amount >= (Number(item.minimum) || 0))
     const nextOffer = offers

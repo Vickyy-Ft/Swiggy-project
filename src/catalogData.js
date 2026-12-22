@@ -138,7 +138,23 @@ const localCuisines = [
   'Chinese, Asian', 'North Indian, Punjabi', 'Healthy Food, Bowls', 'Biryani, Mughlai',
   'Burgers, Fast Food', 'Wraps, Rolls', 'Cafe, Beverages', 'Desserts, Bakery',
   'Rolls, Fast Food', 'Asian, Thai', 'Tandoori, Kebabs', 'Healthy Food, Salads',
+  'Wraps, Rolls, North Indian', 'Burgers, Crispy Chicken, Fast Food', 'Pizzas, Garlic Bread, Italian', 'South Indian, Sweets',
+  'Biryani, Royal Mughlai', 'Peri-Peri Chicken, Grills', 'Momos, Chinese, Tibetan', 'Healthy Salads, Subs, Wraps',
+  'Pizzas, Pastas, Italian', 'Milkshakes, Desserts', 'Chinese, Asian, Noodles', 'Cakes, Pastries, Bakery',
+  'Arabian, Biryani, Kebabs', 'Specialty Coffee, Cafe', 'Chai, Coffee, Snacks', 'Donuts, Desserts, Beverages',
 ]
+
+export function getOfferMinimum(offerText) {
+  const normalized = String(offerText || '').toLowerCase()
+  if (!normalized) return null
+  if (normalized.includes('60%')) return 249
+  if (normalized.includes('125')) return 499
+  if (normalized.includes('40%')) return 199
+  if (normalized.includes('75')) return 299
+  if (normalized.includes('bogo') || normalized.includes('buy 1')) return 299
+  if (normalized.includes('free delivery')) return 0
+  return 199
+}
 
 const foodImages = [
   'https://images.unsplash.com/photo-1563379926898-05f4575a45d8',
@@ -152,29 +168,41 @@ const foodImages = [
 ]
 
 export function createLocalRestaurants(locationName) {
-  const safeLocation = String(locationName || 'Choose location')
+  const rawLocation = String(locationName || '').trim()
+  const hasRealLocation = Boolean(rawLocation) && rawLocation.toLowerCase() !== 'choose location'
+  const safeLocation = hasRealLocation ? rawLocation : 'Your Area'
   return localRestaurantNames.map((name, index) => {
     const rating = (3.9 + ((index * 7 + safeLocation.length) % 8) / 10).toFixed(1)
     const timeLow = 20 + (index % 5) * 5
     const categoryMap = [
       'Biryani', 'Pizza', 'Burger', 'South Indian', 'Chinese', 'North Indian', 'Healthy',
       'Biryani', 'Burger', 'Rolls', 'Coffee', 'Desserts', 'Rolls', 'Chinese', 'North Indian',
-      'Healthy', 'North Indian', 'Pizza', 'Burger', 'South Indian', 'Biryani', 'North Indian',
-      'Chinese', 'North Indian', 'Pizza', 'Shakes', 'Chinese', 'Cake', 'North Indian', 'Coffee',
+      'Healthy', 'Rolls', 'Burger', 'Pizza', 'South Indian', 'Biryani', 'North Indian',
+      'Chinese', 'Healthy', 'Pizza', 'Shakes', 'Chinese', 'Cake', 'North Indian', 'Coffee',
       'Coffee', 'Desserts'
     ]
+    const offer =
+      index % 4 === 0
+        ? '60% OFF up to ₹120'
+        : index % 3 === 0
+          ? 'Flat ₹125 OFF'
+          : index % 2 === 1
+            ? 'Free delivery'
+            : index % 5 === 0
+              ? '40% OFF up to ₹80'
+              : ''
     return {
       id: 1000 + safeLocation.length * 100 + index,
-      name: index < 8 ? name : `${name} · ${safeLocation}`,
+      name: index < 8 || !hasRealLocation ? name : `${name} · ${safeLocation}`,
       cuisine: localCuisines[index % localCuisines.length],
       category: categoryMap[index % categoryMap.length],
       rating,
       time: `${timeLow}–${timeLow + 10} mins`,
       price: `₹${100 + (index % 7) * 20} for one`,
       image: `${foodImages[index % foodImages.length]}?auto=format&fit=crop&w=700&q=85`,
-      offer: index % 4 === 0 ? '60% OFF up to ₹120' : index % 3 === 0 ? 'Flat ₹125 OFF' : 'Free delivery',
+      offer,
       veg: index % 4 === 0,
-      location: safeLocation,
+      location: hasRealLocation ? safeLocation : 'Choose location',
     }
   })
 }
@@ -278,6 +306,8 @@ export const BUDDY_OFFERS = [
   { code: 'FLAT125', title: 'Flat ₹125 OFF', minimum: 499 },
   { code: 'FREEDEL', title: 'Free delivery', minimum: 0, saving: DELIVERY_FEE },
   { code: 'BOGO', title: 'Buy 1 Get 1', minimum: 299 },
+  { code: 'SWIGGY40', title: '40% OFF up to ₹80', minimum: 199 },
+  { code: 'WELCOME75', title: '₹75 OFF on ₹299+', minimum: 299 },
 ]
 
 export const planDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']

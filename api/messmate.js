@@ -8,7 +8,9 @@ import {
   isWithinMealRatingWindow,
 } from '../src/messmateLogic.js'
 
+const GEMINI_MODELS = ['gemini-flash-latest']
 const GROQ_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'llama-3.3-70b-versatile']
+const GEMINI_TIMEOUT_MS = 7000
 const GROQ_TIMEOUT_MS = 7500
 
 function readEnv(name) {
@@ -18,7 +20,71 @@ function readEnv(name) {
 }
 
 function readSecret() {
-  return readEnv('H2C_TOKEN_SECRET') || readEnv('GROQ_API_KEY') || 'swiggy-messmate-prototype-demo-secret'
+  return readEnv('H2C_TOKEN_SECRET') || readEnv('GEMINI_API_KEY') || readEnv('GROQ_API_KEY') || 'swiggy-messmate-prototype-demo-secret'
+}
+
+function cleanGeminiText(data) {
+  const candidates = Array.isArray(data?.candidates) ? data.candidates : []
+  for (const candidate of candidates) {
+    const parts = candidate?.content?.parts
+    if (Array.isArray(parts)) {
+      const text = parts
+        .filter(part => part && part.thought !== true && typeof part.text === 'string')
+        .map(part => part.text)
+        .join('\n')
+        .trim()
+      if (text) return text
+    }
+  }
+  return ''
+}
+
+async function callGeminiText(apiKey, model, systemPrompt, userPrompt) {
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+        generationConfig: { temperature: 0.35, maxOutputTokens: 450 },
+      }),
+      signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+    }
+  )
+  const data = await response.json().catch(() => null)
+  if (!response.ok) return ''
+  return cleanGeminiText(data)
+}
+
+async function callLlmWithFallback(systemPrompt, userPrompt) {
+  const geminiKey = readEnv('GEMINI_API_KEY')
+  const geminiModels = [...new Set([readEnv('GEMINI_MODEL'), ...GEMINI_MODELS].filter(Boolean))]
+  if (geminiKey) {
+    for (const model of geminiModels) {
+      try {
+        const text = await callGeminiText(geminiKey, model, systemPrompt, userPrompt)
+        if (text) return { text, provider: 'gemini' }
+      } catch {
+        // Fall through to next model or Groq
+      }
+    }
+  }
+
+  const groqKey = readEnv('GROQ_API_KEY')
+  const groqModels = [...new Set([readEnv('GROQ_MODEL'), ...GROQ_MODELS].filter(Boolean))]
+  if (groqKey) {
+    for (const model of groqModels) {
+      try {
+        const text = await callGroqJson(groqKey, model, systemPrompt, userPrompt)
+        if (text) return { text, provider: 'groq' }
+      } catch {
+        // Try next model or local fallback
+      }
+    }
+  }
+  return null
 }
 
 function stripPII(text) {
@@ -105,6 +171,7 @@ export default async function handler(request, response) {
     return response.status(200).json({
       ok: true,
       service: 'messmate',
+      geminiConfigured: Boolean(readEnv('GEMINI_API_KEY')),
       groqConfigured: Boolean(readEnv('GROQ_API_KEY')),
       thresholds: DEFAULT_MESSMATE_CONFIG.thresholds,
       minReviewsForRecommendation: DEFAULT_MESSMATE_CONFIG.minReviewsForRecommendation,
@@ -128,9 +195,9 @@ export default async function handler(request, response) {
         : null
       const quality = getQualityTier(avgRating, reviewCount, DEFAULT_MESSMATE_CONFIG)
       const localFallback = buildLocalSentimentSummary({ reviews: sanitized, mealLabel, quality })
-      const groqKey = readEnv('GROQ_API_KEY')
+      const hasAiKey = Boolean(readEnv('GEMINI_API_KEY') || readEnv('GROQ_API_KEY'))
 
-      if (!groqKey || reviewCount === 0) {
+      if (!hasAiKey || reviewCount === 0) {
         return response.status(200).json({ ok: true, ...localFallback, provider: 'local' })
       }
 
@@ -146,24 +213,18 @@ NEVER include student names, IDs, or unsafe-food medical diagnoses. Be objective
         reviews: sanitized,
       })
 
-      for (const model of GROQ_MODELS) {
-        try {
-          const raw = await callGroqJson(groqKey, model, systemPrompt, userPrompt)
-          const parsed = extractJsonObject(raw)
-          if (parsed && typeof parsed.summary === 'string' && parsed.summary.trim()) {
-            return response.status(200).json({
-              ok: true,
-              summary: parsed.summary.trim().slice(0, 360),
-              commonComplaints: Array.isArray(parsed.commonComplaints) ? parsed.commonComplaints.slice(0, 3).map(String) : localFallback.commonComplaints,
-              positiveFeedback: Array.isArray(parsed.positiveFeedback) ? parsed.positiveFeedback.slice(0, 3).map(String) : localFallback.positiveFeedback,
-              sentimentBreakdown: localFallback.sentimentBreakdown,
-              provider: 'groq',
-              fallback: false,
-            })
-          }
-        } catch {
-          // Try next model or local fallback
-        }
+      const aiResult = await callLlmWithFallback(systemPrompt, userPrompt)
+      const parsed = aiResult ? extractJsonObject(aiResult.text) : null
+      if (parsed && typeof parsed.summary === 'string' && parsed.summary.trim()) {
+        return response.status(200).json({
+          ok: true,
+          summary: parsed.summary.trim().slice(0, 360),
+          commonComplaints: Array.isArray(parsed.commonComplaints) ? parsed.commonComplaints.slice(0, 3).map(String) : localFallback.commonComplaints,
+          positiveFeedback: Array.isArray(parsed.positiveFeedback) ? parsed.positiveFeedback.slice(0, 3).map(String) : localFallback.positiveFeedback,
+          sentimentBreakdown: localFallback.sentimentBreakdown,
+          provider: aiResult.provider,
+          fallback: false,
+        })
       }
 
       return response.status(200).json({ ok: true, ...localFallback, provider: 'local' })
@@ -188,8 +249,8 @@ NEVER include student names, IDs, or unsafe-food medical diagnoses. Be objective
         })),
       }
       const fallbackText = buildDeterministicRecommendation(safeContext)
-      const groqKey = readEnv('GROQ_API_KEY')
-      if (!groqKey || !safeContext.sufficient) {
+      const hasAiKey = Boolean(readEnv('GEMINI_API_KEY') || readEnv('GROQ_API_KEY'))
+      if (!hasAiKey || !safeContext.sufficient) {
         return response.status(200).json({ ok: true, insight: fallbackText, provider: 'local', fallback: true })
       }
 
@@ -201,15 +262,9 @@ STRICT RULES:
 - Do not recommend outside purchases if rating >= 4.0 or if reviewCount < 10 or if favouriteDishMatched is present without user request.
 - Reply in 2 crisp, practical sentences.`
 
-      for (const model of GROQ_MODELS) {
-        try {
-          const text = await callGroqJson(groqKey, model, systemPrompt, JSON.stringify(safeContext))
-          if (text) {
-            return response.status(200).json({ ok: true, insight: text.slice(0, 420), provider: 'groq', fallback: false })
-          }
-        } catch {
-          // Try next model
-        }
+      const aiResult = await callLlmWithFallback(systemPrompt, JSON.stringify(safeContext))
+      if (aiResult?.text) {
+        return response.status(200).json({ ok: true, insight: aiResult.text.slice(0, 420), provider: aiResult.provider, fallback: false })
       }
 
       return response.status(200).json({ ok: true, insight: fallbackText, provider: 'local', fallback: true })

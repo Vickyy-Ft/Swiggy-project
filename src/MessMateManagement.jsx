@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   AlertTriangle, BarChart3, Check, CheckCircle2, ClipboardList,
   Edit3, EyeOff, Lock, Megaphone, Plus, ShieldAlert, ShieldCheck,
@@ -10,6 +10,7 @@ import {
   HOSTEL_PRESETS,
   MEAL_SLOTS,
   buildMessKey,
+  detectSuspiciousReviewActivity,
   getQualityTier,
 } from './messmateLogic.js'
 
@@ -593,6 +594,7 @@ export function HostelManagementView({
   const messKey = buildMessKey(profile)
   const [authorized, setAuthorized] = useState(false)
   const [roleCode, setRoleCode] = useState('WARDEN-DEMO')
+  const [gateError, setGateError] = useState('')
   const [editDate, setEditDate] = useState(todayStr)
   const [editSlot, setEditSlot] = useState('dinner')
   const [menuInput, setMenuInput] = useState(() => {
@@ -602,6 +604,11 @@ export function HostelManagementView({
   const [announceText, setAnnounceText] = useState('Your feedback has been received. Today\'s dinner menu has been updated.')
   const [mgmtNotice, setMgmtNotice] = useState('')
   const [resolutionNotes, setResolutionNotes] = useState({})
+
+  useEffect(() => {
+    const existing = menus?.[`${messKey}::${editDate}`]?.meals?.[editSlot] || []
+    setMenuInput(existing.map(d => (typeof d === 'string' ? d : d.name)).join(', '))
+  }, [messKey, editDate, editSlot, menus])
 
   const loadSlotIntoEditor = (dateVal, slotVal) => {
     setEditDate(dateVal)
@@ -645,21 +652,42 @@ export function HostelManagementView({
         <div className="mm-gate-controls">
           <input
             value={roleCode}
-            onChange={e => setRoleCode(e.target.value)}
-            placeholder="Management access code"
+            onChange={e => { setRoleCode(e.target.value); setGateError('') }}
+            placeholder="Management access code (min 4 chars)"
             aria-label="Management access code"
           />
-          <button type="button" className="mm-btn primary" onClick={() => setAuthorized(true)}>
+          <button
+            type="button"
+            className="mm-btn primary"
+            onClick={() => {
+              if (roleCode.trim().length < 4) {
+                setGateError('Enter a management access code (at least 4 characters).')
+                return
+              }
+              setGateError('')
+              setAuthorized(true)
+            }}
+          >
             <ShieldCheck size={16} /> Enter Management Dashboard (Demo Auth)
           </button>
         </div>
+        {gateError && <div className="mm-alert error" role="alert" style={{ marginTop: 10 }}><AlertTriangle size={16} /> <span>{gateError}</span></div>}
         <small className="mm-muted-p">Student identities &amp; confidential hygiene reporter identities remain masked inside management tools.</small>
       </div>
     )
   }
 
   const messReviewsToday = (reviews || []).filter(r => r.messKey === messKey && r.date === todayStr)
-  const flaggedReviews = messReviewsToday.filter(r => r.moderationStatus === 'flagged' || r.suspiciousBurst || (r.reports && r.reports.length > 0))
+  const dynamicBurstIds = new Set()
+  for (const slot of MEAL_SLOTS) {
+    const slotRevs = messReviewsToday.filter(r => r.mealType === slot.key)
+    for (const id of detectSuspiciousReviewActivity(slotRevs)) {
+      dynamicBurstIds.add(id)
+    }
+  }
+  const flaggedReviews = messReviewsToday.filter(
+    r => r.moderationStatus === 'flagged' || r.suspiciousBurst || dynamicBurstIds.has(r.id) || (r.reports && r.reports.length > 0)
+  )
   const messReports = (hygieneReports || []).filter(h => h.messKey === messKey)
 
   const mealSummaries = MEAL_SLOTS.map(slot => {
@@ -873,7 +901,7 @@ export function HostelManagementView({
                 <div>
                   <b>{rev.publicAuthor} · {rev.overallRating}★ ({rev.mealType})</b>
                   <p>{rev.comment || rev.quickTags?.join(', ') || 'No written comment'}</p>
-                  <small>{rev.suspiciousBurst ? 'Flagged: rapid coordinated 1★ burst' : 'Flagged by community report'}</small>
+                  <small>{(rev.suspiciousBurst || dynamicBurstIds.has(rev.id)) ? 'Flagged: rapid coordinated 1★ burst' : 'Flagged by community report'}</small>
                 </div>
                 <div className="mm-mod-actions">
                   <button type="button" className="mm-btn soft sm" onClick={() => onModerateReview(rev.id, 'approved_override')}>

@@ -261,6 +261,8 @@ export function MessMatePage({
     })
     if (preview.isDemo && preview.activeMealSlot) {
       setSelectedMealSlot(preview.activeMealSlot)
+    } else if (scenarioId === 'live') {
+      setSelectedMealSlot(detectCurrentMealSlot(new Date(), profile?.mealTimings))
     }
     if (scenarioId === 'scenario_3') {
       setAltFilters(['Under ₹100'])
@@ -1167,8 +1169,15 @@ export function MessMatePage({
                           type="button"
                           className="mm-btn primary sm"
                           onClick={() => {
-                            onAddToCart(item, item.restaurantName)
-                            showToast(`Added ${item.name} (₹${item.originalPrice}) to your Swiggy Cart.`)
+                            onAddToCart(item, item.restaurantName, {
+                              freeDelivery: item.baseDeliveryFee === 0,
+                              autoCoupon: item.bestCoupon?.code || '',
+                              packagingFee: item.packagingFee,
+                              platformFee: item.platformFee,
+                              gst: item.gst,
+                              source: 'messmate',
+                            })
+                            showToast(`Added ${item.name} (₹${item.finalPayable} payable${item.bestCoupon ? ` with ${item.bestCoupon.code}` : ''}) to your Swiggy Cart.`)
                           }}
                         >
                           <ShoppingBag size={14} /> Add to Cart
@@ -1228,8 +1237,11 @@ export function MessMatePage({
                   const remainingMs = Math.max(0, new Date(pool.expiresAt).getTime() - now.getTime())
                   const isExpired = remainingMs === 0
                   const userOrder = (pool.orders || []).find(o => o.isCurrentUser && o.status === 'confirmed')
-                  const currentDeliveryShare = count > 0 ? Math.ceil(DELIVERY_FEE / count) : DELIVERY_FEE
-                  const estimatedSavings = Math.max(0, DELIVERY_FEE - currentDeliveryShare) + (unlocked ? 2 : 0)
+                  const soloDelivery = Number.isFinite(Number(pool.baseDeliveryFee))
+                    ? Math.max(0, Number(pool.baseDeliveryFee))
+                    : DELIVERY_FEE
+                  const currentDeliveryShare = soloDelivery === 0 ? 0 : (count > 0 ? Math.ceil(soloDelivery / count) : soloDelivery)
+                  const estimatedSavings = Math.max(0, soloDelivery - currentDeliveryShare) + (unlocked ? 2 : 0)
 
                   return (
                     <article className={`mm-card mm-pool-card ${unlocked ? 'unlocked' : ''}`} key={pool.id}>
