@@ -2023,6 +2023,9 @@ function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section,
       {(!section || section === 'Addresses') && (
         <div className="account-options">
           <button onClick={() => setSection(section === 'Addresses' ? '' : 'Addresses')}><MapPin /><span><b>Addresses</b><small>Manage your delivery location</small></span><b>›</b></button>
+          <button className="account-mobile-link" onClick={() => setSection('Orders')}><Clock3 /><span><b>Order History</b><small>View your past orders</small></span><b>›</b></button>
+          <button className="account-mobile-link" onClick={() => setSection('Tracking')}><Navigation /><span><b>Track Order</b><small>Live delivery status</small></span><b>›</b></button>
+          <button className="account-mobile-link" onClick={() => setSection('Favourites')}><Heart /><span><b>Favourites</b><small>Your saved restaurants</small></span><b>›</b></button>
         </div>
       )}
       {section === 'MessMate' && (
@@ -2280,10 +2283,17 @@ function CartDrawer({ cart, bill, onClose, changeQty, onCheckout, onChangeLocati
   const cheapestAlternative = menuItems
     .filter(item => item.price <= Math.max(metrics.safePerDay, 100))
     .sort((a, b) => a.price - b.price)[0]
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
   return (
     <div className="overlay" onMouseDown={onClose}>
       <aside className="cart-drawer" onMouseDown={e => e.stopPropagation()}>
-        <div className="drawer-header"><h2>Your Cart</h2><button onClick={onClose}><X size={20} /></button></div>
+        <div className="drawer-header"><h2>Your Cart</h2><button onClick={onClose} aria-label="Close cart"><X size={20} /></button></div>
         {cart.length === 0 ? <div className="empty-cart"><ShoppingBag size={56} /><h3>Good food is waiting for you</h3><p>Your cart is empty. Add something delicious.</p><button onClick={onClose}>Browse restaurants</button></div> : <>
           <div className="cart-address"><Navigation size={18} /><div><b>Deliver to {address?.main || location.main}</b><span>{address ? `${address.label}: ${address.line}` : (location.main !== 'Choose location' ? location.detail : 'Choose delivery location')}</span></div><button onClick={() => { if (onChangeLocation) onChangeLocation() }}>Change</button></div>
           <div className="cart-items">{cart.map(item => <div className="cart-item" key={item.id}><span className={`veg-mark ${item.veg ? 'green' : 'red'}`}></span><div><b>{item.name}</b><small>₹{item.price}</small></div><div className="qty-control"><button onClick={() => changeQty(item.id, -1)}><Minus size={14} /></button><span>{item.qty}</span><button onClick={() => changeQty(item.id, 1)}><Plus size={14} /></button></div></div>)}</div>
