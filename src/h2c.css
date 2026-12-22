@@ -8,27 +8,31 @@
 .h2c-page,
 .h2c-parent-page,
 .h2c-profile-panel {
-  --h2c-orange: #fc8019;
-  --h2c-orange-dark: #d9650a;
-  --h2c-orange-deep: #b3540a;
-  --h2c-cream: #fff7ef;
-  --h2c-ink: #24201c;
-  --h2c-text: #3d4152;
-  --h2c-muted: #6b6f7b;
-  --h2c-soft: #8a8f9a;
-  --h2c-border: #f0e7de;
-  --h2c-border-strong: #e6d9cb;
-  --h2c-green: #2f6b25;
-  --h2c-green-bg: #eef8e9;
-  --h2c-red: #b23a3a;
-  --h2c-red-bg: #fdeeee;
-  --h2c-blue: #245f9e;
-  --h2c-blue-bg: #eaf3fc;
-  --h2c-amber: #8a5a00;
-  --h2c-amber-bg: #fff5e0;
+  --h2c-orange: #FF5200;
+  --h2c-orange-dark: #E64A00;
+  --h2c-orange-deep: #C43E00;
+  --h2c-cream: #FFF6F1;
+  --h2c-ink: #1D1D1F;
+  --h2c-text: #1D1D1F;
+  --h2c-muted: #686B78;
+  --h2c-soft: #8A8F9A;
+  --h2c-border: #E9ECEF;
+  --h2c-border-strong: #DCE1E6;
+  --h2c-green: #1F7A32;
+  --h2c-green-bg: #EAF7ED;
+  --h2c-red: #C03232;
+  --h2c-red-bg: #FDECEC;
+  --h2c-blue: #1D5E9E;
+  --h2c-blue-bg: #EAF3FC;
+  --h2c-amber: #9A6500;
+  --h2c-amber-bg: #FFF7DB;
   color: var(--h2c-text);
-  font-family: Figtree, "Segoe UI", Arial, sans-serif;
+  font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+.h2c-route-main {
+  background: #F8F9FA;
 }
 
 .h2c-home-wrap *,

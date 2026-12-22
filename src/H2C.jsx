@@ -40,9 +40,9 @@ const OPTION_LABELS = {
 }
 
 const STEP_META = [
-  { number: 1, title: 'Pickup', caption: 'Home & sender', icon: Home },
-  { number: 2, title: 'College', caption: 'Student & drop', icon: School },
-  { number: 3, title: 'Delivery', caption: 'Choose a plan', icon: Bike },
+  { number: 1, title: 'Home Pickup', caption: 'Sender & address', icon: Home },
+  { number: 2, title: 'College Drop', caption: 'Gate & lunch time', icon: School },
+  { number: 3, title: 'Delivery Options', caption: 'Compare & select', icon: Bike },
   { number: 4, title: 'Review & Pay', caption: 'Confirm booking', icon: Receipt },
 ]
 
