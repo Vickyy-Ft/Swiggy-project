@@ -1434,7 +1434,10 @@ function App() {
           <button
             type="button"
             className={`view-mode-btn ${mobilePreview ? 'active' : ''}`}
-            onClick={() => setMobilePreview(value => !value)}
+            onClick={() => {
+              setNavMenuOpen(false)
+              setMobilePreview(value => !value)
+            }}
             aria-label={mobilePreview ? 'Switch to desktop view' : 'Switch to mobile view'}
             title={mobilePreview ? 'Desktop view' : 'Mobile view'}
           >

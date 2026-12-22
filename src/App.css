@@ -60,6 +60,7 @@ body:has(.app.mobile-preview-mode) { background: #e8edf2; }
   padding-bottom: 72px;
 }
 .app.mobile-preview-mode .header { height: 64px; }
+.app.mobile-preview-mode .nav-menu-wrap { display: none; }
 .app.mobile-preview-mode .header-inner { padding: 0 14px; gap: 10px; }
 .app.mobile-preview-mode .brand-name { display: none; }
 .app.mobile-preview-mode .brand-mark { width: 34px; height: 34px; font-size: 19px; }
@@ -667,6 +668,7 @@ main { min-height: calc(100vh - 80px); }
   .account-hero svg { width: 100px; }
   .account-hero h2 { font-size: 26px; }
   .mobile-nav { display: flex; position: fixed; z-index: 40; bottom: 0; left: 0; right: 0; height: 68px; background: white; border-top: 1px solid #eee; justify-content: space-around; align-items: center; padding: 0 4px; overflow-x: auto; scrollbar-width: none; }
+  .nav-menu-wrap { display: none; }
   .mobile-nav::-webkit-scrollbar { display: none; }
   .mobile-nav button { border: 0; background: none; color: #686b78; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; padding: 0 4px; position: relative; min-width: 0; flex-shrink: 0; }
   .mobile-nav button.active { color: #fc8019; }
