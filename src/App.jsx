@@ -1394,6 +1394,9 @@ function App() {
             <ChevronDown size={16} />
           </button>
           <nav className="desktop-nav">
+            <button onClick={() => openH2C()} className={`nav-h2c ${route.name === 'h2c' ? 'active' : ''}`} aria-label="Home 2 Campus lunchbox delivery"><LunchboxIcon size={19} className="nav-h2c-icon" /><span>H2C</span></button>
+            <button onClick={() => openMessMate()} className={`nav-messmate ${route.name === 'messmate' ? 'active' : ''}`} aria-label="MessMate hostel food ratings and budget"><FoodTrayIcon size={19} className="nav-messmate-icon" /><span>MessMate</span></button>
+            <button onClick={() => openDineout()} className={route.name === 'dineout' ? 'active' : ''} aria-label="Swiggy Campus Dineout and Squad Split"><UtensilsCrossed size={18} /><span>Dineout</span></button>
             <button className="cart-button" onClick={() => setCartOpen(true)}><ShoppingBag size={18} />Cart{cartCount > 0 && <b>{cartCount}</b>}</button>
           </nav>
         </div>
