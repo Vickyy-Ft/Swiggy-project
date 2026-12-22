@@ -1724,6 +1724,18 @@ function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, resta
           </article>
 
           <article className="service-card tone-messmate">
+            <div className="service-card-visual service-messmate-video-wrap">
+              <video
+                className="service-messmate-video"
+                src="/messmate-visual.mp4"
+                autoPlay
+                loop
+                muted
+                playsInline
+                preload="auto"
+                aria-label="MessMate hostel food and ratings animation"
+              />
+            </div>
             <div className="service-card-body">
               <div className="service-card-top">
                 <span className="service-icon"><FoodTrayIcon size={18} /></span>
