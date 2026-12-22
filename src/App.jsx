@@ -820,13 +820,14 @@ function App() {
   const toggleLike = id => setLiked(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
 
   const navigate = (next) => {
+    setNavMenuOpen(false)
     if (window.location.pathname !== '/' || window.location.search) {
       window.history.pushState({}, '', '/')
       setRoute(readAppRoute())
     }
     setPage(next)
     setSelectedRestaurant(null)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    window.scrollTo(0, 0)
   }
 
   const applyBudgetEntry = (entry) => {
@@ -840,10 +841,11 @@ function App() {
   }
 
   const goRoute = (path, options = {}) => {
+    setNavMenuOpen(false)
     if (options.replace) window.history.replaceState({}, '', path)
     else window.history.pushState({}, '', path)
     setRoute(readAppRoute())
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    window.scrollTo(0, 0)
   }
 
   const openH2C = (options = {}) => {
@@ -1311,12 +1313,15 @@ function App() {
   }
 
   useEffect(() => {
-    if (!navMenuOpen) return
+    if (!navMenuOpen) return undefined
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') setNavMenuOpen(false)
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => {
+      document.body.style.overflow = previousOverflow
       document.removeEventListener('keydown', handleKeyDown)
     }
   }, [navMenuOpen])

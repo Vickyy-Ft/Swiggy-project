@@ -43,8 +43,8 @@ button { cursor: pointer; }
 .nav-menu-wrap { position: relative; flex-shrink: 0; }
 .nav-dots-btn { width: 40px; height: 40px; border-radius: 11px; border: 1px solid #e9ecef; background: #fff; color: #3d4152; display: grid; place-items: center; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
 .nav-dots-btn:hover, .nav-dots-btn.active { background: #fff2eb; border-color: #ffd1b8; color: #ff5900; }
-.nav-drawer-backdrop { position: fixed; inset: 0; background: rgba(17, 24, 39, 0.42); backdrop-filter: blur(2px); z-index: 120; display: flex; justify-content: flex-start; animation: navFadeIn .18s ease; }
-.nav-drawer-panel { width: min(290px, 84vw); height: 100%; background: #fff; border-right: 1px solid #eef0f3; box-shadow: 10px 0 36px rgba(17, 24, 39, 0.14); display: flex; flex-direction: column; padding: 20px 14px; animation: navSlideIn .24s cubic-bezier(.22, .61, .36, 1); }
+.nav-drawer-backdrop { position: fixed; inset: 0; background: rgba(17, 24, 39, 0.38); z-index: 120; display: flex; justify-content: flex-start; animation: navFadeIn .12s ease; }
+.nav-drawer-panel { width: min(290px, 84vw); height: 100%; background: #fff; border-right: 1px solid #eef0f3; box-shadow: 10px 0 36px rgba(17, 24, 39, 0.14); display: flex; flex-direction: column; padding: 20px 14px; will-change: transform; animation: navSlideIn .16s cubic-bezier(.22, .61, .36, 1); }
 .nav-drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 18px; border-bottom: 1px solid #eef0f3; margin-bottom: 14px; }
 .nav-drawer-brand { display: flex; align-items: center; gap: 12px; }
 .nav-drawer-logo { width: 42px; height: 42px; border-radius: 12px; background: #ff5900; color: #fff; font-size: 22px; font-weight: 900; display: grid; place-items: center; flex-shrink: 0; box-shadow: 0 6px 14px rgba(255, 89, 0, 0.25); }
