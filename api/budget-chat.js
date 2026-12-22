@@ -217,23 +217,37 @@ function buildLocalReply(conversation, context) {
   }
   if (question.includes('coupon') || question.includes('offer')) {
     if (!offers.length) return 'No offers are listed in the live app data.'
-    return `Available live offers: ${offers.map(offerSummary).join('; ')}. Pick the one with the lowest minimum your cart qualifies for.`
+    const rows = offers.map(item => {
+      const code = item.code || 'OFFER'
+      const detail = item.detail || item.label || 'Live offer'
+      const minVal = Number(item.minimum) || 0
+      return `| **${code}** | ${detail} | ${minVal > 0 ? rupee(minVal) : 'None'} |`
+    })
+    return [
+      '### Available Live Coupons',
+      '| Code | Offer | Min Order |',
+      '| --- | --- | --- |',
+      ...rows,
+      '',
+      'Pick the offer with the lowest minimum your cart qualifies for.',
+    ].join('\n')
   }
   if (question.includes('plan') || question.includes('week')) {
     if (!picks.length) return 'No live menu items are available to plan meals right now.'
     const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
-    const plan = picks.map((item, index) => `${days[index] || `Day ${index + 1}`} ${item.name} ${rupee(item.price)}`).join(', ')
-    const targetLine = safePerDay > 0 ? `keep each day close to ${rupee(safePerDay)}.` : 'based on the lowest live menu prices.'
-    return `Budget meal plan: ${plan}. Live menu prices; ${targetLine}`
+    const rows = picks.map((item, index) => `- **${days[index] || `Day ${index + 1}`}:** ${item.name} — **${rupee(item.price)}**`)
+    const targetLine = safePerDay > 0 ? `Target: close to **${rupee(safePerDay)}/day**.` : 'Based on the lowest live menu prices.'
+    return ['### Budget Meal Plan', ...rows, '', targetLine].join('\n')
   }
   if (question.includes('cheap') || question.includes('alternative') || question.includes('meal') || question.includes('affordable') || question.includes('suggest')) {
     if (!picks.length) return 'No live menu items are available right now.'
+    const rows = picks.map(item => `- **${item.name}** — ${rupee(item.price)}`)
     const limitLine = allWithinDailyBudget
-      ? ` Each pick is within your ${rupee(safePerDay)} safe daily spend.`
+      ? `Each pick is within your **${rupee(safePerDay)}** safe daily spend.`
       : safePerDay > 0
-        ? ` Your safe daily spend is ${rupee(safePerDay)}/day; these are the lowest live menu prices available.`
+        ? `Your safe daily spend is **${rupee(safePerDay)}/day** — these are the lowest live menu prices.`
         : ''
-    return `Live affordable picks: ${dishList}.${limitLine}`
+    return ['### Affordable Live Picks', ...rows, ...(limitLine ? ['', limitLine] : [])].join('\n')
   }
   if (question.includes('cart') || question.includes('order')) {
     if (!items.length) {
