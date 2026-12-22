@@ -422,14 +422,26 @@ body:has(.h2c-parent-main) {
   max-height: 232px;
 }
 
+.h2c-banner-video-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 926 / 290;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #fff6e6;
+  border: 1px solid rgba(252, 128, 25, 0.14);
+  box-shadow: 0 10px 26px rgba(196, 104, 34, 0.08);
+}
+
 .h2c-banner-video {
+  position: absolute;
+  left: 0;
+  top: 0;
   display: block;
   width: 100%;
   height: auto;
-  max-height: 232px;
-  border-radius: 16px;
-  object-fit: cover;
-  background: #fff3df;
+  transform: translateY(-18.1%);
+  background: #fff6e6;
 }
 
 .h2c-art-badge.badge-one {

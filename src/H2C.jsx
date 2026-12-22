@@ -102,16 +102,18 @@ function StatusPill({ booking, now = new Date(), className = '' }) {
 
 function H2CBannerArt() {
   return (
-    <video
-      className="h2c-banner-video"
-      src="/h2c.mp4"
-      autoPlay
-      loop
-      muted
-      playsInline
-      preload="auto"
-      aria-label="Animation showing a delivery partner carrying a sealed lunchbox from home to college"
-    />
+    <div className="h2c-banner-video-frame">
+      <video
+        className="h2c-banner-video"
+        src="/h2c.mp4"
+        autoPlay
+        loop
+        muted
+        playsInline
+        preload="auto"
+        aria-label="Animation showing a delivery partner carrying a sealed lunchbox from home to college"
+      />
+    </div>
   )
 }
 
