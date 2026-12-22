@@ -509,7 +509,7 @@ main { min-height: calc(100vh - 80px); }
 .account-hero p { opacity: .85; }
 .account-hero button { border: 0; height: 44px; padding: 0 30px; background: white; color: #fc8019; font-weight: 800; border-radius: 6px; margin-top: 15px; }
 .account-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 20px; }
-.account-mobile-link { display: none; }
+.account-options .account-mobile-link { display: none; }
 .account-options button { border: 1px solid #eee; background: white; border-radius: 10px; height: 100px; display: flex; align-items: center; padding: 20px; gap: 12px; text-align: left; }
 .account-options button > span { display: flex; flex-direction: column; flex: 1; }
 .account-options small { color: #686b78; margin-top: 4px; }

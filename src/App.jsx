@@ -2175,8 +2175,6 @@ function AccountPage({ onLogin, demoUser, onLogout, liked, restaurants, section,
       {(!section || section === 'Addresses') && (
         <div className="account-options">
           <button onClick={() => setSection(section === 'Addresses' ? '' : 'Addresses')}><MapPin /><span><b>Addresses</b><small>Manage your delivery location</small></span><b>›</b></button>
-          <button className="account-mobile-link" onClick={() => setSection('Orders')}><Clock3 /><span><b>Order History</b><small>View your past orders</small></span><b>›</b></button>
-          <button className="account-mobile-link" onClick={() => setSection('Tracking')}><Navigation /><span><b>Track Order</b><small>Live delivery status</small></span><b>›</b></button>
           <button className="account-mobile-link" onClick={() => setSection('Favourites')}><Heart /><span><b>Favourites</b><small>Your saved restaurants</small></span><b>›</b></button>
         </div>
       )}
