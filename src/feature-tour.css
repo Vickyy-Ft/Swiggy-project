@@ -1,0 +1,216 @@
+.ftour-root {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  pointer-events: none;
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+}
+
+.ftour-backdrop {
+  position: fixed;
+  inset: 0;
+  background: transparent;
+  pointer-events: auto;
+}
+
+.ftour-spotlight {
+  position: fixed;
+  border-radius: 18px;
+  border: 2.5px solid #ff5200;
+  box-shadow:
+    0 0 0 9999px rgba(17, 24, 39, 0.56),
+    0 0 0 6px rgba(255, 82, 0, 0.18),
+    0 14px 40px rgba(0, 0, 0, 0.25);
+  transition:
+    top 280ms cubic-bezier(.22, .61, .36, 1),
+    left 280ms cubic-bezier(.22, .61, .36, 1),
+    width 280ms cubic-bezier(.22, .61, .36, 1),
+    height 280ms cubic-bezier(.22, .61, .36, 1);
+  pointer-events: none;
+}
+
+.ftour-popover {
+  position: fixed;
+  pointer-events: auto;
+  background: #ffffff;
+  border-radius: 18px;
+  padding: 18px 18px 16px;
+  box-shadow: 0 20px 56px rgba(17, 24, 39, 0.28);
+  border: 1px solid #eceef2;
+  animation: ftourFadeUp 220ms cubic-bezier(.22, .61, .36, 1);
+}
+
+.ftour-root.is-sheet .ftour-popover {
+  left: 50%;
+  right: auto;
+  bottom: 14px;
+  top: auto;
+  transform: translateX(-50%);
+  width: min(388px, calc(100vw - 24px));
+}
+
+@keyframes ftourFadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.ftour-root.is-sheet .ftour-popover {
+  animation-name: ftourSheetUp;
+}
+
+@keyframes ftourSheetUp {
+  from { opacity: 0; transform: translate(-50%, 14px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.ftour-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.ftour-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #fff2eb;
+  color: #ff5200;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.ftour-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 0;
+  background: #f3f4f6;
+  color: #6b7280;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.ftour-close:hover {
+  background: #e5e7eb;
+  color: #111827;
+}
+
+.ftour-title {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 800;
+  color: #1d1d1f;
+  letter-spacing: -0.02em;
+}
+
+.ftour-sub {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #686b78;
+}
+
+.ftour-list {
+  margin: 0 0 14px;
+  padding-left: 18px;
+  display: grid;
+  gap: 5px;
+  color: #3d4152;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.ftour-list li::marker {
+  color: #ff5200;
+}
+
+.ftour-dots {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.ftour-dots button {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #e5e7eb;
+  cursor: pointer;
+  transition: width 180ms ease, background 180ms ease;
+}
+
+.ftour-dots button.done {
+  background: #ffad80;
+}
+
+.ftour-dots button.active {
+  width: 22px;
+  background: #ff5200;
+}
+
+.ftour-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ftour-nav-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ftour-btn {
+  height: 36px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease, transform 120ms ease;
+}
+
+.ftour-btn.ghost {
+  padding: 0 12px;
+  border: 1px solid #ffd1b8;
+  background: #fff8f4;
+  color: #ff5200;
+}
+
+.ftour-btn.ghost:hover {
+  background: #fff0e6;
+}
+
+.ftour-btn.icon {
+  width: 36px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #3d4152;
+}
+
+.ftour-btn.icon:hover {
+  background: #f9fafb;
+}
+
+.ftour-btn.primary {
+  padding: 0 14px;
+  border: 0;
+  background: #ff5200;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(255, 82, 0, 0.25);
+}
+
+.ftour-btn.primary:hover {
+  background: #e64900;
+}

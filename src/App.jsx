@@ -5,6 +5,7 @@ import {
   UtensilsCrossed, X, Plus, Minus, ArrowLeft, SlidersHorizontal, Clock3, Navigation
 } from 'lucide-react'
 import BuddyMarkdown from './BuddyMarkdown.jsx'
+import FeatureTour from './FeatureTour.jsx'
 import { DineoutHomeBanner, DineoutPage } from './Dineout.jsx'
 import { H2CBanner, H2CPage, H2CParentPage, H2CProfilePanel, LunchboxIcon } from './H2C.jsx'
 import {
@@ -1650,6 +1651,16 @@ function App() {
         onOpenDineout={openDineout}
         onAddToCart={addToCart}
         onOpenCart={() => setCartOpen(true)}
+      />
+      <FeatureTour
+        enabled={page === 'home' && route.name === 'home' && !locationOpen && !cartOpen && !budgetBuddyOpen && !navMenuOpen && !loginOpen}
+        mobilePreview={mobilePreview}
+        onTryFeature={(id) => {
+          if (id === 'h2c') openH2C({})
+          else if (id === 'messmate') openMessMate({})
+          else if (id === 'budgetbuddy') setBudgetBuddyOpen(true)
+          else if (id === 'dineout') openDineout()
+        }}
       />
     </div>
   )
