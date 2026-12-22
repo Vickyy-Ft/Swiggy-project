@@ -2292,8 +2292,16 @@ function LocationModal({ location, onClose, onSelect }) {
   }
 
   useEffect(() => {
-    if (query.trim().length < 2) {
+    const trimmed = query.trim()
+    if (trimmed.length < 2) {
       setRemoteLocations([])
+      setIsSearching(false)
+      return
+    }
+    const cacheKey = trimmed.toLowerCase()
+    const cacheRef = (LocationModal._cache ||= new Map())
+    if (cacheRef.has(cacheKey)) {
+      setRemoteLocations(cacheRef.get(cacheKey))
       setIsSearching(false)
       return
     }
@@ -2302,27 +2310,21 @@ function LocationModal({ location, onClose, onSelect }) {
     const timer = window.setTimeout(async () => {
       setIsSearching(true)
       try {
-        const params = new URLSearchParams({
-          q: `${query.trim()}, India`,
-          format: 'json',
-          addressdetails: '1',
-          countrycodes: 'in',
-          limit: '12',
-          'accept-language': 'en',
-        })
-        const response = await fetch(`/api/location?type=search&q=${encodeURIComponent(query.trim())}`, {
+        const response = await fetch(`/api/location?type=search&q=${encodeURIComponent(trimmed)}`, {
           signal: controller.signal,
           headers: { Accept: 'application/json' },
         })
         if (!response.ok) throw new Error('Location search unavailable')
         const places = await response.json()
-        setRemoteLocations(Array.isArray(places) ? places : [])
+        const normalized = Array.isArray(places) ? places : []
+        cacheRef.set(cacheKey, normalized)
+        setRemoteLocations(normalized)
       } catch (error) {
         if (error.name !== 'AbortError') setRemoteLocations([])
       } finally {
         if (!controller.signal.aborted) setIsSearching(false)
       }
-    }, 350)
+    }, 180)
 
     return () => {
       window.clearTimeout(timer)
