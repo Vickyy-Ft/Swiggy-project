@@ -84,17 +84,80 @@ export default function FeatureTour({ enabled, mobilePreview, onTryFeature }) {
     setRect(null)
   }, [])
 
-  // Auto-open strictly for first-time viewers on Home
+  // Auto-open strictly for first-time viewers on Home, only AFTER page data & media load
   useEffect(() => {
     if (!enabled) return undefined
     if (hasSeenTour()) return undefined
-    const timer = window.setTimeout(() => {
-      if (document.querySelector(TOUR_STEPS[0].selector)) {
-        setStepIndex(0)
-        setActive(true)
-      }
-    }, 650)
-    return () => window.clearTimeout(timer)
+
+    let cancelled = false
+    let settleTimer = null
+    let fallbackTimer = null
+
+    const waitForCardMedia = () => {
+      const grid = document.querySelector('.student-services-grid')
+      if (!grid) return Promise.resolve()
+
+      const videos = Array.from(grid.querySelectorAll('video'))
+      const images = Array.from(grid.querySelectorAll('img'))
+
+      const videoPromises = videos.map((video) => {
+        if (video.readyState >= 2) return Promise.resolve()
+        return new Promise((resolve) => {
+          const done = () => {
+            video.removeEventListener('loadeddata', done)
+            video.removeEventListener('canplay', done)
+            video.removeEventListener('error', done)
+            resolve()
+          }
+          video.addEventListener('loadeddata', done, { once: true })
+          video.addEventListener('canplay', done, { once: true })
+          video.addEventListener('error', done, { once: true })
+        })
+      })
+
+      const imagePromises = images.map((img) => {
+        if (img.complete) return Promise.resolve()
+        return new Promise((resolve) => {
+          const done = () => {
+            img.removeEventListener('load', done)
+            img.removeEventListener('error', done)
+            resolve()
+          }
+          img.addEventListener('load', done, { once: true })
+          img.addEventListener('error', done, { once: true })
+        })
+      })
+
+      return Promise.all([...videoPromises, ...imagePromises])
+    }
+
+    const waitForWindowLoad = () => {
+      if (document.readyState === 'complete') return Promise.resolve()
+      return new Promise((resolve) => {
+        window.addEventListener('load', resolve, { once: true })
+      })
+    }
+
+    const openTour = () => {
+      if (cancelled || hasSeenTour()) return
+      if (!document.querySelector(TOUR_STEPS[0].selector)) return
+      settleTimer = window.setTimeout(() => {
+        if (!cancelled && !hasSeenTour() && document.querySelector(TOUR_STEPS[0].selector)) {
+          setStepIndex(0)
+          setActive(true)
+        }
+      }, 350)
+    }
+
+    Promise.all([waitForWindowLoad(), waitForCardMedia()]).then(openTour)
+    // Safe fallback so slow networks never stall the tour forever
+    fallbackTimer = window.setTimeout(openTour, 8000)
+
+    return () => {
+      cancelled = true
+      if (settleTimer) window.clearTimeout(settleTimer)
+      if (fallbackTimer) window.clearTimeout(fallbackTimer)
+    }
   }, [enabled])
 
   // Track highlighted card bounds cleanly on step/scroll/resize
@@ -126,9 +189,13 @@ export default function FeatureTour({ enabled, mobilePreview, onTryFeature }) {
       }
     }
 
-    // Position the card near the upper third so the popover fits cleanly below without overlapping
+    // Position the card so BOTH the highlighted card and popover fit cleanly in the viewport
     const currentRect = el.getBoundingClientRect()
-    const desiredTop = window.innerWidth <= 640 || mobilePreview ? 82 : 104
+    const isCompact = window.innerWidth <= 640 || mobilePreview
+    const estPairHeight = currentRect.height + 260
+    const desiredTop = isCompact
+      ? 72
+      : Math.max(76, Math.min(110, (window.innerHeight - estPairHeight) / 2))
     const targetScrollY = window.scrollY + currentRect.top - desiredTop
     window.scrollTo({ top: Math.max(0, targetScrollY), behavior: 'smooth' })
 
