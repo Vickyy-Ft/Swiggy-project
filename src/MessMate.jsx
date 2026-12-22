@@ -548,6 +548,12 @@ export function MessMatePage({
   const latestAnnouncement = (announcements || []).find(a => a.messKey === messKey)
   const lowRatedConfirmed = slotSummary.quality.sufficient && slotSummary.avgRating < config.lowRatingTrigger
   const highRatedConfirmed = slotSummary.quality.sufficient && slotSummary.avgRating >= config.goodRatingTrigger
+  const mixedRatedConfirmed = slotSummary.quality.sufficient && !lowRatedConfirmed && !highRatedConfirmed
+  const HYGIENE_TAG_PATTERN = /hygien|clean|hair|insect|bug|dirty|spoiled|stale|smell|undercook|raw|sick|stomach/i
+  const hygieneComplaints = (slotSummary.topComplaints || []).filter(c => HYGIENE_TAG_PATTERN.test(c.tag))
+  const tasteComplaints = (slotSummary.topComplaints || []).filter(c => !HYGIENE_TAG_PATTERN.test(c.tag))
+  const minReviewsRequired = config.minReviewsForTrigger || 10
+  const reviewProgressPct = Math.min(100, Math.round((slotSummary.totalReviews / minReviewsRequired) * 100))
   const proactiveHidden = snoozedKey === activeAlertKey || eatMessKey === activeAlertKey
   const totalConfirmedPoolsCount = activePoolsForMess.reduce((sum, p) => sum + (p.orders || []).filter(o => o.status === 'confirmed').length, 0)
 
@@ -662,12 +668,18 @@ export function MessMatePage({
               <div className="mm-bb-avatar"><img src="/budget-logo.png" alt="BudgetBuddy" /></div>
               <div className="mm-bb-content">
                 <div className="mm-bb-head">
-                  <b>BudgetBuddy × MessMate</b>
-                  <span className="mm-badge neutral">Needs {slotSummary.totalReviews}/10 reviews</span>
+                  <b>Waiting for more reviews</b>
+                  <span className="mm-badge neutral">{slotSummary.totalReviews}/{minReviewsRequired} verified</span>
                 </div>
                 <p>
-                  Alerts stay paused until <b>10 hostel students</b> rate this meal.
+                  Purchase alerts stay paused until <b>{minReviewsRequired} verified students</b> rate this meal.
                 </p>
+                <div className="mm-review-progress" aria-label={`Review progress ${slotSummary.totalReviews} of ${minReviewsRequired}`}>
+                  <div className="mm-review-progress-bar">
+                    <span style={{ width: `${reviewProgressPct}%` }} />
+                  </div>
+                  <small>{slotSummary.totalReviews}/{minReviewsRequired}</small>
+                </div>
               </div>
               <button type="button" className="mm-btn soft sm" onClick={handleOpenRateModal}>
                 <Star size={14} /> Rate Meal
@@ -678,13 +690,33 @@ export function MessMatePage({
               <div className="mm-bb-avatar"><img src="/budget-logo.png" alt="BudgetBuddy" /></div>
               <div className="mm-bb-content">
                 <div className="mm-bb-head">
-                  <b>Eat at the mess today!</b>
+                  <b>Great mess meal today!</b>
                   <span className="mm-badge green">{slotSummary.avgRating}/5 · {slotSummary.totalReviews} reviews</span>
                 </div>
                 <p>
-                  Rated <b>{slotSummary.avgRating}/5</b> ({slotSummary.satisfactionPct}% happy). Costs <b>₹0 extra</b> and keeps your <b>₹{budgetProtection.dailyAvailable}/day</b> budget safe.
+                  Eat your prepaid hostel meal (<b>₹0 extra</b>) and save <b>₹{budgetProtection.dailyAvailable}/day</b> from your budget.
                 </p>
                 {activeAiInsight && <p className="mm-ai-quote"><Sparkles size={13} /> {activeAiInsight}</p>}
+              </div>
+            </div>
+          ) : mixedRatedConfirmed && !proactiveHidden ? (
+            <div className="mm-bb-card tone-yellow">
+              <div className="mm-bb-avatar"><img src="/budget-logo.png" alt="BudgetBuddy" /></div>
+              <div className="mm-bb-content">
+                <div className="mm-bb-head">
+                  <b>Mixed feedback today</b>
+                  <span className="mm-badge yellow">{slotSummary.avgRating}/5 · {slotSummary.totalReviews} reviews</span>
+                </div>
+                <p>
+                  Students rated this <b>{slotSummary.avgRating}/5</b> ({slotSummary.satisfactionPct}% happy).
+                  {slotSummary.mostLikedDishes.length > 0 && (
+                    <> Top picks: <b>{slotSummary.mostLikedDishes.slice(0, 2).map(d => `${d.name} (${d.avg}★)`).join(', ')}</b>.</>
+                  )}
+                </p>
+                <div className="mm-bb-quick-actions">
+                  <button type="button" className="mm-btn soft sm" onClick={() => setActiveTab('alternatives')}>Optional Alternatives</button>
+                  <button type="button" className="mm-btn ghost sm" onClick={() => setEatMessKey(activeAlertKey)}>Eat at Mess</button>
+                </div>
               </div>
             </div>
           ) : lowRatedConfirmed && !proactiveHidden ? (
@@ -697,7 +729,7 @@ export function MessMatePage({
                     <span className="mm-badge yellow">Favourite Match</span>
                   </div>
                   <p>
-                    Rated {slotSummary.avgRating}/5 overall, but your favourite is served today. Check ratings before spending.
+                    Overall rating is {slotSummary.avgRating}/5, but your favourite is served today. Check dish ratings before ordering out.
                   </p>
                   <div className="mm-bb-quick-actions">
                     <button type="button" className="mm-btn soft sm" onClick={() => setActiveTab('alternatives')}>See Alternatives</button>
@@ -706,32 +738,59 @@ export function MessMatePage({
                 </div>
               </div>
             ) : (
-              <div className="mm-bb-card tone-orange">
+              <div className="mm-bb-card tone-red">
                 <div className="mm-bb-avatar"><img src="/budget-logo.png" alt="BudgetBuddy" /></div>
                 <div className="mm-bb-content">
                   <div className="mm-bb-head">
-                    <b>Low rating alert</b>
-                    <span className={`mm-badge ${slotSummary.quality.tone}`}>{slotSummary.avgRating}/5 · {slotSummary.totalReviews} reviews</span>
+                    <b>Low rating today</b>
+                    <span className="mm-badge red">{slotSummary.avgRating}/5 · {slotSummary.totalReviews} reviews</span>
                   </div>
                   <p>
-                    Rated <b>{slotSummary.avgRating}/5</b>
-                    {slotSummary.topComplaints.length > 0 && (
-                      <> · Top issue: <b>{slotSummary.topComplaints.slice(0, 2).map(c => c.tag.toLowerCase()).join(', ')}</b></>
-                    )}. Today&apos;s budget: <b>₹{budgetProtection.dailyAvailable}</b>.
+                    Rated <b>{slotSummary.avgRating}/5</b>.
+                    {tasteComplaints.length > 0 && (
+                      <> Common feedback: <b>{tasteComplaints.slice(0, 2).map(c => c.tag.toLowerCase()).join(', ')}</b>.</>
+                    )}{' '}
+                    Today&apos;s budget: <b>₹{budgetProtection.dailyAvailable}</b>.
                   </p>
-                  {activeAiInsight && <p className="mm-ai-quote"><Sparkles size={13} /> {activeAiInsight}</p>}
+                  {hygieneComplaints.length > 0 && (
+                    <div className="mm-hygiene-separate-alert">
+                      <ShieldAlert size={14} />
+                      <span><b>Hygiene concern reported separately:</b> {hygieneComplaints.map(c => c.tag).join(', ')}</span>
+                    </div>
+                  )}
+                  {recommendations.length > 0 && (
+                    <div className="mm-inline-alts">
+                      {recommendations.slice(0, 3).map(item => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className="mm-inline-alt-chip"
+                          onClick={() => setActiveTab('alternatives')}
+                        >
+                          <img
+                            src={item.image}
+                            alt=""
+                            onError={event => { event.currentTarget.style.display = 'none' }}
+                          />
+                          <span>{item.name}</span>
+                          <b>₹{item.finalPayable}</b>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {activePoolsForMess.length > 0 && (
                     <div className="mm-pool-callout">
                       <Users size={15} />
                       <span>
-                        <b>{totalConfirmedPoolsCount} hostelmates</b> are already in active {activeProfile.hostelName} delivery pools — join a shared delivery to split charges.
+                        <b>{totalConfirmedPoolsCount} hostelmates</b> in {activePoolsForMess.length} active pool{activePoolsForMess.length > 1 ? 's' : ''} — join to split delivery fees.
                       </span>
                     </div>
                   )}
                   <div className="mm-bb-quick-actions">
                     <button type="button" className="mm-btn primary sm" onClick={() => { setAltFilters(['Under ₹100']); setActiveTab('alternatives') }}>Under ₹100</button>
-                    <button type="button" className="mm-btn soft sm" onClick={() => { setSimilarCategory(selectedMealSlot === 'breakfast' ? 'South Indian' : 'North Indian'); setActiveTab('alternatives') }}>Similar food</button>
-                    <button type="button" className="mm-btn soft sm" onClick={() => setActiveTab('pools')}>Join Pool</button>
+                    {activePoolsForMess.length > 0 && (
+                      <button type="button" className="mm-btn soft sm" onClick={() => setActiveTab('pools')}>Join Pool</button>
+                    )}
                     <button type="button" className="mm-btn soft sm" onClick={() => { setAltSort('discount_desc'); setActiveTab('alternatives') }}>Best offers</button>
                     <button type="button" className="mm-btn ghost sm" onClick={() => { setActiveTab('today'); reviewsSectionRef.current?.scrollIntoView({ behavior: 'smooth' }) }}>Reviews</button>
                     <button type="button" className="mm-btn ghost sm" onClick={() => { setSnoozedKey(activeAlertKey); showToast('Alert snoozed for this meal slot.') }}>Later</button>
@@ -1024,11 +1083,11 @@ export function MessMatePage({
               <section className="mm-card">
                 <div className="mm-card-head">
                   <div>
-                    <small>GROQ AI SENTIMENT ANALYSIS</small>
+                    <small>STUDENT FEEDBACK</small>
                     <h4>What Students Are Saying</h4>
                   </div>
                   <button type="button" className="mm-btn soft sm" onClick={() => runAiFetch()} disabled={aiLoading}>
-                    <RefreshCw size={14} className={aiLoading ? 'mm-spin' : ''} /> {aiLoading ? 'Analyzing...' : 'Refresh AI'}
+                    <RefreshCw size={14} className={aiLoading ? 'mm-spin' : ''} /> {aiLoading ? 'Updating...' : 'Refresh'}
                   </button>
                 </div>
 
@@ -1039,7 +1098,7 @@ export function MessMatePage({
                       <span className="mm-badge green">Positive: {activeAiSummary.sentimentBreakdown?.positive || 0}</span>
                       <span className="mm-badge yellow">Neutral: {activeAiSummary.sentimentBreakdown?.neutral || 0}</span>
                       <span className="mm-badge red">Negative: {activeAiSummary.sentimentBreakdown?.negative || 0}</span>
-                      <span className="mm-badge neutral">{activeAiSummary.provider === 'groq' ? 'Powered by Groq AI' : 'Smart Local Summary'}</span>
+                      <span className="mm-badge neutral">Verified Student Summary</span>
                     </div>
                     <div className="mm-sentiment-cols">
                       <div>

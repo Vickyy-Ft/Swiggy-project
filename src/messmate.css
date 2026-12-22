@@ -562,9 +562,87 @@ body:has(.mm-route-main) {
 }
 
 .mm-bb-card.tone-orange { background: linear-gradient(135deg, #fff9f3, #fff0e0); border-color: #ffd3aa; }
-.mm-bb-card.tone-green { background: linear-gradient(135deg, #f6fcf7, #eaf7ed); border-color: #bfe6c8; }
-.mm-bb-card.tone-yellow { background: linear-gradient(135deg, #fffdf4, #fff7d8); border-color: #f3da83; }
-.mm-bb-card.tone-neutral { background: #f8f9fb; border-color: #e3e6ec; }
+.mm-bb-card.tone-red { background: linear-gradient(135deg, #fff7f7, #fdecec); border-color: #f6c2c2; }
+.mm-bb-card.tone-green { background: linear-gradient(135deg, #f4fbf6, #e8f7ed); border-color: #bde6c8; }
+.mm-bb-card.tone-yellow { background: linear-gradient(135deg, #fffdf4, #fff5d6); border-color: #f2d57e; }
+.mm-bb-card.tone-neutral { background: #F8F9FA; border-color: #DFE3E8; }
+
+.mm-review-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.mm-review-progress-bar {
+  flex: 1;
+  max-width: 240px;
+  height: 8px;
+  border-radius: 999px;
+  background: #E5E7EB;
+  overflow: hidden;
+}
+.mm-review-progress-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--mm-orange);
+  transition: width 0.3s ease;
+}
+.mm-review-progress small {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--mm-ink);
+}
+
+.mm-hygiene-separate-alert {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid #f3b5b5;
+  color: #b82a2a;
+  font-size: 12.5px;
+}
+
+.mm-inline-alts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.mm-inline-alt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid #f0d0d0;
+  color: var(--mm-ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.mm-inline-alt-chip:hover {
+  transform: translateY(-1px);
+  border-color: var(--mm-orange);
+  box-shadow: 0 4px 10px rgba(17, 24, 39, 0.06);
+}
+.mm-inline-alt-chip img {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #fff1e8;
+}
+.mm-inline-alt-chip b {
+  color: var(--mm-orange-deep);
+  font-weight: 800;
+}
 
 .mm-bb-avatar img {
   width: 48px;
