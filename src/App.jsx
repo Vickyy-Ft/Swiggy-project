@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   BadgePercent, ChevronDown, CircleUserRound, Heart, Home,
-  MapPin, Menu, Search, ShoppingBag, ShieldCheck, Star, User, Utensils,
+  MapPin, Menu, Monitor, Search, ShoppingBag, ShieldCheck, Smartphone, Star, User, Utensils,
   UtensilsCrossed, X, Plus, Minus, ArrowLeft, SlidersHorizontal, Clock3, Navigation
 } from 'lucide-react'
 import BuddyMarkdown from './BuddyMarkdown.jsx'
@@ -455,6 +455,7 @@ function App() {
   })
   const [route, setRoute] = useState(readAppRoute)
   const [navMenuOpen, setNavMenuOpen] = useState(false)
+  const [mobilePreview, setMobilePreview] = useState(false)
   const navMenuRef = useRef(null)
   const [h2cBookings, setH2cBookings] = useState(loadH2CBookings)
   const [h2cProfile, setH2cProfile] = useState(loadH2CProfile)
@@ -1351,7 +1352,7 @@ function App() {
   }
 
   return (
-    <div className="app" data-astryx-theme="neutral" data-astryx-mode="light">
+    <div className={`app ${mobilePreview ? 'mobile-preview-mode' : ''}`} data-astryx-theme="neutral" data-astryx-mode="light">
       {route.name !== 'h2c-parent' && (
       <header className="header">
         <div className="header-inner">
@@ -1429,6 +1430,15 @@ function App() {
             <span className="location-main">{location.main}</span>
             <span className="location-detail">{location.detail}</span>
             <ChevronDown size={16} />
+          </button>
+          <button
+            type="button"
+            className={`view-mode-btn ${mobilePreview ? 'active' : ''}`}
+            onClick={() => setMobilePreview(value => !value)}
+            aria-label={mobilePreview ? 'Switch to desktop view' : 'Switch to mobile view'}
+            title={mobilePreview ? 'Desktop view' : 'Mobile view'}
+          >
+            {mobilePreview ? <Monitor size={19} /> : <Smartphone size={19} />}
           </button>
         </div>
       </header>
