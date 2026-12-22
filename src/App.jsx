@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   BadgePercent, ChevronDown, CircleUserRound, Heart, Home,
-  MapPin, MoreVertical, Search, ShoppingBag, ShieldCheck, Star, User, Utensils,
+  MapPin, Menu, Search, ShoppingBag, ShieldCheck, Star, User, Utensils,
   UtensilsCrossed, X, Plus, Minus, ArrowLeft, SlidersHorizontal, Clock3, Navigation
 } from 'lucide-react'
 import BuddyMarkdown from './BuddyMarkdown.jsx'
@@ -1312,18 +1312,11 @@ function App() {
 
   useEffect(() => {
     if (!navMenuOpen) return
-    const handlePointerDown = (event) => {
-      if (navMenuRef.current && !navMenuRef.current.contains(event.target)) {
-        setNavMenuOpen(false)
-      }
-    }
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') setNavMenuOpen(false)
     }
-    document.addEventListener('mousedown', handlePointerDown)
     document.addEventListener('keydown', handleKeyDown)
     return () => {
-      document.removeEventListener('mousedown', handlePointerDown)
       document.removeEventListener('keydown', handleKeyDown)
     }
   }, [navMenuOpen])
@@ -1343,26 +1336,51 @@ function App() {
               type="button"
               className={`nav-dots-btn ${navMenuOpen ? 'active' : ''}`}
               onClick={() => setNavMenuOpen(open => !open)}
-              aria-label="Open navigation menu"
+              aria-label="Open navigation drawer"
               aria-expanded={navMenuOpen}
-              aria-haspopup="menu"
+              aria-controls="left-nav-drawer"
             >
-              <MoreVertical size={20} />
+              <Menu size={20} />
             </button>
-            {navMenuOpen && (
-              <nav className="nav-dots-menu" role="menu" aria-label="Quick navigation">
-                <button role="menuitem" onClick={closeNavAnd(() => navigate('home'))} className={route.name === 'home' && page === 'home' && !selectedRestaurant ? 'active' : ''}><Home size={18} /><span>Home</span></button>
-                <button role="menuitem" onClick={closeNavAnd(() => openH2C())} className={`nav-h2c ${route.name === 'h2c' ? 'active' : ''}`}><LunchboxIcon size={19} className="nav-h2c-icon" /><span>H2C</span></button>
-                <button role="menuitem" onClick={closeNavAnd(() => openMessMate())} className={`nav-messmate ${route.name === 'messmate' ? 'active' : ''}`}><FoodTrayIcon size={19} className="nav-messmate-icon" /><span>MessMate</span></button>
-                <button role="menuitem" onClick={closeNavAnd(() => openDineout())} className={route.name === 'dineout' ? 'active' : ''}><UtensilsCrossed size={18} /><span>Dineout</span></button>
-                <div className="nav-dots-divider" role="separator" />
-                <button role="menuitem" onClick={closeNavAnd(() => navigate('search'))} className={page === 'search' ? 'active' : ''}><Search size={18} /><span>Search</span></button>
-                <button role="menuitem" onClick={closeNavAnd(() => navigate('offers'))} className={page === 'offers' ? 'active' : ''}><BadgePercent size={18} /><span>Offers</span></button>
-                <button role="menuitem" onClick={closeNavAnd(() => navigate('account'))} className={page === 'account' ? 'active' : ''}><CircleUserRound size={18} /><span>{demoUser ? demoUser : 'Sign In'}</span></button>
-                <button role="menuitem" onClick={closeNavAnd(() => setCartOpen(true))} className="nav-dots-cart"><ShoppingBag size={18} /><span>Cart</span>{cartCount > 0 && <b>{cartCount}</b>}</button>
-              </nav>
-            )}
           </div>
+          {navMenuOpen && (
+            <div className="nav-drawer-backdrop" onClick={() => setNavMenuOpen(false)}>
+              <aside
+                id="left-nav-drawer"
+                className="nav-drawer-panel"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Navigation menu"
+                onClick={event => event.stopPropagation()}
+              >
+                <div className="nav-drawer-head">
+                  <div className="brand" style={{ cursor: 'default' }}>
+                    <span className="brand-mark">S</span>
+                    <span className="brand-name" style={{ display: 'inline' }}>SWIGGY</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="nav-drawer-close"
+                    onClick={() => setNavMenuOpen(false)}
+                    aria-label="Close navigation menu"
+                  >
+                    <X size={20} />
+                  </button>
+                </div>
+                <nav className="nav-drawer-links" aria-label="Main navigation">
+                  <button onClick={closeNavAnd(() => navigate('home'))} className={route.name === 'home' && page === 'home' && !selectedRestaurant ? 'active' : ''}><Home size={19} /><span>Home</span></button>
+                  <button onClick={closeNavAnd(() => openH2C())} className={`nav-h2c ${route.name === 'h2c' ? 'active' : ''}`}><LunchboxIcon size={20} className="nav-h2c-icon" /><span>H2C</span></button>
+                  <button onClick={closeNavAnd(() => openMessMate())} className={`nav-messmate ${route.name === 'messmate' ? 'active' : ''}`}><FoodTrayIcon size={20} className="nav-messmate-icon" /><span>MessMate</span></button>
+                  <button onClick={closeNavAnd(() => openDineout())} className={route.name === 'dineout' ? 'active' : ''}><UtensilsCrossed size={19} /><span>Dineout</span></button>
+                  <div className="nav-dots-divider" role="separator" />
+                  <button onClick={closeNavAnd(() => navigate('search'))} className={page === 'search' ? 'active' : ''}><Search size={19} /><span>Search</span></button>
+                  <button onClick={closeNavAnd(() => navigate('offers'))} className={page === 'offers' ? 'active' : ''}><BadgePercent size={19} /><span>Offers</span></button>
+                  <button onClick={closeNavAnd(() => navigate('account'))} className={page === 'account' ? 'active' : ''}><CircleUserRound size={19} /><span>{demoUser ? demoUser : 'Sign In'}</span></button>
+                  <button onClick={closeNavAnd(() => setCartOpen(true))} className="nav-dots-cart"><ShoppingBag size={19} /><span>Cart</span>{cartCount > 0 && <b>{cartCount}</b>}</button>
+                </nav>
+              </aside>
+            </div>
+          )}
           <button className="brand" onClick={() => navigate('home')} aria-label="Go to home">
             <span className="brand-mark">S</span>
             <span className="brand-name">SWIGGY</span>
