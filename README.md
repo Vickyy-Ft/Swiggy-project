@@ -2,7 +2,6 @@
 
 **Live demos:**
 - **Production:** [https://swiggy-deploy-temp.vercel.app/](https://swiggy-deploy-temp.vercel.app/)
-- **Project Alias:** [https://swiggy-deploy-temp-tau.vercel.app/](https://swiggy-deploy-temp-tau.vercel.app/)
 
 > **Competition notice:** Built for **Swiggy Food for Thought 2.0** (*"What should Swiggy build next for India's college students?"*). Per the competition's Consent & Usage terms, keep submitted prototypes and materials private until Swiggy approves public sharing.
 
