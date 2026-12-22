@@ -21,6 +21,19 @@ Living in a college hostel or commuting from home comes with the same everyday h
 
 ---
 
+## Latest UI Screenshots (Redesigned)
+
+| View | Screenshot |
+| --- | --- |
+| **Homepage & 4 Student Services** | ![Redesigned Homepage](docs/screenshots/01-homepage.png) |
+| **Home 2 Campus (`/h2c`)** | ![Home 2 Campus](docs/screenshots/02-home-2-campus.png) |
+| **MessMate (`/messmate`)** | ![MessMate](docs/screenshots/03-messmate.png) |
+| **BudgetBuddy (`BB` Drawer)** | ![BudgetBuddy](docs/screenshots/04-budgetbuddy.png) |
+| **Campus Dineout (`/dineout`)** | ![Campus Dineout](docs/screenshots/05-campus-dineout.png) |
+| **Swiggy Mobile Preview (`412px`)** | ![Mobile View](docs/screenshots/06-mobile-view.png) |
+
+---
+
 ## Everything inside, explained simply
 
 ### 1. The Everyday Swiggy Campus Hub
