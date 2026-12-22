@@ -1813,11 +1813,12 @@ function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, resta
           </div>
         </div>
         <div className="category-row" ref={categoryRowRef}>
-          <button className={`category ${category === 'All' ? 'category-selected' : ''}`} onClick={() => setCategory('All')}>
-            <div><Utensils size={54} /></div><span>All</span>
-          </button>
           {categories.map(cat => (
-            <button className={`category ${category === cat.name ? 'category-selected' : ''}`} key={cat.name} onClick={() => setCategory(cat.name)}>
+            <button
+              className={`category ${category === cat.name ? 'category-selected' : ''}`}
+              key={cat.name}
+              onClick={() => setCategory(category === cat.name ? 'All' : cat.name)}
+            >
               <div><img src={cat.image} alt={cat.name} /></div><span>{cat.name}</span>
             </button>
           ))}
