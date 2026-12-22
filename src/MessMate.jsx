@@ -217,6 +217,17 @@ export function MessMatePage({
   const [rateModalOpen, setRateModalOpen] = useState(initialAction === 'rate')
   const [hygieneModalOpen, setHygieneModalOpen] = useState(false)
   const [showAllReviews, setShowAllReviews] = useState(false)
+  const [poolModal, setPoolModal] = useState(null) // { mode: 'create'|'join', pool?, initialDish? }
+  const [notifDrawerOpen, setNotifDrawerOpen] = useState(false)
+  const [snoozedKey, setSnoozedKey] = useState('')
+  const [eatMessKey, setEatMessKey] = useState('')
+  const [toastMsg, setToastMsg] = useState('')
+  const [windowBlockedMsg, setWindowBlockedMsg] = useState('')
+  const [aiSummary, setAiSummary] = useState(null)
+  const [aiInsight, setAiInsight] = useState('')
+  const [aiLoading, setAiLoading] = useState(false)
+  const [confirmSwitchPool, setConfirmSwitchPool] = useState(null)
+  const reviewsSectionRef = useRef(null)
 
   useEffect(() => {
     const anyModalOpen = hygieneModalOpen || Boolean(poolModal) || notifDrawerOpen || rateModalOpen || Boolean(confirmSwitchPool)
@@ -232,17 +243,6 @@ export function MessMatePage({
     window.addEventListener('keydown', handleEsc)
     return () => window.removeEventListener('keydown', handleEsc)
   }, [hygieneModalOpen, poolModal, notifDrawerOpen, rateModalOpen, confirmSwitchPool])
-  const [poolModal, setPoolModal] = useState(null) // { mode: 'create'|'join', pool?, initialDish? }
-  const [notifDrawerOpen, setNotifDrawerOpen] = useState(false)
-  const [snoozedKey, setSnoozedKey] = useState('')
-  const [eatMessKey, setEatMessKey] = useState('')
-  const [toastMsg, setToastMsg] = useState('')
-  const [windowBlockedMsg, setWindowBlockedMsg] = useState('')
-  const [aiSummary, setAiSummary] = useState(null)
-  const [aiInsight, setAiInsight] = useState('')
-  const [aiLoading, setAiLoading] = useState(false)
-  const [confirmSwitchPool, setConfirmSwitchPool] = useState(null)
-  const reviewsSectionRef = useRef(null)
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000)
