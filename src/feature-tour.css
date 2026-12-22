@@ -37,6 +37,9 @@
   padding: 18px 18px 16px;
   box-shadow: 0 20px 56px rgba(17, 24, 39, 0.28);
   border: 1px solid #eceef2;
+  transition:
+    top 260ms cubic-bezier(.22, .61, .36, 1),
+    left 260ms cubic-bezier(.22, .61, .36, 1);
   animation: ftourFadeUp 220ms cubic-bezier(.22, .61, .36, 1);
 }
 

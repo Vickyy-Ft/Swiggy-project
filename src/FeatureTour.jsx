@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { X, ArrowLeft, ArrowRight, Check, Sparkles } from 'lucide-react'
 import './feature-tour.css'
 
@@ -75,6 +75,8 @@ export default function FeatureTour({ enabled, mobilePreview, onTryFeature }) {
   const [active, setActive] = useState(false)
   const [stepIndex, setStepIndex] = useState(0)
   const [rect, setRect] = useState(null)
+  const [popSize, setPopSize] = useState({ width: 340, height: 245 })
+  const popoverRef = useRef(null)
 
   const finish = useCallback(() => {
     markTourSeen()
@@ -102,8 +104,6 @@ export default function FeatureTour({ enabled, mobilePreview, onTryFeature }) {
     const el = document.querySelector(step.selector)
     if (!el) return undefined
 
-    el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' })
-
     const updateRect = () => {
       const target = document.querySelector(step.selector)
       if (!target) return
@@ -116,11 +116,25 @@ export default function FeatureTour({ enabled, mobilePreview, onTryFeature }) {
         bottom: r.bottom,
         right: r.right,
       })
+      if (popoverRef.current) {
+        const pr = popoverRef.current.getBoundingClientRect()
+        if (pr.height > 0 && pr.width > 0) {
+          setPopSize(prev => (Math.abs(prev.height - pr.height) > 2 || Math.abs(prev.width - pr.width) > 2)
+            ? { width: pr.width, height: pr.height }
+            : prev)
+        }
+      }
     }
 
+    // Position the card near the upper third so the popover fits cleanly below without overlapping
+    const currentRect = el.getBoundingClientRect()
+    const desiredTop = window.innerWidth <= 640 || mobilePreview ? 82 : 104
+    const targetScrollY = window.scrollY + currentRect.top - desiredTop
+    window.scrollTo({ top: Math.max(0, targetScrollY), behavior: 'smooth' })
+
     updateRect()
-    const settleTimer = window.setTimeout(updateRect, 350)
-    const settleTimer2 = window.setTimeout(updateRect, 700)
+    const settleTimer = window.setTimeout(updateRect, 320)
+    const settleTimer2 = window.setTimeout(updateRect, 650)
     window.addEventListener('resize', updateRect)
     window.addEventListener('scroll', updateRect, true)
     return () => {
@@ -129,7 +143,7 @@ export default function FeatureTour({ enabled, mobilePreview, onTryFeature }) {
       window.removeEventListener('resize', updateRect)
       window.removeEventListener('scroll', updateRect, true)
     }
-  }, [active, enabled, stepIndex])
+  }, [active, enabled, stepIndex, mobilePreview])
 
   // Keyboard navigation
   useEffect(() => {
@@ -157,17 +171,36 @@ export default function FeatureTour({ enabled, mobilePreview, onTryFeature }) {
   const vh = window.innerHeight
   const useSheet = mobilePreview || vw <= 640
 
-  // Compute safe floating tooltip position on desktop
+  // Compute non-overlapping floating tooltip position on desktop
   let popoverStyle = {}
   if (!useSheet) {
-    const popW = 340
-    const estH = 260
+    const popW = 336
+    const popH = Math.max(220, popSize.height)
+    const gap = 16
+    const margin = 16
     const spaceBelow = vh - rect.bottom
-    const top = spaceBelow >= estH + 24
-      ? rect.bottom + 14
-      : Math.max(16, rect.top - estH - 14)
-    const centeredLeft = rect.left + rect.width / 2 - popW / 2
-    const left = Math.max(16, Math.min(vw - popW - 16, centeredLeft))
+    const spaceAbove = rect.top
+    const spaceRight = vw - rect.right
+    const spaceLeft = rect.left
+
+    let top
+    let left
+    if (spaceBelow >= popH + gap + margin) {
+      top = rect.bottom + gap
+      left = Math.max(margin, Math.min(vw - popW - margin, rect.left + rect.width / 2 - popW / 2))
+    } else if (spaceRight >= popW + gap + margin) {
+      left = rect.right + gap
+      top = Math.max(margin, Math.min(vh - popH - margin, rect.top))
+    } else if (spaceLeft >= popW + gap + margin) {
+      left = rect.left - popW - gap
+      top = Math.max(margin, Math.min(vh - popH - margin, rect.top))
+    } else if (spaceAbove >= popH + gap + margin) {
+      top = rect.top - popH - gap
+      left = Math.max(margin, Math.min(vw - popW - margin, rect.left + rect.width / 2 - popW / 2))
+    } else {
+      top = Math.max(margin, vh - popH - margin)
+      left = Math.max(margin, Math.min(vw - popW - margin, rect.left + rect.width / 2 - popW / 2))
+    }
     popoverStyle = { top: `${top}px`, left: `${left}px`, width: `${popW}px` }
   }
 
@@ -186,7 +219,7 @@ export default function FeatureTour({ enabled, mobilePreview, onTryFeature }) {
         aria-hidden="true"
       />
 
-      <div className="ftour-popover" style={popoverStyle}>
+      <div className="ftour-popover" ref={popoverRef} style={popoverStyle}>
         <div className="ftour-head">
           <span className="ftour-badge"><Sparkles size={12} /> Quick Tour · {stepIndex + 1}/{TOUR_STEPS.length}</span>
           <button type="button" className="ftour-close" onClick={finish} aria-label="Skip tour">
