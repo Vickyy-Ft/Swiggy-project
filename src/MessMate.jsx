@@ -1357,72 +1357,107 @@ export function MessMatePage({
           <div className="mm-pools-tab">
             <div className="mm-pools-hero mm-card">
               <div>
-                <span className="mm-eyebrow">HOSTEL DELIVERY POOLING · {activeProfile.hostelName}</span>
-                <h3>Split Delivery Charges with Hostelmates</h3>
+                <span className="mm-eyebrow">HOSTEL POOLING · {activeProfile.hostelName}</span>
+                <h3>Split Delivery with Hostelmates</h3>
                 <p>
-                  Matched by <b>same restaurant</b>, <b>hostel gate</b> ({activeProfile.hostelGate}), <b>delivery slot</b>, and partner capacity.
-                  Full pooled savings unlock at <b>4+ confirmed orders</b>. Everyone picks their own food, pays individually, and collects with a private OTP.
+                  Same restaurant · <b>{activeProfile.hostelGate}</b> · Own food, separate payment &amp; private OTP.
                 </p>
               </div>
-              <button type="button" className="mm-btn primary" onClick={() => setPoolModal({ mode: 'create' })}>
-                <Plus size={16} /> Create Hostel Pool
-              </button>
+              <div className="mm-pools-hero-actions">
+                <button type="button" className="mm-btn primary" onClick={() => setPoolModal({ mode: 'create' })}>
+                  <Plus size={16} /> Create Pool
+                </button>
+                <button
+                  type="button"
+                  className="mm-btn soft"
+                  onClick={() => document.querySelector('.mm-pools-grid')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                >
+                  <Users size={15} /> View All Pools ({activePoolsForMess.length})
+                </button>
+              </div>
             </div>
 
             {activePoolsForMess.length === 0 ? (
               <div className="mm-card mm-empty-box">
                 <Users size={34} />
-                <h3>No active hostel pools right now</h3>
-                <p>Start a pool for {activeProfile.hostelName} and invite hostelmates to split delivery fees.</p>
-                <button type="button" className="mm-btn primary" onClick={() => setPoolModal({ mode: 'create' })}>Start a Hostel Pool</button>
+                <h3>No active pools right now</h3>
+                <p>Start a pool for {activeProfile.hostelName} to split delivery fees.</p>
+                <button type="button" className="mm-btn primary" onClick={() => setPoolModal({ mode: 'create' })}>Create Pool</button>
               </div>
             ) : (
               <div className="mm-pools-grid">
                 {activePoolsForMess.map(pool => {
                   const confirmedOrders = (pool.orders || []).filter(o => o.status === 'confirmed')
                   const count = confirmedOrders.length
-                  const unlocked = count >= pool.minOrdersForFullBenefit
+                  const target = pool.minOrdersForFullBenefit || 4
+                  const needed = Math.max(0, target - count)
+                  const unlocked = count >= target
                   const remainingMs = Math.max(0, new Date(pool.expiresAt).getTime() - now.getTime())
                   const isExpired = remainingMs === 0
+                  const isAlmostFull = !unlocked && !isExpired && needed === 1
                   const userOrder = (pool.orders || []).find(o => o.isCurrentUser && o.status === 'confirmed')
                   const soloDelivery = Number.isFinite(Number(pool.baseDeliveryFee))
                     ? Math.max(0, Number(pool.baseDeliveryFee))
                     : DELIVERY_FEE
                   const currentDeliveryShare = soloDelivery === 0 ? 0 : (count > 0 ? Math.ceil(soloDelivery / count) : soloDelivery)
                   const estimatedSavings = Math.max(0, soloDelivery - currentDeliveryShare) + (unlocked ? 2 : 0)
+                  const poolImg = pool.restaurantImage || getMessDishImage(pool.restaurantName, 'lunch')
 
                   return (
-                    <article className={`mm-card mm-pool-card ${unlocked ? 'unlocked' : ''}`} key={pool.id}>
+                    <article className={`mm-card mm-pool-card ${unlocked ? 'unlocked' : isAlmostFull ? 'almost-full' : ''}`} key={pool.id}>
                       <div className="mm-pool-top">
-                        <div>
-                          <span className={`mm-badge ${unlocked ? 'green' : isExpired ? 'red' : 'orange'}`}>
-                            {unlocked
-                              ? '4+ Orders · Full Pool Unlocked!'
-                              : isExpired
-                                ? `Expired · Incomplete (${count}/${pool.minOrdersForFullBenefit})`
-                                : `${count}/${pool.minOrdersForFullBenefit} Confirmed · Needs ${pool.minOrdersForFullBenefit - count} more`}
-                          </span>
-                          <h4>{pool.restaurantName}</h4>
-                          <small>{pool.hostelGate} · Slot: {pool.deliverySlot}</small>
+                        <div className="mm-pool-identity">
+                          <div className="mm-pool-thumb">
+                            <img
+                              src={poolImg}
+                              alt={pool.restaurantName}
+                              loading="lazy"
+                              onError={event => {
+                                const fallback = getMessDishImage('', 'lunch')
+                                if (event.currentTarget.src !== fallback) {
+                                  event.currentTarget.src = fallback
+                                } else {
+                                  event.currentTarget.style.display = 'none'
+                                }
+                              }}
+                            />
+                          </div>
+                          <div>
+                            <span className={`mm-badge ${unlocked ? 'green' : isExpired ? 'red' : isAlmostFull ? 'orange' : 'neutral'}`}>
+                              {unlocked
+                                ? 'Full savings unlocked'
+                                : isExpired
+                                  ? `Expired · ${count}/${target}`
+                                  : isAlmostFull
+                                    ? 'Only 1 more student needed'
+                                    : `${needed} more needed`}
+                            </span>
+                            <h4>{pool.restaurantName}</h4>
+                            <small>{pool.hostelGate} · {pool.deliverySlot}</small>
+                          </div>
                         </div>
-                        <div className="mm-pool-timer">
-                          <Timer size={15} />
+                        <div className={`mm-pool-timer ${isExpired ? 'ended' : ''}`}>
+                          <Timer size={14} />
                           <b>{formatCountdownMs(remainingMs)}</b>
                           <small>{isExpired ? 'ended' : 'left'}</small>
                         </div>
                       </div>
 
+                      <div className="mm-pool-progress-meta">
+                        <span><b>{count}/{target}</b> students joined</span>
+                        <span className="mm-green-text">Save ₹{estimatedSavings}</span>
+                      </div>
                       <div className="mm-bar-track">
                         <span
                           className={`mm-bar-fill ${unlocked ? 'green' : 'orange'}`}
-                          style={{ width: `${Math.min(100, Math.round((count / pool.minOrdersForFullBenefit) * 100))}%` }}
+                          style={{ width: `${Math.min(100, Math.round((count / target) * 100))}%` }}
                         />
                       </div>
 
                       <div className="mm-pool-stats">
-                        <div><small>PARTICIPANTS</small><b>{count} / {pool.maxPartnerCapacity} max</b></div>
                         <div><small>DELIVERY SHARE</small><b>₹{currentDeliveryShare} / student</b></div>
-                        <div><small>ESTIMATED SAVINGS</small><b className="mm-green-text">Save ₹{estimatedSavings} vs solo</b></div>
+                        <div><small>SAVINGS</small><b className="mm-green-text">₹{estimatedSavings} vs solo</b></div>
+                        <div><small>TIME LEFT</small><b>{formatCountdownMs(remainingMs)}</b></div>
                       </div>
 
                       <div className="mm-pool-members">
