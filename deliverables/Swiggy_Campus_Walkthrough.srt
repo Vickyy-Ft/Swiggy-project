@@ -1,27 +1,107 @@
 1
-00:00:00,000 --> 00:00:11,741
-Solving India's Campus Food Dilemma: Hostel Mess Guilt vs ₹49 Delivery Friction
+00:00:00,000 --> 00:00:04,900
+Every college student in India faces the same daily food dilemma.
 
 2
-00:00:11,891 --> 00:00:22,480
-Unified Swiggy Campus Hub: Food, H2C Lunchbox, MessMate AI & Squad Dineout
+00:00:04,900 --> 00:00:11,300
+Hostellers prepay for mess meals that swing wildly — while day scholars forget lunchboxes at home.
 
 3
-00:00:22,630 --> 00:00:36,211
-MessMate AI: 10-Review Quality Gate, Burst Protection & Exact Budget-Safe Cart Sync
+00:00:11,300 --> 00:00:18,200
+Ordering solo adds ₹49 delivery fees, draining tight pocket money by week two.
 
 4
-00:00:36,361 --> 00:00:49,042
-Hostel Delivery Pooling: Batching 4+ Orders Per Gate Unlocks ₹0 Platform Fees
+00:00:18,200 --> 00:00:24,880
+Meet Swiggy Campus: one habit engine built for India's students.
 
 5
-00:00:49,192 --> 00:01:00,096
-BudgetBuddy × Swiggy MCP: Structured Tool-Calling & One-Tap Cart Staging
+00:00:24,880 --> 00:00:30,400
+Inside the familiar Swiggy experience, students get four connected upgrades.
 
 6
-00:01:00,246 --> 00:01:10,482
-Campus Dineout & Squad Split: Pre-Book Up to 35% OFF + Student ID Bonus
+00:00:30,400 --> 00:00:37,600
+MessMate AI for hostel meals · Hostel Gate Pooling to split delivery charges.
 
 7
-00:01:10,632 --> 00:01:21,211
-Swiggy Campus Habit Engine · Food for Thought 2.0
+00:00:37,600 --> 00:00:43,400
+Home 2 Campus for homemade tiffins · Campus Dineout with live squad bill splits.
+
+8
+00:00:43,400 --> 00:00:47,760
+Everything runs together inside our deployed, interactive web app.
+
+9
+00:00:47,760 --> 00:00:54,600
+MessMate AI lets verified hostel students rate breakfast, lunch, snacks & dinner live.
+
+10
+00:00:54,600 --> 00:01:02,800
+A strict 10-review minimum holds alerts back — and time-burst detection blocks spam.
+
+11
+00:01:02,800 --> 00:01:10,200
+At 4.0★ or above, it proudly tells you to eat free at the mess (₹0 extra).
+
+12
+00:01:10,200 --> 00:01:20,240
+Below 3.0★, it surfaces honest, exact-payable alternatives within your daily budget.
+
+13
+00:01:20,240 --> 00:01:24,800
+Here is where affordability meets unit economics.
+
+14
+00:01:24,800 --> 00:01:31,600
+Students ordering from one restaurant to the same gate batch on a live countdown.
+
+15
+00:01:31,600 --> 00:01:38,200
+4+ confirmed orders split the ₹49 delivery fee and waive the ₹2 platform fee.
+
+16
+00:01:38,200 --> 00:01:43,840
+Every student collects individually with a private 4-digit pickup OTP.
+
+17
+00:01:43,840 --> 00:01:50,200
+For day scholars, Home 2 Campus turns idle morning riders into a trusted tiffin lane.
+
+18
+00:01:50,200 --> 00:01:57,400
+Choose Express, Scheduled (₹24 base), or Smart Pooled with lunch-break checks.
+
+19
+00:01:57,400 --> 00:02:04,200
+Parents confirm the sealed box via a 30-minute signed link before dispatch.
+
+20
+00:02:04,200 --> 00:02:09,680
+Ending with verified OTP handover right at the college gate.
+
+21
+00:02:09,680 --> 00:02:17,400
+Campus Dineout stacks 20–35% pre-book discounts with a verified Student ID bonus.
+
+22
+00:02:17,400 --> 00:02:24,600
+Live splits for 2–12 friends guard your ₹300 emergency reserve.
+
+23
+00:02:24,600 --> 00:02:32,600
+Behind the scenes, BudgetBuddy connects to our 5-tool JSON-RPC Swiggy MCP server.
+
+24
+00:02:32,600 --> 00:02:40,640
+Open tool trace + one-tap cart preview that waits before spending a single rupee.
+
+25
+00:02:40,640 --> 00:02:48,400
+From daily mess trust to pooled deliveries, morning tiffins & squad dining.
+
+26
+00:02:48,400 --> 00:02:54,600
+Built, tested, and deployed live for Swiggy Food for Thought 2.0.
+
+27
+00:02:54,600 --> 00:02:58,940
+Thank you for watching. swiggy-deploy-temp-tau.vercel.app
