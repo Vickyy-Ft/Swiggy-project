@@ -433,6 +433,19 @@ body:has(.h2c-parent-main) {
   box-shadow: 0 10px 26px rgba(196, 104, 34, 0.08);
 }
 
+.h2c-banner-video-frame::before {
+  content: '';
+  position: absolute;
+  top: 43%;
+  left: 21.8%;
+  width: 4.5%;
+  height: 8%;
+  border-radius: 50%;
+  background: #fef3de;
+  pointer-events: none;
+  z-index: 2;
+}
+
 .h2c-banner-video-frame::after {
   content: '';
   position: absolute;
