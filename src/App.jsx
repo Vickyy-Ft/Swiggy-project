@@ -3385,16 +3385,16 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
       <button
         className={`budget-buddy-fab ${open ? 'open' : ''} ${logoSpinning ? 'tossing' : ''}`}
         onClick={() => {
-          setLogoSpinning(false)
-          window.requestAnimationFrame(() => {
-            window.requestAnimationFrame(() => setLogoSpinning(true))
-          })
-          window.setTimeout(() => setLogoSpinning(false), 950)
-          if (!open) {
-            window.setTimeout(() => onToggle(), 180)
-          } else {
+          if (open) {
             onToggle()
+            return
           }
+          if (logoSpinning) return
+          setLogoSpinning(true)
+          window.setTimeout(() => {
+            setLogoSpinning(false)
+            onToggle()
+          }, 900)
         }}
         aria-label={open ? 'Close Swiggy BudgetBuddy' : 'Open Swiggy BudgetBuddy'}
         title="Swiggy BudgetBuddy"
