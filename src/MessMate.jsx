@@ -633,12 +633,6 @@ export function MessMatePage({
             </button>
           )}
         </div>
-        {effectiveState.isDemo && (
-          <div className="mm-demo-notice">
-            <b>DEMO DATA ({DEMO_SCENARIOS.find(s => s.id === demoScenario)?.title}):</b>{' '}
-            {DEMO_SCENARIOS.find(s => s.id === demoScenario)?.description}
-          </div>
-        )}
       </section>
 
       {toastMsg && (
