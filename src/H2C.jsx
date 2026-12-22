@@ -522,14 +522,33 @@ export function H2CPage({
     return Object.keys(nextErrors).length === 0
   }
 
+  const scrollToFirstError = () => {
+    window.requestAnimationFrame(() => {
+      const target = document.querySelector('.h2c-field-error, .h2c-error, [aria-invalid="true"]')
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        const input = target.closest('.h2c-field, label')?.querySelector('input, select, textarea')
+        if (input && typeof input.focus === 'function') input.focus({ preventScroll: true })
+      }
+    })
+  }
+
   const goNext = () => {
     setStepNotice('')
     if (step === 1) {
       if (validateStep1()) goToStep(2)
+      else {
+        setStepNotice('Please complete the highlighted pickup details to continue.')
+        scrollToFirstError()
+      }
       return
     }
     if (step === 2) {
       if (validateStep2()) goToStep(3)
+      else {
+        setStepNotice('Please complete the highlighted college details (including gate/collection point) to continue.')
+        scrollToFirstError()
+      }
       return
     }
     if (step === 3) {
@@ -1163,8 +1182,8 @@ export function H2CPage({
                     <div className="h2c-compare-row selected"><span>Your H2C {OPTION_LABELS[deliveryOption]} {deliveryOption === 'pooled' ? '(before match)' : ''}</span><b>{formatRupees(total)}</b></div>
                     <div className={`h2c-compare-result ${restaurantCheaper ? 'warn' : ''}`}>
                       {restaurantCheaper
-                        ? <>A restaurant meal is {formatRupees(Number(restaurantBaseline.total) - total)} cheaper right now. H2C still wins on homemade food and pooled savings.</>
-                        : <><Sparkles size={14} /> You save about {formatRupees(comparisonSavings)} vs the cheapest restaurant meal.</>}
+                        ? <>A restaurant meal is {formatRupees(Math.abs(total - Number(restaurantBaseline.total)))} cheaper right now. H2C still wins on homemade food and pooled savings.</>
+                        : <><Sparkles size={14} /> You save about {formatRupees(Math.abs(comparisonSavings))} vs the cheapest restaurant meal.</>}
                     </div>
                   </>
                 ) : (
