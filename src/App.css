@@ -44,15 +44,22 @@ button { cursor: pointer; }
 .nav-dots-btn { width: 40px; height: 40px; border-radius: 11px; border: 1px solid #e9ecef; background: #fff; color: #3d4152; display: grid; place-items: center; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
 .nav-dots-btn:hover, .nav-dots-btn.active { background: #fff2eb; border-color: #ffd1b8; color: #ff5900; }
 .nav-drawer-backdrop { position: fixed; inset: 0; background: rgba(17, 24, 39, 0.42); backdrop-filter: blur(2px); z-index: 120; display: flex; justify-content: flex-start; animation: navFadeIn .18s ease; }
-.nav-drawer-panel { width: min(300px, 84vw); height: 100%; background: #fff; box-shadow: 12px 0 36px rgba(17, 24, 39, 0.16); display: flex; flex-direction: column; padding: 18px 14px; animation: navSlideIn .22s cubic-bezier(.22, .61, .36, 1); }
-.nav-drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 6px 16px; border-bottom: 1px solid #eceef2; margin-bottom: 12px; }
-.nav-drawer-close { width: 36px; height: 36px; border-radius: 10px; border: 1px solid #eceef2; background: #f8f9fa; color: #374151; display: grid; place-items: center; cursor: pointer; transition: background .14s, color .14s; }
-.nav-drawer-close:hover { background: #fff2eb; color: #ff5900; border-color: #ffd1b8; }
-.nav-drawer-links { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
-.nav-drawer-links button { width: 100%; border: 0; background: none; color: #374151; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 12px; font-weight: 700; font-size: 15px; text-align: left; cursor: pointer; transition: background .14s, color .14s, transform .14s; }
-.nav-drawer-links button:hover, .nav-drawer-links button.active { background: #fff2eb; color: #ff5900; }
-.nav-drawer-links button.active { box-shadow: inset 3px 0 0 #ff5900; }
-.nav-dots-divider { height: 1px; background: #eceef2; margin: 8px 10px; }
+.nav-drawer-panel { width: min(290px, 84vw); height: 100%; background: #fff; border-right: 1px solid #eef0f3; box-shadow: 10px 0 36px rgba(17, 24, 39, 0.14); display: flex; flex-direction: column; padding: 20px 14px; animation: navSlideIn .24s cubic-bezier(.22, .61, .36, 1); }
+.nav-drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 18px; border-bottom: 1px solid #eef0f3; margin-bottom: 14px; }
+.nav-drawer-brand { display: flex; align-items: center; gap: 12px; }
+.nav-drawer-logo { width: 42px; height: 42px; border-radius: 12px; background: #ff5900; color: #fff; font-size: 22px; font-weight: 900; display: grid; place-items: center; flex-shrink: 0; box-shadow: 0 6px 14px rgba(255, 89, 0, 0.25); }
+.nav-drawer-brand strong { display: block; font-size: 18px; font-weight: 800; color: #111827; line-height: 1.15; letter-spacing: -0.2px; }
+.nav-drawer-brand small { display: block; font-size: 12px; font-weight: 500; color: #8c96a5; margin-top: 1px; }
+.nav-drawer-close { width: 32px; height: 32px; border-radius: 9px; border: 0; background: transparent; color: #6b7280; display: grid; place-items: center; cursor: pointer; transition: background .14s, color .14s; }
+.nav-drawer-close:hover { background: #f3f4f6; color: #111827; }
+.nav-drawer-links { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
+.nav-drawer-links button { width: 100%; border: 0; background: none; color: #374151; display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 12px; font-weight: 600; font-size: 15px; text-align: left; cursor: pointer; transition: background .16s ease, color .16s ease, box-shadow .16s ease; }
+.nav-drawer-links button svg { color: #374151; flex-shrink: 0; transition: color .16s ease; }
+.nav-drawer-links button:hover:not(.active) { background: #fff4ed; color: #ff5900; }
+.nav-drawer-links button:hover:not(.active) svg { color: #ff5900; }
+.nav-drawer-links button.active { background: #ff5900; color: #fff; font-weight: 700; box-shadow: 0 6px 16px rgba(255, 89, 0, 0.26); }
+.nav-drawer-links button.active svg { color: #fff !important; }
+.nav-dots-divider { height: 1px; background: #eef0f3; margin: 6px 8px; }
 .nav-dots-cart b { margin-left: auto; background: #24963f; color: #fff; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; display: grid; place-items: center; font-size: 11.5px; }
 @keyframes navFadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes navSlideIn { from { transform: translateX(-100%); } to { transform: translateX(0); } }

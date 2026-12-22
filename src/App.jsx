@@ -1354,9 +1354,12 @@ function App() {
                 onClick={event => event.stopPropagation()}
               >
                 <div className="nav-drawer-head">
-                  <div className="brand" style={{ cursor: 'default' }}>
-                    <span className="brand-mark">S</span>
-                    <span className="brand-name" style={{ display: 'inline' }}>SWIGGY</span>
+                  <div className="nav-drawer-brand">
+                    <span className="nav-drawer-logo">S</span>
+                    <div>
+                      <strong>Swiggy</strong>
+                      <small>Food &amp; Campus</small>
+                    </div>
                   </div>
                   <button
                     type="button"
@@ -1364,7 +1367,7 @@ function App() {
                     onClick={() => setNavMenuOpen(false)}
                     aria-label="Close navigation menu"
                   >
-                    <X size={20} />
+                    <X size={18} />
                   </button>
                 </div>
                 <nav className="nav-drawer-links" aria-label="Main navigation">
