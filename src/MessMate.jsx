@@ -820,141 +820,204 @@ export function MessMatePage({
               })}
             </div>
 
-            {/* Hero Score + Dish Menu Grid */}
-            <div className="mm-today-grid">
-              <section className="mm-card mm-score-card">
-                <div className="mm-score-top">
-                  <div className={`mm-score-dial ${slotSummary.quality.tone}`}>
-                    <strong>{slotSummary.avgRating ?? '—'}</strong>
-                    <small>/ 5.0</small>
+            {/* Large Meal Preview Card */}
+            {(() => {
+              const firstDish = currentMenuDishes[0]
+              const heroDishName = typeof firstDish === 'string' ? firstDish : firstDish?.name
+              const heroImg = (typeof firstDish === 'object' && firstDish?.image) || getMessDishImage(heroDishName || slotObj.label, selectedMealSlot)
+              const heroStart = formatTime12Hr(activeProfile.mealTimings?.[selectedMealSlot]?.start || slotObj.defaultStart)
+              const heroEnd = formatTime12Hr(activeProfile.mealTimings?.[selectedMealSlot]?.end || slotObj.defaultEnd)
+              return (
+                <section className="mm-card mm-meal-hero-card">
+                  <div className="mm-meal-hero-media">
+                    <img
+                      src={heroImg.replace('w=240', 'w=900')}
+                      alt={`Today's ${slotObj.label}`}
+                      onError={event => {
+                        const fallback = getMessDishImage('', selectedMealSlot).replace('w=240', 'w=900')
+                        if (event.currentTarget.src !== fallback) {
+                          event.currentTarget.src = fallback
+                        } else {
+                          event.currentTarget.style.display = 'none'
+                        }
+                      }}
+                    />
+                    <span className={`mm-meal-hero-badge tone-${slotSummary.quality.tone}`}>{slotSummary.quality.label}</span>
                   </div>
-                  <div className="mm-score-meta">
-                    <span className={`mm-badge ${slotSummary.quality.tone}`}>{slotSummary.quality.label}</span>
-                    <h3>{slotObj.label} Live Quality</h3>
-                    <p>
-                      {slotSummary.totalReviews} verified hostel review{slotSummary.totalReviews === 1 ? '' : 's'}
-                      {slotSummary.satisfactionPct !== null && ` · ${slotSummary.satisfactionPct}% student satisfaction`}
-                    </p>
-                    <small className="mm-date-tag">Strictly today ({formatShortDate(todayStr)}) · {activeProfile.messName}</small>
-                  </div>
-                </div>
 
-                <div className="mm-cat-bars">
-                  {RATING_CATEGORIES.map(cat => {
-                    const val = slotSummary.categoryAverages?.[cat.key]
-                    const pct = val ? Math.round((val / 5) * 100) : 0
-                    return (
-                      <div className="mm-cat-bar-row" key={cat.key}>
-                        <span>{cat.label}</span>
-                        <div className="mm-bar-track"><span className="mm-bar-fill orange" style={{ width: `${pct}%` }} /></div>
-                        <b>{val ?? '—'}</b>
+                  <div className="mm-meal-hero-body">
+                    <div className="mm-meal-hero-head">
+                      <div>
+                        <small className="mm-hero-kicker">{activeProfile.messName} · {formatShortDate(todayStr)}</small>
+                        <h3>Today&apos;s {slotObj.label}</h3>
+                        <p className="mm-meal-hero-time"><Clock3 size={14} /> {heroStart} – {heroEnd}</p>
                       </div>
+                      <div className={`mm-score-dial ${slotSummary.quality.tone}`}>
+                        <strong>{slotSummary.avgRating ?? '—'}</strong>
+                        <small>/ 5.0</small>
+                      </div>
+                    </div>
+
+                    <div className="mm-meal-hero-stats">
+                      <div className="mm-hero-stat">
+                        <Star size={15} fill="currentColor" />
+                        <span><b>{slotSummary.avgRating ?? '—'}</b> rating</span>
+                      </div>
+                      <div className="mm-hero-stat">
+                        <ShieldCheck size={15} />
+                        <span><b>{slotSummary.totalReviews}</b> verified review{slotSummary.totalReviews === 1 ? '' : 's'}</span>
+                      </div>
+                      <div className="mm-hero-stat green">
+                        <ThumbsUp size={15} />
+                        <span><b>{slotSummary.satisfactionPct !== null ? `${slotSummary.satisfactionPct}%` : '—'}</b> satisfied</span>
+                      </div>
+                    </div>
+
+                    <div className="mm-cat-bars compact">
+                      {RATING_CATEGORIES.map(cat => {
+                        const val = slotSummary.categoryAverages?.[cat.key]
+                        const pct = val ? Math.round((val / 5) * 100) : 0
+                        return (
+                          <div className="mm-cat-bar-row" key={cat.key}>
+                            <span>{cat.label}</span>
+                            <div className="mm-bar-track"><span className="mm-bar-fill orange" style={{ width: `${pct}%` }} /></div>
+                            <b>{val ?? '—'}</b>
+                          </div>
+                        )
+                      })}
+                    </div>
+
+                    <div className="mm-score-actions">
+                      <button type="button" className="mm-btn primary" onClick={handleOpenRateModal}>
+                        <Star size={16} /> {canEditExisting ? 'Edit Rating' : 'Rate Meal'}
+                      </button>
+                      <button type="button" className="mm-btn soft" onClick={() => setActiveTab('alternatives')}>
+                        Alternatives
+                      </button>
+                      <button type="button" className="mm-btn danger-outline" onClick={() => setHygieneModalOpen(true)}>
+                        <ShieldAlert size={15} /> Report Issue
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              )
+            })()}
+
+            {/* Individual Dishes Grid */}
+            <section className="mm-card mm-menu-card">
+              <div className="mm-card-head">
+                <div>
+                  <small>TODAY&apos;S {slotObj.label.toUpperCase()} MENU</small>
+                  <h4>Dishes &amp; Ratings ({currentMenuDishes.length})</h4>
+                </div>
+                <div className="mm-liked-inline">
+                  {slotSummary.mostLikedDishes.slice(0, 1).map(d => (
+                    <span className="mm-badge green" key={d.name}><ThumbsUp size={11} /> Top: {d.name} ({d.avg}★)</span>
+                  ))}
+                  {slotSummary.mostDislikedDishes.slice(0, 1).map(d => (
+                    <span className="mm-badge red" key={d.name}><ThumbsDown size={11} /> Watch: {d.name} ({d.avg}★)</span>
+                  ))}
+                </div>
+              </div>
+
+              {currentMenuDishes.length === 0 ? (
+                <div className="mm-empty-box">
+                  <Utensils size={28} />
+                  <b>Menu not published yet</b>
+                  <p>Hostel management can publish today&apos;s menu from the Management tab.</p>
+                </div>
+              ) : (
+                <div className="mm-dish-cards-grid">
+                  {currentMenuDishes.map(dish => {
+                    const dishName = typeof dish === 'string' ? dish : dish.name
+                    const isVeg = typeof dish === 'string' ? true : dish.veg !== false
+                    const allergens = (typeof dish === 'object' && Array.isArray(dish?.allergens)) ? dish.allergens : []
+                    const dishStat = slotSummary.dishRatings.find(d => d.name === dishName)
+                    const pref = dishPreferences?.[dishName] || ''
+                    const isFav = pref === 'Favourite'
+                    const dishImg = (typeof dish === 'object' && dish?.image) || getMessDishImage(dishName, selectedMealSlot)
+                    const ratingTone = !dishStat ? 'neutral' : dishStat.avg >= 4 ? 'green' : dishStat.avg >= 3 ? 'yellow' : 'red'
+                    return (
+                      <article className="mm-dish-card" key={dishName}>
+                        <div className="mm-dish-card-top">
+                          <div className="mm-dish-circle">
+                            <img
+                              src={dishImg}
+                              alt={dishName}
+                              loading="lazy"
+                              onError={event => {
+                                const fallback = getMessDishImage('', selectedMealSlot)
+                                if (event.currentTarget.src !== fallback) {
+                                  event.currentTarget.src = fallback
+                                } else {
+                                  event.currentTarget.style.display = 'none'
+                                }
+                              }}
+                            />
+                            <span className={`mm-veg-dot ${isVeg ? 'veg' : 'nonveg'}`} title={isVeg ? 'Veg' : 'Non-veg'} />
+                          </div>
+
+                          <div className="mm-dish-card-title">
+                            <div className="mm-dish-name-row">
+                              <b>{dishName}</b>
+                              <button
+                                type="button"
+                                className={`mm-heart-btn ${isFav ? 'active' : ''}`}
+                                onClick={() => isFav ? onRemoveDishPreference(dishName) : onSetDishPreference(dishName, 'Favourite')}
+                                aria-label={isFav ? `Remove ${dishName} from favourites` : `Add ${dishName} to favourites`}
+                                title={isFav ? 'Favourited' : 'Mark as favourite'}
+                              >
+                                <Heart size={16} fill={isFav ? 'currentColor' : 'none'} />
+                              </button>
+                            </div>
+
+                            <span className={`mm-dish-rating-pill tone-${ratingTone}`}>
+                              <Star size={11} fill="currentColor" />
+                              {dishStat ? `${Number(dishStat.avg).toFixed(1)}` : '—'}
+                              <small>{dishStat ? `(${dishStat.count})` : 'No votes'}</small>
+                            </span>
+                          </div>
+                        </div>
+
+                        {(allergens.length > 0 || pref === 'Dietary restriction' || pref === 'Avoid') && (
+                          <div className="mm-dietary-row">
+                            {allergens.map(tag => (
+                              <span key={tag} className="mm-diet-chip">{tag}</span>
+                            ))}
+                            {pref === 'Dietary restriction' && (
+                              <span className="mm-diet-chip warn">Dietary restriction</span>
+                            )}
+                            {pref === 'Avoid' && (
+                              <span className="mm-diet-chip warn">Marked Avoid</span>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="mm-dish-pref-select-wrap">
+                          <label htmlFor={`pref-${dishName}`}>Preference</label>
+                          <select
+                            id={`pref-${dishName}`}
+                            className="mm-dish-pref-select"
+                            value={pref}
+                            onChange={event => {
+                              const value = event.target.value
+                              if (!value) onRemoveDishPreference(dishName)
+                              else onSetDishPreference(dishName, value)
+                            }}
+                          >
+                            <option value="">None</option>
+                            <option value="Favourite">Favourite</option>
+                            <option value="Disliked">Disliked</option>
+                            <option value="Avoid">Avoid</option>
+                            <option value="Dietary restriction">Dietary restriction</option>
+                          </select>
+                        </div>
+                      </article>
                     )
                   })}
                 </div>
-
-                <div className="mm-liked-disliked">
-                  <div>
-                    <small><ThumbsUp size={13} /> MOST LIKED DISHES</small>
-                    <div className="mm-chip-row">
-                      {slotSummary.mostLikedDishes.length ? slotSummary.mostLikedDishes.map(d => (
-                        <span className="mm-badge green" key={d.name}>{d.name} · {d.avg}★</span>
-                      )) : <span className="mm-muted-p">Needs dish ratings</span>}
-                    </div>
-                  </div>
-                  <div>
-                    <small><ThumbsDown size={13} /> NEEDS IMPROVEMENT</small>
-                    <div className="mm-chip-row">
-                      {slotSummary.mostDislikedDishes.length ? slotSummary.mostDislikedDishes.map(d => (
-                        <span className="mm-badge red" key={d.name}>{d.name} · {d.avg}★</span>
-                      )) : <span className="mm-muted-p">None flagged</span>}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mm-score-actions">
-                  <button type="button" className="mm-btn primary" onClick={handleOpenRateModal}>
-                    <Star size={16} /> {canEditExisting ? 'Edit Rating' : 'Rate Meal'}
-                  </button>
-                  <button type="button" className="mm-btn soft" onClick={() => setActiveTab('alternatives')}>
-                    Alternatives
-                  </button>
-                  <button type="button" className="mm-btn danger-outline" onClick={() => setHygieneModalOpen(true)}>
-                    <ShieldAlert size={15} /> Report Issue
-                  </button>
-                </div>
-              </section>
-
-              <section className="mm-card mm-menu-card">
-                <div className="mm-card-head">
-                  <div>
-                    <small>TODAY&apos;S HOSTEL MENU</small>
-                    <h4>{slotObj.label} Items &amp; Personal Preferences</h4>
-                  </div>
-                  <Utensils size={18} className="mm-orange-icon" />
-                </div>
-
-                {currentMenuDishes.length === 0 ? (
-                  <div className="mm-empty-box">
-                    <Utensils size={28} />
-                    <b>Menu not published yet</b>
-                    <p>Hostel management can publish today&apos;s menu from the Hostel Management tab.</p>
-                  </div>
-                ) : (
-                  <div className="mm-dish-list">
-                    {currentMenuDishes.map(dish => {
-                      const dishName = typeof dish === 'string' ? dish : dish.name
-                      const isVeg = typeof dish === 'string' ? true : dish.veg !== false
-                      const dishStat = slotSummary.dishRatings.find(d => d.name === dishName)
-                      const pref = dishPreferences?.[dishName] || ''
-                      const dishImg = (typeof dish === 'object' && dish?.image) || getMessDishImage(dishName, selectedMealSlot)
-                      const ratingTone = !dishStat ? 'neutral' : dishStat.avg >= 4 ? 'green' : dishStat.avg >= 3 ? 'yellow' : 'red'
-                      return (
-                        <div className="mm-dish-row" key={dishName}>
-                          <div className="mm-dish-info">
-                            <div className="mm-dish-thumb">
-                              <img
-                                src={dishImg}
-                                alt={dishName}
-                                loading="lazy"
-                                onError={event => { event.currentTarget.style.display = 'none' }}
-                              />
-                              <span className={`mm-veg-dot ${isVeg ? 'veg' : 'nonveg'}`} title={isVeg ? 'Veg' : 'Non-veg'} />
-                            </div>
-                            <div className="mm-dish-meta">
-                              <div className="mm-dish-name-row">
-                                <b>{dishName}</b>
-                                <span className={`mm-dish-rating-pill tone-${ratingTone}`}>
-                                  <Star size={11} fill="currentColor" />
-                                  {dishStat ? `${dishStat.avg.toFixed(1)}` : '—'}
-                                  <small>{dishStat ? `(${dishStat.count})` : 'No votes'}</small>
-                                </span>
-                              </div>
-                              <small>
-                                {dishStat ? `${dishStat.avg.toFixed(1)}/5 from ${dishStat.count} vote${dishStat.count === 1 ? '' : 's'}` : 'Not rated yet'}
-                                {dish.allergens?.length ? ` · ${dish.allergens.join(', ')}` : ''}
-                              </small>
-                            </div>
-                          </div>
-                          <div className="mm-dish-pref-btns" role="group" aria-label={`Set preference for ${dishName}`}>
-                            {['Favourite', 'Disliked', 'Avoid', 'Dietary restriction'].map(label => (
-                              <button
-                                key={label}
-                                type="button"
-                                className={`mm-pref-pill ${pref === label ? 'active' : ''}`}
-                                onClick={() => pref === label ? onRemoveDishPreference(dishName) : onSetDishPreference(dishName, label)}
-                              >
-                                {label === 'Favourite' && <Heart size={11} fill={pref === label ? 'currentColor' : 'none'} />} {label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </section>
-            </div>
+              )}
+            </section>
 
             {/* Groq AI Sentiment Summary + 7-Day History */}
             <div className="mm-today-grid">
