@@ -40,6 +40,14 @@ button { cursor: pointer; }
 .desktop-nav { margin-left: auto; display: flex; align-items: center; gap: 36px; }
 .desktop-nav button { border: 0; background: none; color: #3d4152; display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; position: relative; }
 .desktop-nav button:hover, .desktop-nav button.active { color: #fc8019; }
+.nav-menu-wrap { position: relative; flex-shrink: 0; }
+.nav-dots-btn { width: 38px; height: 38px; border-radius: 10px; border: 1px solid #ececec; background: #fff; color: #3d4152; display: grid; place-items: center; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.nav-dots-btn:hover, .nav-dots-btn.active { background: #fff4ea; border-color: #ffd1ad; color: #fc8019; }
+.nav-dots-menu { position: absolute; top: calc(100% + 10px); left: 0; min-width: 220px; background: #fff; border: 1px solid #eee; border-radius: 14px; box-shadow: 0 16px 36px rgba(0,0,0,.12); padding: 8px; display: flex; flex-direction: column; gap: 2px; z-index: 60; }
+.nav-dots-menu button { width: 100%; border: 0; background: none; color: #3d4152; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; font-weight: 600; font-size: 14.5px; text-align: left; cursor: pointer; transition: background .14s, color .14s; }
+.nav-dots-menu button:hover, .nav-dots-menu button.active { background: #fff4ea; color: #fc8019; }
+.nav-dots-divider { height: 1px; background: #f0f0f0; margin: 5px 8px; }
+.nav-dots-cart b { margin-left: auto; background: #60b246; color: #fff; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center; font-size: 11px; }
 .cart-button b, .mobile-nav b { position: absolute; background: #60b246; color: white; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; top: -8px; right: -10px; }
 main { min-height: calc(100vh - 80px); }
 .hero-banner { max-width: 1500px; height: 300px; margin: 24px auto 20px; border-radius: 18px; background: linear-gradient(110deg, #fff1e7 0%, #ffe0c4 55%, #ffc68c 100%); position: relative; overflow: hidden; display: flex; align-items: center; }
