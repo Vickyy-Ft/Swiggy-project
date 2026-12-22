@@ -793,7 +793,7 @@ function App() {
     setLocationOpen(false)
     if (returnToAddressEditor) {
       setSavedAddress(previous => ({
-        ...previous,
+        label: previous?.label || 'Home',
         line: next.main === 'Current location' ? 'Current location' : (previous?.line || ''),
         main: next.main,
         detail: next.detail,
@@ -2503,13 +2503,13 @@ function LoginModal({ onClose, onDemo }) {
 }
 
 function AddressModal({ address, onClose, onSave, onChooseLocation }) {
-  const [draft, setDraft] = useState(address || {
-    label: '',
-    line: '',
-    main: 'Choose location',
-    detail: 'Search or use the map',
-    lat: null,
-    lng: null,
+  const [draft, setDraft] = useState({
+    label: address?.label || '',
+    line: address?.line || '',
+    main: address?.main || 'Choose location',
+    detail: address?.detail || 'Search or use the map',
+    lat: address?.lat ?? null,
+    lng: address?.lng ?? null,
   })
   return (
     <div className="overlay" onMouseDown={onClose}>
@@ -2518,14 +2518,14 @@ function AddressModal({ address, onClose, onSave, onChooseLocation }) {
           <div><small>EDIT ADDRESS</small><h3>Delivery address</h3></div>
           <button onClick={onClose} aria-label="Close address editor"><X size={20} /></button>
         </div>
-        <label><span>ADDRESS LABEL</span><input value={draft.label} onChange={event => setDraft({ ...draft, label: event.target.value })} placeholder="Home, Work, Other" /></label>
-        <label><span>HOUSE / FLAT / FLOOR</span><input value={draft.line} onChange={event => setDraft({ ...draft, line: event.target.value })} placeholder="123, 5th Cross Road" /></label>
+        <label><span>ADDRESS LABEL</span><input value={draft.label || ''} onChange={event => setDraft({ ...draft, label: event.target.value })} placeholder="Home, Work, Other" /></label>
+        <label><span>HOUSE / FLAT / FLOOR</span><input value={draft.line || ''} onChange={event => setDraft({ ...draft, line: event.target.value })} placeholder="123, 5th Cross Road" /></label>
         <button type="button" className="address-location-button" onClick={onChooseLocation}>
           <span className="address-location-icon"><MapPin size={20} /></span>
-          <span><b>{draft.main}</b><small>{draft.detail}</small></span>
+          <span><b>{draft.main || 'Choose location'}</b><small>{draft.detail || 'Search or use the map'}</small></span>
           <span>Change ›</span>
         </button>
-        <button className="address-save-button" disabled={!draft.label.trim() || !draft.line.trim()} onClick={() => onSave(draft)}>Save address</button>
+        <button className="address-save-button" disabled={!(draft.label || '').trim() || !(draft.line || '').trim()} onClick={() => onSave({ ...draft, label: (draft.label || '').trim(), line: (draft.line || '').trim() })}>Save address</button>
       </div>
     </div>
   )
