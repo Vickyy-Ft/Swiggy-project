@@ -9,11 +9,11 @@ const TOUR_STEPS = [
     id: 'h2c',
     selector: '.service-card.tone-h2c',
     title: 'Home 2 Campus',
-    subtitle: 'Homemade lunch delivered straight to college.',
+    subtitle: 'Home lunch delivered to campus.',
     points: [
-      'Enter home pickup & college drop in 4 quick steps.',
-      'Compare Express, Scheduled, and Pooled delivery fees.',
-      'Track your lunchbox live all the way to campus.',
+      'Tap Book Delivery & add pickup/drop.',
+      'Pick Express, Scheduled, or Pooled.',
+      'Pay & track your lunchbox live.',
     ],
     cta: 'Try H2C',
   },
@@ -21,11 +21,11 @@ const TOUR_STEPS = [
     id: 'messmate',
     selector: '.service-card.tone-messmate',
     title: 'MessMate',
-    subtitle: "Check today's hostel mess menu & ratings.",
+    subtitle: 'Hostel mess menu & student ratings.',
     points: [
-      'Switch between Breakfast, Lunch, Snacks & Dinner.',
-      'See real verified ratings and quick student feedback.',
-      'Jump to affordable backups or hostel pools on low-rated days.',
+      'Pick a meal tab & tap Rate Meal.',
+      'Check rating & student summary.',
+      'Use Alternatives or Pools if rated low.',
     ],
     cta: 'Open MessMate',
   },
@@ -33,11 +33,11 @@ const TOUR_STEPS = [
     id: 'budgetbuddy',
     selector: '.service-card.tone-budget',
     title: 'BudgetBuddy',
-    subtitle: 'Your smart student food budget assistant.',
+    subtitle: 'Smart daily & monthly budget guide.',
     points: [
-      'Track daily safe spending, monthly budget & reserve.',
-      'Tap the floating BB coin for deals, coupons & meal plans.',
-      'Browse quick student recipes and spending history.',
+      'Tap BB coin to open anytime.',
+      'Set budget & reserve in Planner.',
+      'Use Chat for deals, coupons & recipes.',
     ],
     cta: 'Open BudgetBuddy',
   },
@@ -45,11 +45,11 @@ const TOUR_STEPS = [
     id: 'dineout',
     selector: '.service-card.tone-dineout',
     title: 'Campus Dineout',
-    subtitle: 'Dine together with friends and split bills.',
+    subtitle: 'Dine together & split bills live.',
     points: [
-      'Browse top spots near campus with student discounts.',
-      'Adjust squad size to see live per-person bill splits.',
-      'Check budget eligibility and reserve your table.',
+      'Pick a spot near campus.',
+      'Set squad size for live split price.',
+      'Check budget fit & tap Reserve.',
     ],
     cta: 'Explore Dineout',
   },
@@ -197,11 +197,11 @@ export default function FeatureTour({ enabled, mobilePreview, onTryFeature }) {
         <h3 className="ftour-title">{step.title}</h3>
         <p className="ftour-sub">{step.subtitle}</p>
 
-        <ul className="ftour-list">
-          {step.points.map(point => (
-            <li key={point}>{point}</li>
+        <ol className="ftour-steps">
+          {step.points.map((point, idx) => (
+            <li key={point}><span>{idx + 1}</span>{point}</li>
           ))}
-        </ul>
+        </ol>
 
         <div className="ftour-dots" aria-label="Tour progress">
           {TOUR_STEPS.map((item, idx) => (
