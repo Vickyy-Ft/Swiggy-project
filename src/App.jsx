@@ -3022,22 +3022,75 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
             {['Planner', 'Chat', 'History', 'Plan', 'Recipes'].map(name => <button key={name} className={tab === name ? 'active' : ''} onClick={() => setTab(name)}>{name}</button>)}
           </div>
           <div className="budget-buddy-body">
-            {tab === 'Planner' && (
-              <div className="buddy-planner">
-                <div className="buddy-period">
-                  <button className={budget.period === 'weekly' ? 'active' : ''} onClick={() => { setBudget(previous => ({ ...previous, period: 'weekly' })); recordActivity('budget', 'Switched budget period', `Weekly · ₹${budget.amount}`) }}>Weekly</button>
-                  <button className={budget.period === 'monthly' ? 'active' : ''} onClick={() => { setBudget(previous => ({ ...previous, period: 'monthly' })); recordActivity('budget', 'Switched budget period', `Monthly · ₹${budget.amount}`) }}>Monthly</button>
+            {tab === 'Planner' && (() => {
+              const pct = Math.min(100, Math.max(0, Number(metrics.percentage) || 0))
+              const ringRadius = 32
+              const ringCirc = 2 * Math.PI * ringRadius
+              const ringOffset = ringCirc * (1 - pct / 100)
+              const statusTone = metrics.remaining <= 0 ? 'red' : pct >= 85 ? 'red' : pct >= 60 ? 'yellow' : 'green'
+              const statusLabel = metrics.remaining <= 0 ? 'Exceeded budget' : pct >= 85 ? 'Exceeded limit' : pct >= 60 ? 'Approaching limit' : 'Within budget'
+              const recentTx = Array.isArray(budget.history) ? budget.history.slice(0, 3) : []
+              return (
+                <div className="buddy-planner">
+                  <div className="buddy-hero-card">
+                    <div className="buddy-hero-copy">
+                      <small>Today&apos;s available</small>
+                      <strong>₹{metrics.safePerDay}</strong>
+                      <span className={`buddy-status-chip ${statusTone}`}>{statusLabel}</span>
+                    </div>
+                    <div
+                      className="buddy-ring-wrap"
+                      role="progressbar"
+                      aria-label="Budget used"
+                      aria-valuenow={pct}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                    >
+                      <svg width="80" height="80" viewBox="0 0 80 80">
+                        <circle cx="40" cy="40" r={ringRadius} fill="none" stroke="#ECEEF2" strokeWidth="8" />
+                        <circle
+                          cx="40"
+                          cy="40"
+                          r={ringRadius}
+                          fill="none"
+                          stroke={statusTone === 'green' ? '#1F8A3B' : statusTone === 'yellow' ? '#E3A008' : '#D63939'}
+                          strokeWidth="8"
+                          strokeLinecap="round"
+                          strokeDasharray={ringCirc}
+                          strokeDashoffset={ringOffset}
+                          transform="rotate(-90 40 40)"
+                        />
+                      </svg>
+                      <b>{pct}%</b>
+                    </div>
+                  </div>
+                  <div className="buddy-period">
+                    <button className={budget.period === 'weekly' ? 'active' : ''} onClick={() => { setBudget(previous => ({ ...previous, period: 'weekly' })); recordActivity('budget', 'Switched budget period', `Weekly · ₹${budget.amount}`) }}>Weekly</button>
+                    <button className={budget.period === 'monthly' ? 'active' : ''} onClick={() => { setBudget(previous => ({ ...previous, period: 'monthly' })); recordActivity('budget', 'Switched budget period', `Monthly · ₹${budget.amount}`) }}>Monthly</button>
+                  </div>
+                  <label>{budget.period === 'weekly' ? 'Weekly' : 'Monthly'} budget <div><span>₹</span><input type="number" min="100" value={budget.amount} onChange={event => { const amount = Math.max(Number(event.target.value), 0); setBudget(previous => ({ ...previous, amount })) }} onBlur={() => recordActivity('budget', 'Updated budget amount', `${budget.period} · ₹${budget.amount}`)} /></div></label>
+                  <div className="buddy-metrics">
+                    <div><small>Spent</small><b>₹{budget.spent}</b></div>
+                    <div><small>Remaining</small><b className={statusTone}>₹{metrics.remaining}</b></div>
+                    <div><small>Days left</small><b>{metrics.daysRemaining}</b></div>
+                    <div><small>Safe/day</small><b>₹{metrics.safePerDay}</b></div>
+                  </div>
+                  {recentTx.length > 0 && (
+                    <div className="buddy-recent-tx">
+                      <small className="buddy-recent-title">Recent transactions</small>
+                      {recentTx.map(entry => (
+                        <div key={entry.id} className="buddy-recent-row">
+                          <span>{entry.restaurant}</span>
+                          <b className={entry.type === 'refund' ? 'budget-refund-amount' : ''}>
+                            {entry.type === 'refund' ? '+' : '-'}₹{entry.amount}
+                          </b>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <label>Budget amount <div><span>₹</span><input type="number" min="100" value={budget.amount} onChange={event => { const amount = Math.max(Number(event.target.value), 0); setBudget(previous => ({ ...previous, amount })) }} onBlur={() => recordActivity('budget', 'Updated budget amount', `${budget.period} · ₹${budget.amount}`)} /></div></label>
-                <div className="buddy-metrics">
-                  <div><small>Total spent</small><b>₹{budget.spent}</b></div>
-                  <div><small>Remaining</small><b className={metrics.indicator}>₹{metrics.remaining}</b></div>
-                  <div><small>Days left</small><b>{metrics.daysRemaining}</b></div>
-                  <div><small>Safe/day</small><b>₹{metrics.safePerDay}</b></div>
-                </div>
-                <div className="buddy-progress"><span className={metrics.indicator} style={{ width: `${metrics.percentage}%` }}></span></div>
-              </div>
-            )}
+              )
+            })()}
             {tab === 'Chat' && (
               <>
                 {conversation.length > 0 ? (
