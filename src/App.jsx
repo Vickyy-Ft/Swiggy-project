@@ -1513,7 +1513,7 @@ function App() {
         ) : page === 'account' ? (
           <AccountPage onLogin={() => setLoginOpen(true)} demoUser={demoUser} onLogout={() => { window.localStorage.removeItem('swiggy-demo-user'); setDemoUser('') }} liked={liked} restaurants={locationRestaurants} section={accountSection} setSection={setAccountSection} trackedOrderId={trackedOrderId} onTrackOrderId={setTrackedOrderId} onOpen={setSelectedRestaurant} orders={orders} address={savedAddress} onEditAddress={() => setAddressEditOpen(true)} budget={budget} setBudget={handleBudgetChange} menuItems={menuItems} h2cProfile={h2cProfile} h2cBookings={h2cBookings} onH2CNew={() => openH2C()} onH2CTrack={bookingId => openH2C({ booking: bookingId })} onH2CBookAgain={booking => openH2C({ rebook: booking?.id || '' })} onH2CSaveProfile={saveH2CProfile} LocationModal={LocationModal} messmateProfile={messmateProfile} onSaveMessMateProfile={handleSaveMessMateProfile} messmateDishPrefs={messmateDishPrefs} onRemoveMessMateDishPref={handleMessMateRemoveDishPref} onOpenMessMate={() => openMessMate()} />
         ) : (
-          <HomePage onOpen={setSelectedRestaurant} liked={liked} toggleLike={toggleLike} setPage={navigate} filter={homeFilter} setFilter={setHomeFilter} restaurants={locationRestaurants} locationName={location.main} onH2C={openH2C} messmateProfile={messmateProfile} messmateTodayMenu={messmateTodayMenu} messmateCurrentSlot={messmateCurrentSlot} messmateSlotSummary={messmateCurrentSlotSummary} messmateActivePoolCount={messmateActivePools.length} messmateBudgetProtection={messmateBudgetProtection} onOpenMessMate={openMessMate} onOpenDineout={openDineout} onOpenBudgetBuddy={() => setBudgetBuddyOpen(true)} onSwitchToHostel={() => handleSaveMessMateProfile({ ...messmateProfile, mode: 'hostel' })} />
+          <HomePage onOpen={setSelectedRestaurant} liked={liked} toggleLike={toggleLike} setPage={navigate} filter={homeFilter} setFilter={setHomeFilter} restaurants={locationRestaurants} locationName={location.main} onH2C={openH2C} messmateProfile={messmateProfile} messmateTodayMenu={messmateTodayMenu} messmateCurrentSlot={messmateCurrentSlot} messmateSlotSummary={messmateCurrentSlotSummary} messmateActivePoolCount={messmateActivePools.length} messmateBudgetProtection={messmateBudgetProtection} onOpenMessMate={openMessMate} onOpenDineout={openDineout} onOpenBudgetBuddy={() => setBudgetBuddyOpen(true)} onChooseLocation={() => setLocationOpen(true)} onSwitchToHostel={() => handleSaveMessMateProfile({ ...messmateProfile, mode: 'hostel' })} />
         )}
       </main>
 
@@ -1633,7 +1633,7 @@ function App() {
   )
 }
 
-function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, restaurants, locationName, onH2C, messmateSlotSummary, messmateBudgetProtection, onOpenMessMate, onOpenDineout, onOpenBudgetBuddy }) {
+function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, restaurants, locationName, onH2C, messmateSlotSummary, messmateBudgetProtection, onOpenMessMate, onOpenDineout, onOpenBudgetBuddy, onChooseLocation }) {
   const [category, setCategory] = useState('All')
   const [recommendation, setRecommendation] = useState('Recommended')
   const [selectedOfferCode, setSelectedOfferCode] = useState('')
@@ -1817,25 +1817,40 @@ function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, resta
       </section>
 
       <section className="content-section">
-        <div className="section-heading"><h2>{restaurants.length}+ restaurants and 100+ dishes {nearLabel}</h2></div>
-        <div className="filter-row">
-          <button className={filter === 'All' ? 'selected' : ''} onClick={() => selectFilter('All')}>All <SlidersHorizontal size={15} /></button>
-          <button className={filter === 'Fast Delivery' ? 'selected' : ''} onClick={() => selectFilter('Fast Delivery')}>Fast Delivery</button>
-          <button className={filter === 'Ratings 4.0+' ? 'selected' : ''} onClick={() => selectFilter('Ratings 4.0+')}>Ratings 4.0+</button>
-          <button className={filter === 'Pure Veg' ? 'selected' : ''} onClick={() => selectFilter('Pure Veg')}>Pure Veg</button>
-          <button className={filter === 'Offers' ? 'selected' : ''} onClick={() => { setSelectedOfferCode(''); setFilter('Offers') }}>
-            {filter === 'Offers' && selectedOfferCode ? `Offers · ${selectedOfferCode}` : 'Offers'}
-          </button>
-        </div>
-        <div className="recommendation-row">
-          <span>Recommendations</span>
-          {['Recommended', 'Top Rated', 'Fastest', 'Price: Low to High'].map(option => (
-            <button key={option} className={recommendation === option ? 'selected' : ''} onClick={() => setRecommendation(option)}>{option}</button>
-          ))}
-        </div>
-        <div className="restaurant-grid">
-          {recommendedRestaurants.map(r => <RestaurantCard key={r.id} r={r} onOpen={onOpen} liked={liked} toggleLike={toggleLike} />)}
-        </div>
+        {hasRealLocation ? (
+          <>
+            <div className="section-heading"><h2>{restaurants.length}+ restaurants and 100+ dishes {nearLabel}</h2></div>
+            <div className="filter-row">
+              <button className={filter === 'All' ? 'selected' : ''} onClick={() => selectFilter('All')}>All <SlidersHorizontal size={15} /></button>
+              <button className={filter === 'Fast Delivery' ? 'selected' : ''} onClick={() => selectFilter('Fast Delivery')}>Fast Delivery</button>
+              <button className={filter === 'Ratings 4.0+' ? 'selected' : ''} onClick={() => selectFilter('Ratings 4.0+')}>Ratings 4.0+</button>
+              <button className={filter === 'Pure Veg' ? 'selected' : ''} onClick={() => selectFilter('Pure Veg')}>Pure Veg</button>
+              <button className={filter === 'Offers' ? 'selected' : ''} onClick={() => { setSelectedOfferCode(''); setFilter('Offers') }}>
+                {filter === 'Offers' && selectedOfferCode ? `Offers · ${selectedOfferCode}` : 'Offers'}
+              </button>
+            </div>
+            <div className="recommendation-row">
+              <span>Recommendations</span>
+              {['Recommended', 'Top Rated', 'Fastest', 'Price: Low to High'].map(option => (
+                <button key={option} className={recommendation === option ? 'selected' : ''} onClick={() => setRecommendation(option)}>{option}</button>
+              ))}
+            </div>
+            <div className="restaurant-grid">
+              {recommendedRestaurants.map(r => <RestaurantCard key={r.id} r={r} onOpen={onOpen} liked={liked} toggleLike={toggleLike} />)}
+            </div>
+          </>
+        ) : (
+          <div className="location-gate-card">
+            <span className="location-gate-icon"><MapPin size={24} /></span>
+            <div>
+              <h3>Choose your location to explore restaurants</h3>
+              <p>Select your college, area, or pin on the map to see {restaurants.length}+ restaurants and 100+ dishes near you.</p>
+            </div>
+            <button type="button" className="location-gate-btn" onClick={onChooseLocation}>
+              <MapPin size={16} /> Choose Location
+            </button>
+          </div>
+        )}
       </section>
     </>
   )
