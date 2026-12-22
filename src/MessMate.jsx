@@ -216,6 +216,7 @@ export function MessMatePage({
   const [similarCategory, setSimilarCategory] = useState('')
   const [rateModalOpen, setRateModalOpen] = useState(initialAction === 'rate')
   const [hygieneModalOpen, setHygieneModalOpen] = useState(false)
+  const [showAllReviews, setShowAllReviews] = useState(false)
   const [poolModal, setPoolModal] = useState(null) // { mode: 'create'|'join', pool?, initialDish? }
   const [notifDrawerOpen, setNotifDrawerOpen] = useState(false)
   const [snoozedKey, setSnoozedKey] = useState('')
@@ -830,7 +831,7 @@ export function MessMatePage({
           { id: 'today', label: 'Today & Reviews', icon: FoodTrayIcon },
           { id: 'alternatives', label: `Alternatives (${recommendations.length})`, icon: BadgePercent },
           { id: 'pools', label: `Pools (${activePoolsForMess.length})`, icon: Users },
-          { id: 'analytics', label: 'Analytics', icon: TrendingUp },
+          { id: 'analytics', label: 'Weekly Insights', icon: TrendingUp },
           { id: 'profile', label: 'Profile', icon: ShieldCheck },
           { id: 'management', label: 'Management', icon: Lock },
         ].map(t => {
@@ -1127,7 +1128,7 @@ export function MessMatePage({
                     <small>PREVIOUS 7 DAYS</small>
                     <h4>Historical Ratings (Separate from Today)</h4>
                   </div>
-                  <button type="button" className="mm-link-btn" onClick={() => setActiveTab('analytics')}>Full Analytics ›</button>
+                  <button type="button" className="mm-link-btn" onClick={() => setActiveTab('analytics')}>Weekly Insights ›</button>
                 </div>
                 <div className="mm-7day-strip">
                   {analytics.days.map(day => (
@@ -1151,12 +1152,23 @@ export function MessMatePage({
             <section className="mm-card" ref={reviewsSectionRef}>
               <div className="mm-card-head">
                 <div>
-                  <small>ANONYMOUS VERIFIED REVIEWS · {slotSummary.totalReviews} SHOWN</small>
-                  <h4>{slotObj.label} Student Feedback</h4>
+                  <small>ANONYMOUS VERIFIED REVIEWS · {showAllReviews ? slotSummary.publicReviews.length : Math.min(3, slotSummary.publicReviews.length)} OF {slotSummary.publicReviews.length} SHOWN</small>
+                  <h4>{slotObj.label} Student Reviews</h4>
                 </div>
-                {slotSummary.flaggedCount > 0 && (
-                  <span className="mm-badge orange">{slotSummary.flaggedCount} suspicious/flagged held out</span>
-                )}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  {slotSummary.flaggedCount > 0 && (
+                    <span className="mm-badge orange">{slotSummary.flaggedCount} flagged held out</span>
+                  )}
+                  {slotSummary.publicReviews.length > 3 && (
+                    <button
+                      type="button"
+                      className="mm-btn soft sm"
+                      onClick={() => setShowAllReviews(prev => !prev)}
+                    >
+                      {showAllReviews ? 'Show Latest 3' : `View All Reviews (${slotSummary.publicReviews.length})`}
+                    </button>
+                  )}
+                </div>
               </div>
 
               {slotSummary.publicReviews.length === 0 ? (
@@ -1166,8 +1178,9 @@ export function MessMatePage({
                   <p>Be the first verified student in {activeProfile.hostelName} to rate this meal.</p>
                 </div>
               ) : (
-                <div className="mm-review-grid">
-                  {slotSummary.publicReviews.slice(0, 12).map(rev => (
+                <>
+                  <div className="mm-review-grid">
+                    {(showAllReviews ? slotSummary.publicReviews : slotSummary.publicReviews.slice(0, 3)).map(rev => (
                     <article className="mm-review-card" key={rev.id}>
                       <div className="mm-review-top">
                         <div>
@@ -1195,7 +1208,19 @@ export function MessMatePage({
                       </div>
                     </article>
                   ))}
-                </div>
+                  </div>
+                  {slotSummary.publicReviews.length > 3 && (
+                    <div style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}>
+                      <button
+                        type="button"
+                        className="mm-btn ghost sm"
+                        onClick={() => setShowAllReviews(prev => !prev)}
+                      >
+                        {showAllReviews ? 'Show Latest 3 Reviews' : `View All Reviews (${slotSummary.publicReviews.length})`}
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
             </section>
           </div>
