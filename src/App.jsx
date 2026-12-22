@@ -1736,6 +1736,18 @@ function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, resta
           </article>
 
           <article className="service-card tone-budget">
+            <div className="service-card-visual service-bb-video-wrap">
+              <video
+                className="service-bb-video"
+                src="/bb.mp4"
+                autoPlay
+                loop
+                muted
+                playsInline
+                preload="auto"
+                aria-label="BudgetBuddy smart spending animation"
+              />
+            </div>
             <div className="service-card-body">
               <div className="service-card-top">
                 <span className="service-icon logo">
