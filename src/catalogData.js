@@ -312,3 +312,138 @@ export const BUDDY_OFFERS = [
 
 export const planDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 export const snackCategories = ['Desserts', 'Cake', 'Coffee', 'Shakes']
+
+export const CAMPUS_DINEOUT_SPOTS = [
+  {
+    id: 'dine-punjabi',
+    name: 'The Punjabi Kitchen · Campus Square',
+    cuisine: 'North Indian, Kebabs, Mocktails',
+    occasion: 'Post-Exam Treat',
+    area: '0.6 km from Hostel Gate',
+    rating: '4.5',
+    avgBillForTwo: 560,
+    discountPercent: 25,
+    studentExtraOff: 100,
+    studentMinBill: 600,
+    veg: false,
+    perk: 'Free starter platter for 4+ students',
+    timeSlots: ['7:00 PM', '8:00 PM', '9:00 PM'],
+    image: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=700&q=80',
+  },
+  {
+    id: 'dine-pizza',
+    name: 'La Pino’z Pizza · Student Loft',
+    cuisine: 'Wood-Fired Pizzas, Garlic Bread, Shakes',
+    occasion: 'Birthday Squad',
+    area: '0.9 km from Main Campus',
+    rating: '4.4',
+    avgBillForTwo: 500,
+    discountPercent: 30,
+    studentExtraOff: 100,
+    studentMinBill: 650,
+    veg: true,
+    perk: 'Complimentary dessert jar on Birthday bookings',
+    timeSlots: ['6:30 PM', '7:45 PM', '9:15 PM'],
+    image: 'https://images.unsplash.com/photo-1574071318508-1cdbab80d002?auto=format&fit=crop&w=700&q=80',
+  },
+  {
+    id: 'dine-dosa',
+    name: 'A2B Veg Feast Hall',
+    cuisine: 'South Indian Thali, Filter Coffee, Sweets',
+    occasion: 'Club Meetup',
+    area: '0.4 km from Tech Block',
+    rating: '4.6',
+    avgBillForTwo: 380,
+    discountPercent: 20,
+    studentExtraOff: 60,
+    studentMinBill: 450,
+    veg: true,
+    perk: 'Unlimited filter coffee refill for club tables',
+    timeSlots: ['1:00 PM', '5:30 PM', '7:30 PM'],
+    image: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=700&q=80',
+  },
+  {
+    id: 'dine-wok',
+    name: 'The Asian Kitchen & Momos',
+    cuisine: 'Pan-Asian Bowls, Dimsum, Boba Tea',
+    occasion: 'Hostel Night Out',
+    area: '1.1 km from Campus Lane',
+    rating: '4.3',
+    avgBillForTwo: 540,
+    discountPercent: 25,
+    studentExtraOff: 100,
+    studentMinBill: 600,
+    veg: false,
+    perk: 'Flat 25% pre-book + split UPI links per guest',
+    timeSlots: ['7:30 PM', '8:30 PM', '9:45 PM'],
+    image: 'https://images.unsplash.com/photo-1585032226651-759b368d7246?auto=format&fit=crop&w=700&q=80',
+  },
+  {
+    id: 'dine-cafe',
+    name: 'Third Wave Study Bistro',
+    cuisine: 'Cold Brew, Croissants, Bowls',
+    occasion: 'Club Meetup',
+    area: '0.3 km from Library Gate',
+    rating: '4.7',
+    avgBillForTwo: 420,
+    discountPercent: 20,
+    studentExtraOff: 75,
+    studentMinBill: 500,
+    veg: true,
+    perk: 'Quiet group table + power sockets for hack sprints',
+    timeSlots: ['4:00 PM', '6:00 PM', '8:00 PM'],
+    image: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=700&q=80',
+  },
+  {
+    id: 'dine-biryani',
+    name: 'Behrouz Royal Table',
+    cuisine: 'Dum Biryani, Kebabs, Shahi Tukda',
+    occasion: 'Post-Exam Treat',
+    area: '1.4 km from Ring Road',
+    rating: '4.5',
+    avgBillForTwo: 620,
+    discountPercent: 35,
+    studentExtraOff: 120,
+    studentMinBill: 750,
+    veg: false,
+    perk: 'Family handi feast + 35% off on pre-booked slots',
+    timeSlots: ['7:15 PM', '8:15 PM', '9:30 PM'],
+    image: 'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?auto=format&fit=crop&w=700&q=80',
+  },
+]
+
+export function calculateDineoutSplit({
+  spot,
+  partySize = 4,
+  estimatedBill,
+  dailyBudget = 0,
+  remainingBudget = 0,
+  emergencyReserve = 0,
+} = {}) {
+  const safeParty = Math.max(2, Math.min(12, Math.round(Number(partySize) || 4)))
+  const baseForTwo = Number(spot?.avgBillForTwo) || 500
+  const grossBill = Math.max(100, Math.round(Number(estimatedBill) || (baseForTwo * safeParty) / 2))
+  const discountPercent = Math.max(0, Math.min(60, Number(spot?.discountPercent) || 20))
+  const dineoutDiscount = Math.round((grossBill * discountPercent) / 100)
+  const minForStudentBonus = Number(spot?.studentMinBill) || 500
+  const studentBonus = grossBill >= minForStudentBonus ? (Number(spot?.studentExtraOff) || 0) : 0
+  const netBill = Math.max(0, grossBill - dineoutDiscount - studentBonus)
+  const totalSaved = dineoutDiscount + studentBonus
+  const perPersonShare = Math.ceil(netBill / safeParty)
+  const safeDaily = Math.max(0, Number(dailyBudget) || 0)
+  const safeRemaining = Math.max(0, Number(remainingBudget) || 0)
+  const safeReserve = Math.max(0, Number(emergencyReserve) || 0)
+  const remainingAfterShare = Math.max(0, safeRemaining - perPersonShare)
+  return {
+    partySize: safeParty,
+    grossBill,
+    dineoutDiscount,
+    studentBonus,
+    totalSaved,
+    netBill,
+    perPersonShare,
+    fitsDailyBudget: safeDaily > 0 ? perPersonShare <= safeDaily : perPersonShare <= safeRemaining,
+    dipsIntoReserve: safeRemaining > 0 && safeReserve > 0 && remainingAfterShare < safeReserve,
+    remainingAfterShare,
+  }
+}

@@ -21,7 +21,7 @@ import {
   predictUpcomingMealQuality,
   rebalanceHostelPool,
 } from '../src/messmateLogic.js'
-import { BUDDY_OFFERS, createLocalRestaurants, homeOffers, menuItems } from '../src/catalogData.js'
+import { BUDDY_OFFERS, CAMPUS_DINEOUT_SPOTS, calculateDineoutSplit, createLocalRestaurants, homeOffers, menuItems } from '../src/catalogData.js'
 import { H2C_PRICING, advanceH2CBookings, checkFeasibility } from '../src/h2cLogic.js'
 import messmateHandler from '../api/messmate.js'
 import budgetChatHandler from '../api/budget-chat.js'
@@ -493,4 +493,30 @@ test('MessMate & BudgetBuddy backend handlers validate, strip PII, and gracefull
   }, resChat)
   assert.equal(resChat.statusCode, 200)
   assert.match(resChat.payload.reply, /Annapurna Mess/)
+
+  // Campus Dineout split calculation & emergency reserve protection
+  assert.ok(CAMPUS_DINEOUT_SPOTS.length >= 6)
+  const laPinoz = CAMPUS_DINEOUT_SPOTS.find(s => s.id === 'dine-pizza')
+  const split = calculateDineoutSplit({
+    spot: laPinoz,
+    partySize: 4,
+    estimatedBill: 1000,
+    dailyBudget: 160,
+    remainingBudget: 700,
+    emergencyReserve: 550,
+  })
+  // 1000 - 30% (300) - Student ID bonus (100) = 600 / 4 = 150/person
+  assert.equal(split.netBill, 600)
+  assert.equal(split.perPersonShare, 150)
+  assert.equal(split.fitsDailyBudget, true)
+  // 700 - 150 = 550 remaining (safe, >= 550), whereas reserve 600 triggers dip warning
+  const reserveDipSplit = calculateDineoutSplit({
+    spot: laPinoz,
+    partySize: 4,
+    estimatedBill: 1000,
+    dailyBudget: 160,
+    remainingBudget: 700,
+    emergencyReserve: 600,
+  })
+  assert.equal(reserveDipSplit.dipsIntoReserve, true)
 })

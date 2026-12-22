@@ -11,16 +11,51 @@ interface ApiRequest {
   headers?: Record<string, string>;
 }
 
+interface McpTraceStep {
+  tool: string;
+  server: string;
+  status: string;
+  durationMs: number;
+  argsSummary: string;
+  resultSummary: string;
+}
+
+interface StagedActionPreview {
+  type: string;
+  itemName?: string;
+  restaurantName?: string;
+  payable?: number;
+  couponCode?: string;
+  count?: number;
+  perPersonShare?: number;
+}
+
 interface MockResponsePayload {
   ok?: boolean;
   reply?: string;
   provider?: string;
   fallback?: boolean;
+  mcpTrace?: McpTraceStep[];
+  stagedAction?: StagedActionPreview | null;
+  protocol?: string;
+  tools?: Array<{ name: string }>;
+  jsonrpc?: string;
+  result?: {
+    protocolVersion?: string;
+    tools?: Array<{ name: string }>;
+    structuredContent?: {
+      ok?: boolean;
+      count?: number;
+      picks?: Array<{ name: string; price: number }>;
+      spots?: Array<{ id: string; perPersonShare: number }>;
+      staged?: StagedActionPreview | null;
+    };
+  };
   summary?: string;
   commonComplaints?: string[];
   positiveFeedback?: string[];
   insight?: string;
-  error?: string;
+  error?: string | { code?: number; message?: string };
   geminiConfigured?: boolean;
   groqConfigured?: boolean;
 }
@@ -408,4 +443,74 @@ test('MessMate recommend-insight skips external LLM calls when verified reviews 
   strictEqual(resBlocked.payload?.provider, 'local');
   strictEqual(resBlocked.payload?.fallback, true);
   match(resBlocked.payload?.insight ?? '', /6\/10 reviews/);
+});
+
+test('Swiggy MCP server exposes tools and executes grounded menu, coupon, cart stage, and Dineout split calls', async () => {
+  const mcpHandler = await loadApiHandler('swiggy-mcp.js');
+  const budgetChatHandler = await loadApiHandler('budget-chat.js');
+
+  const resGet = createMockResponse();
+  await mcpHandler({ method: 'GET' }, resGet);
+  strictEqual(resGet.statusCode, 200);
+  strictEqual(resGet.payload?.protocol, 'mcp-jsonrpc-2.0');
+  ok((resGet.payload?.tools ?? []).length >= 5);
+
+  const resList = createMockResponse();
+  await mcpHandler({ method: 'POST', body: { jsonrpc: '2.0', id: 2, method: 'tools/list' } }, resList);
+  strictEqual(resList.statusCode, 200);
+  ok((resList.payload?.result?.tools ?? []).some((t: { name: string }) => t.name === 'swiggy_dineout_search'));
+
+  const resCall = createMockResponse();
+  await mcpHandler(
+    {
+      method: 'POST',
+      body: {
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'tools/call',
+        params: { name: 'swiggy_dineout_search', arguments: { partySize: 4, maxPerPerson: 180 } },
+        context: { budget: { remaining: 800, safePerDay: 180 } },
+      },
+    },
+    resCall,
+  );
+  strictEqual(resCall.statusCode, 200);
+  ok((resCall.payload?.result?.structuredContent?.spots ?? []).length > 0);
+
+  const resUnknown = createMockResponse();
+  await mcpHandler(
+    {
+      method: 'POST',
+      body: { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'unknown_tool', arguments: {} } },
+    },
+    resUnknown,
+  );
+  strictEqual(resUnknown.statusCode, 404);
+
+  // Verify BudgetBuddy returns mcpTrace + stagedAction for meal and dineout queries
+  const resChatTrace = createMockResponse();
+  await withMockedEnvAndFetch(
+    { GEMINI_API_KEY: undefined, GROQ_API_KEY: undefined },
+    async (): Promise<Response> => new Response('{}', { status: 200 }),
+    async (): Promise<void> => {
+      await budgetChatHandler(
+        {
+          method: 'POST',
+          body: {
+            messages: [{ role: 'user', content: 'Suggest an affordable veg meal under budget' }],
+            context: {
+              budget: { remaining: 1000, safePerDay: 150 },
+              menu: [{ name: 'Masala Dosa', category: 'South Indian', price: 110, veg: true }],
+              restaurants: [{ name: 'Dosa Adda', category: 'South Indian', offer: 'Free delivery' }],
+            },
+          },
+        },
+        resChatTrace,
+      );
+    },
+  );
+  strictEqual(resChatTrace.statusCode, 200);
+  ok((resChatTrace.payload?.mcpTrace ?? []).length >= 2);
+  strictEqual(resChatTrace.payload?.stagedAction?.type, 'add_to_cart');
+  strictEqual(resChatTrace.payload?.stagedAction?.itemName, 'Masala Dosa');
 });

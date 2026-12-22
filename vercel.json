@@ -20,6 +20,14 @@
     {
       "source": "/messmate/(.*)",
       "destination": "/index.html"
+    },
+    {
+      "source": "/dineout",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/dineout/(.*)",
+      "destination": "/index.html"
     }
   ]
 }

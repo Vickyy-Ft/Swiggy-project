@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   BadgePercent, ChevronDown, CircleUserRound, Heart, Home,
   MapPin, Search, ShoppingBag, ShieldCheck, Star, User, Utensils,
-  X, Plus, Minus, ArrowLeft, SlidersHorizontal, Clock3, Navigation
+  UtensilsCrossed, X, Plus, Minus, ArrowLeft, SlidersHorizontal, Clock3, Navigation
 } from 'lucide-react'
 import BuddyMarkdown from './BuddyMarkdown.jsx'
+import { DineoutHomeBanner, DineoutPage } from './Dineout.jsx'
 import { H2CBanner, H2CPage, H2CParentPage, H2CProfilePanel, LunchboxIcon } from './H2C.jsx'
 import {
   H2C_STORAGE_KEYS, advanceH2CBookings, applyH2CBudgetEntry, applyParentActionToBooking,
@@ -12,6 +13,7 @@ import {
 } from './h2cLogic.js'
 import {
   BUDDY_OFFERS,
+  CAMPUS_DINEOUT_SPOTS,
   DELIVERY_FEE,
   categories,
   createLocalRestaurants,
@@ -159,6 +161,7 @@ function readAppRoute() {
         action: params.get('action') || '',
       }
     }
+    if (path === '/dineout') return { name: 'dineout', search }
     return { name: 'home', search: '' }
   } catch {
     return { name: 'home', search: '' }
@@ -498,10 +501,15 @@ function App() {
     const saved = loadStorageJson(MESSMATE_STORAGE_KEYS.notifications, [])
     return Array.isArray(saved) ? saved : []
   })
+  const [dineoutBookings, setDineoutBookings] = useState(() => {
+    const saved = loadStorageJson('swiggy-dineout-bookings', [])
+    return Array.isArray(saved) ? saved : []
+  })
 
   useEffect(() => { saveStorageJson('swiggy-cart', cart) }, [cart])
   useEffect(() => { saveStorageJson('swiggy-liked', liked) }, [liked])
   useEffect(() => { saveStorageJson('swiggy-location', location) }, [location])
+  useEffect(() => { saveStorageJson('swiggy-dineout-bookings', dineoutBookings) }, [dineoutBookings])
 
   useEffect(() => {
     if (savedAddress) {
@@ -542,6 +550,7 @@ function App() {
       h2c: 'H2C · Home 2 Campus — Swiggy',
       'h2c-parent': 'Parent Confirmation · H2C — Swiggy',
       messmate: 'MessMate AI · Hostel Food & Budget — Swiggy',
+      dineout: 'Campus Dineout & Squad Split — Swiggy',
     }
     document.title = titles[route.name] || 'Swiggy — Good food is just a few clicks away'
   }, [route.name])
@@ -852,6 +861,38 @@ function App() {
     const query = params.toString()
     setBudgetBuddyOpen(false)
     goRoute(`/messmate${query ? `?${query}` : ''}`)
+  }
+
+  const openDineout = () => {
+    setBudgetBuddyOpen(false)
+    goRoute('/dineout')
+  }
+
+  const handleDineoutCreateBooking = (record) => {
+    if (!record) return
+    setDineoutBookings(prev => [record, ...prev])
+    applyBudgetEntry({
+      ref: `dineout:${record.id}:share`,
+      bookingId: record.id,
+      type: 'charge',
+      amount: record.perPersonShare,
+      restaurant: `Dineout · ${record.spotName} (${record.partySize} friends)`,
+      at: record.createdAt,
+    })
+  }
+
+  const handleDineoutCancelBooking = (bookingId) => {
+    const target = dineoutBookings.find(b => b.id === bookingId)
+    if (!target || target.status === 'cancelled') return
+    setDineoutBookings(prev => prev.map(b => (b.id === bookingId ? { ...b, status: 'cancelled' } : b)))
+    applyBudgetEntry({
+      ref: `dineout:${bookingId}:refund`,
+      bookingId,
+      type: 'refund',
+      amount: target.perPersonShare,
+      restaurant: `Dineout Refund · ${target.spotName}`,
+      at: new Date().toISOString(),
+    })
   }
 
   const exitH2C = () => {
@@ -1285,6 +1326,7 @@ function App() {
             <button onClick={() => navigate('home')} className={route.name === 'home' && page === 'home' && !selectedRestaurant ? 'active' : ''}><Home size={18} />Home</button>
             <button onClick={() => openH2C()} className={`nav-h2c ${route.name === 'h2c' ? 'active' : ''}`} aria-label="Home 2 Campus lunchbox delivery"><LunchboxIcon size={19} className="nav-h2c-icon" /><span>H2C</span></button>
             <button onClick={() => openMessMate()} className={`nav-messmate ${route.name === 'messmate' ? 'active' : ''}`} aria-label="MessMate AI hostel food ratings and budget"><FoodTrayIcon size={19} className="nav-messmate-icon" /><span>MessMate</span></button>
+            <button onClick={() => openDineout()} className={route.name === 'dineout' ? 'active' : ''} aria-label="Swiggy Campus Dineout and Squad Split"><UtensilsCrossed size={18} /><span>Dineout</span></button>
             <button onClick={() => navigate('search')} className={page === 'search' ? 'active' : ''}><Search size={18} />Search</button>
             <button onClick={() => navigate('offers')} className={page === 'offers' ? 'active' : ''}><BadgePercent size={18} />Offers</button>
             <button onClick={() => navigate('account')} className={page === 'account' ? 'active' : ''}><CircleUserRound size={18} />{demoUser ? demoUser : 'Sign In'}</button>
@@ -1361,6 +1403,16 @@ function App() {
             onAddToCart={addToCart}
             onExit={exitH2C}
           />
+        ) : route.name === 'dineout' ? (
+          <DineoutPage
+            spots={CAMPUS_DINEOUT_SPOTS}
+            budgetMetrics={getBudgetMetrics(budget)}
+            emergencyReserve={messmateProfile.emergencyReserve}
+            bookings={dineoutBookings}
+            onCreateBooking={handleDineoutCreateBooking}
+            onCancelBooking={handleDineoutCancelBooking}
+            onExit={exitH2C}
+          />
         ) : selectedRestaurant ? (
           <RestaurantDetail restaurant={selectedRestaurant} onBack={() => setSelectedRestaurant(null)} cart={cart} addToCart={addToCart} changeQty={changeQty} />
         ) : page === 'search' ? (
@@ -1370,19 +1422,19 @@ function App() {
         ) : page === 'account' ? (
           <AccountPage onLogin={() => setLoginOpen(true)} demoUser={demoUser} onLogout={() => { window.localStorage.removeItem('swiggy-demo-user'); setDemoUser('') }} liked={liked} restaurants={locationRestaurants} section={accountSection} setSection={setAccountSection} trackedOrderId={trackedOrderId} onTrackOrderId={setTrackedOrderId} onOpen={setSelectedRestaurant} orders={orders} address={savedAddress} onEditAddress={() => setAddressEditOpen(true)} budget={budget} setBudget={handleBudgetChange} menuItems={menuItems} h2cProfile={h2cProfile} h2cBookings={h2cBookings} onH2CNew={() => openH2C()} onH2CTrack={bookingId => openH2C({ booking: bookingId })} onH2CBookAgain={booking => openH2C({ rebook: booking?.id || '' })} onH2CSaveProfile={saveH2CProfile} LocationModal={LocationModal} messmateProfile={messmateProfile} onSaveMessMateProfile={handleSaveMessMateProfile} messmateDishPrefs={messmateDishPrefs} onRemoveMessMateDishPref={handleMessMateRemoveDishPref} onOpenMessMate={() => openMessMate()} />
         ) : (
-          <HomePage onOpen={setSelectedRestaurant} liked={liked} toggleLike={toggleLike} setPage={navigate} filter={homeFilter} setFilter={setHomeFilter} restaurants={locationRestaurants} locationName={location.main} onH2C={openH2C} messmateProfile={messmateProfile} messmateTodayMenu={messmateTodayMenu} messmateCurrentSlot={messmateCurrentSlot} messmateSlotSummary={messmateCurrentSlotSummary} messmateActivePoolCount={messmateActivePools.length} messmateBudgetProtection={messmateBudgetProtection} onOpenMessMate={openMessMate} onSwitchToHostel={() => handleSaveMessMateProfile({ ...messmateProfile, mode: 'hostel' })} />
+          <HomePage onOpen={setSelectedRestaurant} liked={liked} toggleLike={toggleLike} setPage={navigate} filter={homeFilter} setFilter={setHomeFilter} restaurants={locationRestaurants} locationName={location.main} onH2C={openH2C} messmateProfile={messmateProfile} messmateTodayMenu={messmateTodayMenu} messmateCurrentSlot={messmateCurrentSlot} messmateSlotSummary={messmateCurrentSlotSummary} messmateActivePoolCount={messmateActivePools.length} messmateBudgetProtection={messmateBudgetProtection} onOpenMessMate={openMessMate} onOpenDineout={openDineout} onSwitchToHostel={() => handleSaveMessMateProfile({ ...messmateProfile, mode: 'hostel' })} />
         )}
       </main>
 
       {route.name !== 'h2c-parent' && (
       <nav className="mobile-nav">
-        <button className={page === 'home' && route.name === 'home' ? 'active' : ''} onClick={() => navigate('home')}><Home size={21} /><span>Home</span></button>
-        <button className={route.name === 'h2c' ? 'active' : ''} onClick={() => openH2C()}><LunchboxIcon size={21} /><span>H2C</span></button>
-        <button className={route.name === 'messmate' ? 'active' : ''} onClick={() => openMessMate()}><FoodTrayIcon size={21} /><span>MessMate</span></button>
-        <button className={page === 'search' ? 'active' : ''} onClick={() => navigate('search')}><Search size={21} /><span>Search</span></button>
-        <button className={page === 'offers' ? 'active' : ''} onClick={() => navigate('offers')}><BadgePercent size={21} /><span>Offers</span></button>
-        <button onClick={() => setCartOpen(true)}><ShoppingBag size={21} /><span>Cart</span>{cartCount > 0 && <b>{cartCount}</b>}</button>
-        <button className={page === 'account' ? 'active' : ''} onClick={() => navigate('account')}><User size={21} /><span>Account</span></button>
+        <button className={page === 'home' && route.name === 'home' ? 'active' : ''} onClick={() => navigate('home')}><Home size={20} /><span>Home</span></button>
+        <button className={route.name === 'h2c' ? 'active' : ''} onClick={() => openH2C()}><LunchboxIcon size={20} /><span>H2C</span></button>
+        <button className={route.name === 'messmate' ? 'active' : ''} onClick={() => openMessMate()}><FoodTrayIcon size={20} /><span>MessMate</span></button>
+        <button className={route.name === 'dineout' ? 'active' : ''} onClick={() => openDineout()}><UtensilsCrossed size={20} /><span>Dineout</span></button>
+        <button className={page === 'search' ? 'active' : ''} onClick={() => navigate('search')}><Search size={20} /><span>Search</span></button>
+        <button onClick={() => setCartOpen(true)}><ShoppingBag size={20} /><span>Cart</span>{cartCount > 0 && <b>{cartCount}</b>}</button>
+        <button className={page === 'account' ? 'active' : ''} onClick={() => navigate('account')}><User size={20} /><span>Account</span></button>
       </nav>
       )}
 
@@ -1480,13 +1532,17 @@ function App() {
         restaurants={locationRestaurants}
         h2cSummary={h2cAssistantSummary}
         messmateSummary={messmateAssistantSummary}
+        dineoutSpots={CAMPUS_DINEOUT_SPOTS}
         onOpenH2C={() => openH2C()}
+        onOpenDineout={openDineout}
+        onAddToCart={addToCart}
+        onOpenCart={() => setCartOpen(true)}
       />
     </div>
   )
 }
 
-function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, restaurants, locationName, onH2C, messmateProfile, messmateTodayMenu, messmateCurrentSlot, messmateSlotSummary, messmateActivePoolCount, messmateBudgetProtection, onOpenMessMate, onSwitchToHostel }) {
+function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, restaurants, locationName, onH2C, messmateProfile, messmateTodayMenu, messmateCurrentSlot, messmateSlotSummary, messmateActivePoolCount, messmateBudgetProtection, onOpenMessMate, onOpenDineout, onSwitchToHostel }) {
   const [category, setCategory] = useState('All')
   const [recommendation, setRecommendation] = useState('Recommended')
   const [selectedOfferCode, setSelectedOfferCode] = useState('')
@@ -1558,6 +1614,12 @@ function HomePage({ onOpen, liked, toggleLike, setPage, filter, setFilter, resta
         onRateMeal={() => onOpenMessMate({ tab: 'today', action: 'rate' })}
         onFindAlternatives={() => onOpenMessMate({ tab: 'alternatives' })}
         onSwitchToHostel={onSwitchToHostel}
+      />
+
+      <DineoutHomeBanner
+        onOpenDineout={onOpenDineout}
+        spotsCount={CAMPUS_DINEOUT_SPOTS.length}
+        safePerDay={messmateBudgetProtection?.dailyAvailable || 0}
       />
 
       <section className="content-section categories-section">
@@ -2464,7 +2526,8 @@ function saveJsonStorage(key, value) {
   }
 }
 
-function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, orders, menuItems, restaurants, h2cSummary, messmateSummary, onOpenH2C }) {
+function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, orders, menuItems, restaurants, h2cSummary, messmateSummary, dineoutSpots = [], onOpenH2C, onOpenDineout, onAddToCart, onOpenCart }) {
+  const [stagedFeedback, setStagedFeedback] = useState('')
   const [message, setMessage] = useState('')
   const [logoSpinning, setLogoSpinning] = useState(false)
   const [reply, setReply] = useState('Tell me your budget and I’ll help you find the best meal.')
@@ -2719,6 +2782,7 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
         })),
         h2c: h2cSummary || null,
         messmate: messmateSummary || null,
+        dineoutSpots,
         preferences: {
           vegetarianOnly: false,
           hostelOrSharedOrder: input.toLowerCase().includes('pool') || input.toLowerCase().includes('hostel') || input.toLowerCase().includes('share'),
@@ -2737,7 +2801,15 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
       const aiReply = data.reply?.trim()
       if (!aiReply) throw new Error('BudgetBuddy returned no response')
       setReply(aiReply)
-      setConversation([...nextConversation, { role: 'assistant', content: aiReply }])
+      setConversation([
+        ...nextConversation,
+        {
+          role: 'assistant',
+          content: aiReply,
+          mcpTrace: Array.isArray(data.mcpTrace) ? data.mcpTrace : [],
+          stagedAction: data.stagedAction || null,
+        },
+      ])
     } catch {
       setChatError('BudgetBuddy is temporarily unavailable. Showing a budget-safe fallback.')
       setReply(answer)
@@ -2746,6 +2818,20 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
       setLoading(false)
       setMessage('')
     }
+  }
+
+  const stageFromMcp = (staged) => {
+    if (!staged || !onAddToCart) return
+    const matchedDish = menuItems.find(m => m.name.toLowerCase() === String(staged.itemName || '').toLowerCase())
+    if (!matchedDish) return
+    onAddToCart(matchedDish, staged.restaurantName, {
+      freeDelivery: Boolean(staged.freeDelivery),
+      autoCoupon: staged.couponCode || '',
+    })
+    recordActivity('chat', 'Staged via Swiggy MCP', `${matchedDish.name} · ₹${staged.payable}`)
+    setStagedFeedback(`Staged ${matchedDish.name} in Cart`)
+    window.setTimeout(() => setStagedFeedback(''), 3500)
+    if (onOpenCart) onOpenCart()
   }
 
   return (
@@ -2782,13 +2868,40 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
                   <div className="buddy-conversation">
                     {conversation.slice(-8).map((item, index) => (
                       <div key={`${item.role}-${index}`} className={`buddy-turn ${item.role}`}>
-                        {item.role === 'assistant' ? <BuddyMarkdown text={item.content} /> : item.content}
+                        {item.role === 'assistant' ? (
+                          <>
+                            <BuddyMarkdown text={item.content} />
+                            {Array.isArray(item.mcpTrace) && item.mcpTrace.length > 0 && (
+                              <details className="buddy-mcp-trace">
+                                <summary>Swiggy MCP · {item.mcpTrace.length} tool{item.mcpTrace.length > 1 ? 's' : ''} ran</summary>
+                                <div className="buddy-mcp-list">
+                                  {item.mcpTrace.map((step, sIdx) => (
+                                    <div key={`${step.tool}-${sIdx}`} className="buddy-mcp-row">
+                                      <span><code>{step.tool}</code> <small>{step.durationMs}ms</small></span>
+                                      <small>{step.resultSummary}</small>
+                                    </div>
+                                  ))}
+                                </div>
+                              </details>
+                            )}
+                            {item.stagedAction?.type === 'add_to_cart' && (
+                              <button type="button" className="buddy-stage-btn" onClick={() => stageFromMcp(item.stagedAction)}>
+                                Stage in Cart · ₹{item.stagedAction.payable}{item.stagedAction.couponCode ? ` (${item.stagedAction.couponCode})` : ''}
+                              </button>
+                            )}
+                            {item.stagedAction?.type === 'open_dineout' && onOpenDineout && (
+                              <button type="button" className="buddy-stage-btn" onClick={() => onOpenDineout()}>
+                                Open Campus Dineout · ~₹{item.stagedAction.perPersonShare}/person
+                              </button>
+                            )}
+                          </>
+                        ) : item.content}
                       </div>
                     ))}
                     {loading && (
                       <div className="buddy-turn assistant buddy-turn-loading">
                         <span className="buddy-typing"><i></i><i></i><i></i></span>
-                        <b>BudgetBuddy is checking live prices…</b>
+                        <b>Running Swiggy MCP tools…</b>
                       </div>
                     )}
                   </div>
@@ -2797,10 +2910,12 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
                 ) : (
                   <div className="buddy-message"><BuddyMarkdown text={reply} /></div>
                 )}
+                {stagedFeedback && <div className="buddy-chat-error" style={{ color: '#3e8e32' }}>{stagedFeedback}</div>}
                 {chatError && <div className="buddy-chat-error">{chatError}</div>}
                 <div className="buddy-prompts">
                   <button onClick={() => sendMessage('Compare H2C lunchbox charges with restaurant meals and suggest the cheapest option')}>Compare H2C</button>
                   <button onClick={() => sendMessage('What affordable meals should I order?')}>Affordable meals</button>
+                  <button onClick={() => sendMessage('Find a campus Dineout spot for 4 friends within budget')}>Squad Dineout</button>
                   <button onClick={() => sendMessage('Suggest a smart pooled lunchbox delivery to save money')}>Pool &amp; save</button>
                   <button onClick={() => sendMessage('Check my cart')}>My cart</button>
                   <button onClick={() => sendMessage('What coupons can I use?')}>Coupons</button>

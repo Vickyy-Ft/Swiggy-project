@@ -1,3 +1,5 @@
+import { runBudgetBuddyMcpPipeline } from './swiggy-mcp.js'
+
 const GEMINI_MODELS = ['gemini-flash-latest']
 const GROQ_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b']
 const GEMINI_TIMEOUT_MS = 8000
@@ -56,23 +58,27 @@ function serializeContext(context) {
   return compact
 }
 
-function buildSystemPrompt(context) {
-  return `You are BudgetBuddy, a smart saving assistant for college students.
+function buildSystemPrompt(context, mcpTrace = []) {
+  return `You are BudgetBuddy, a smart saving assistant for college students connected to Swiggy Campus MCP tools.
 STRICT LIVE-DATA RULES:
-- The LIVE CONTEXT JSON below is the only source of truth for this request. It changes on every request.
-- Never invent or reuse outside or generic restaurant names, dish names, menu prices, offers, coupon codes, minimum amounts, delivery fees, budget figures, orders or addresses.
-- Every name and number you mention must come from LIVE CONTEXT. If the data needed to answer is missing, say it is not available instead of guessing.
-- Quote menu prices, delivery fees, coupon rules and budget numbers exactly as given; never round, average or estimate them.
+- The LIVE CONTEXT JSON and SWIGGY MCP TOOL OUTPUTS below are the only source of truth for this request. They change on every request.
+- Never invent or reuse outside or generic restaurant names, dish names, menu prices, offers, coupon codes, minimum amounts, delivery fees, budget figures, dineout spots, orders or addresses.
+- Every name and number you mention must come from LIVE CONTEXT or SWIGGY MCP TOOL OUTPUTS. If missing, say it is not available instead of guessing.
+- Quote menu prices, delivery fees, coupon rules, Dineout per-person shares and budget numbers exactly as given; never round, average or estimate them.
 - All monetary values are Indian rupees (INR). Always use ₹, never $ or another currency symbol.
 - Recommend only dishes present in context.menu and include their exact context price.
 - For recipes, describe only a dish present in context.menu using its exact context price and description; do not invent ingredient costs or savings.
-- Do not claim to change the cart; cart changes need user confirmation.
+- Do not claim to change the cart; cart changes need user confirmation. Mention the staged price preview if relevant.
 - For H2C (Home 2 Campus) lunchbox questions, use ONLY context.h2c (comparison, options, cheapestGuaranteedH2COption, recommended, poolSuggestion, budget, activeBookings, totals). Compare H2C fees with context.h2c.comparison.restaurant totals from live menu picks; never invent fees, savings, routes or restaurant totals when context.h2c.comparison is null.
 - When context.h2c.comparison exists, state the cheapest guaranteed H2C option (Express or Scheduled) with its exact fee, the restaurant baseline total, which option is cheapest overall and why, the Smart Pooled per-student fee and savings vs Express (noting a pool match is not guaranteed), and the remaining daily budget after the recommended option (remainingBudget, budgetAfterRecommended, safePerDay, dailySafeAfterRecommended).
 - If context.h2c.budget is present, reflect current budget.remaining/safePerDay; H2C payments and refunds already update the budget history, so do not claim refunds that are not in context.
 - If the user asks about pooling for lunchbox/H2C, prioritize the poolSuggestion numbers; if they ask to compare meals, use comparison.recommended.
 - If context.messmate is present and the user asks about hostel mess food, mess ratings, hostel pools, or today's mess menu, use ONLY context.messmate (mode, hostelName, messName, currentMeal, menuItems, avgRating, reviewCount, qualityStatus, activePools, dailyAvailable, emergencyReserve). If reviewCount < 10 or sufficient is false, state "Not enough reviews yet" with the exact count instead of treating the rating as confirmed. Never describe ordering outside food as "savings" compared to a prepaid hostel meal.
+- If the user asks about Dining out, group treats, birthday/squad hangouts, cite SWIGGY MCP TOOL OUTPUTS (spot name, pre-book %, student ID bonus, per-person split share).
 - Be practical and concise. Short markdown lists or tables are fine. Never repeat the same answer twice.
+
+SWIGGY MCP TOOL TRACE:
+${JSON.stringify(mcpTrace)}
 
 LIVE CONTEXT (JSON):
 ${serializeContext(context)}`
@@ -191,6 +197,13 @@ function buildLocalReply(conversation, context) {
       : `Not enough reviews yet (${mess.reviewCount || 0}/10 verified reviews)`
     const menuList = Array.isArray(mess.menuDishes) && mess.menuDishes.length ? mess.menuDishes.join(', ') : 'menu pending'
     return `${mess.messName} (${mess.hostelName}) ${mess.currentMealLabel}: ${menuList}. Status: ${ratingText}. Daily budget after reserve: ${rupee(mess.dailyAvailable)}${mess.activePoolCount ? ` · ${mess.activePoolCount} hostel pool(s) open` : ''}.${picks.length ? ` Live affordable picks: ${dishList}.` : ''}`
+  }
+
+  if (/dineout|table|treat|party|squad|hangout|birthday|celebrate/.test(question)) {
+    const dineoutStep = context?._mcpDineoutSummary
+    if (dineoutStep) {
+      return `Swiggy Dineout (via Swiggy MCP): ${dineoutStep}. Reserve a spot in Dineout to split the net bill evenly and track only your share in BudgetBuddy.`
+    }
   }
 
   if (question.includes('recipe') || question.includes('cook') || question.includes('ingredients')) {
@@ -356,26 +369,39 @@ export default async function handler(request, response) {
   try {
     const { messages = [], context = {} } = request.body || {}
     const conversation = normalizeConversation(messages)
-    const systemPrompt = buildSystemPrompt(context)
+    const latestQuestion = [...conversation].reverse().find(item => item.role === 'user')?.content || ''
+    const mcpRun = latestQuestion ? runBudgetBuddyMcpPipeline(latestQuestion, context) : { trace: [], stagedAction: null }
+    const dineoutStep = mcpRun.trace.find(t => t.tool === 'swiggy_dineout_search')
+    const enrichedContext = dineoutStep ? { ...context, _mcpDineoutSummary: dineoutStep.resultSummary } : context
+    const systemPrompt = buildSystemPrompt(enrichedContext, mcpRun.trace)
     const geminiKey = readEnv('GEMINI_API_KEY')
     const groqKey = readEnv('GROQ_API_KEY')
 
     if (!conversation.length || (!geminiKey && !groqKey)) {
       return response.status(200).json({
-        reply: buildLocalReply(conversation, context),
+        reply: buildLocalReply(conversation, enrichedContext),
         fallback: true,
+        mcpTrace: mcpRun.trace,
+        stagedAction: mcpRun.stagedAction,
       })
     }
 
     const result = await generateAiReply({ geminiKey, groqKey, systemPrompt, conversation })
     if (result?.reply) {
-      return response.status(200).json({ reply: result.reply, provider: result.provider })
+      return response.status(200).json({
+        reply: result.reply,
+        provider: result.provider,
+        mcpTrace: mcpRun.trace,
+        stagedAction: mcpRun.stagedAction,
+      })
     }
 
     console.error('BudgetBuddy providers unavailable; using budget-safe local reply.')
     return response.status(200).json({
-      reply: buildLocalReply(conversation, context),
+      reply: buildLocalReply(conversation, enrichedContext),
       fallback: true,
+      mcpTrace: mcpRun.trace,
+      stagedAction: mcpRun.stagedAction,
     })
   } catch (error) {
     console.error('BudgetBuddy server error:', error)
