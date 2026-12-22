@@ -367,8 +367,9 @@ main { min-height: calc(100vh - 80px); }
 .buddy-face { position: absolute; left: 3px; top: 7px; width: 36px; height: 25px; border: 3px solid white; border-radius: 9px; display: flex; align-items: center; justify-content: space-evenly; }
 .buddy-face i { width: 5px; height: 5px; border-radius: 50%; background: white; }
 .buddy-wallet { position: absolute; right: -2px; bottom: -2px; width: 18px; height: 15px; border-radius: 4px; background: #60b246; border: 2px solid white; display: grid; place-items: center; font-size: 9px; font-weight: 900; }
-.budget-buddy-panel { position: fixed; right: 24px; bottom: 96px; z-index: 89; width: 376px; max-width: calc(100% - 28px); max-height: calc(100dvh - 112px); display: flex; flex-direction: column; background: white; border: 1px solid #E9ECEF; border-radius: 16px; box-shadow: 0 16px 42px rgba(29, 29, 31, .16); overflow: hidden; animation: buddySlideUp 200ms cubic-bezier(.22, 1, .36, 1); }
-@keyframes buddySlideUp { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.budget-buddy-backdrop { position: fixed; inset: 0; z-index: 110; background: rgba(17, 24, 39, 0.38); display: flex; justify-content: flex-end; animation: navFadeIn .16s ease; }
+.budget-buddy-panel { position: relative; width: 440px; max-width: 100%; height: 100dvh; display: flex; flex-direction: column; background: white; border-left: 1px solid #E9ECEF; box-shadow: -12px 0 40px rgba(17, 24, 39, .16); overflow: hidden; animation: buddyDrawerIn .24s cubic-bezier(.22, 1, .36, 1); }
+@keyframes buddyDrawerIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
 .buddy-hero-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border-radius: 14px; background: #FFF6F1; border: 1px solid #FFD8C7; margin-bottom: 12px; }
 .buddy-hero-copy { display: grid; gap: 3px; }
 .buddy-hero-copy small { font-size: 11px; font-weight: 700; color: #686B78; text-transform: uppercase; letter-spacing: 0.04em; }
@@ -389,8 +390,8 @@ main { min-height: calc(100vh - 80px); }
 .budget-buddy-title { display: flex; align-items: center; gap: 9px; }.budget-buddy-title > span { font-size: 28px; }.budget-buddy-title div { display: flex; flex-direction: column; }.budget-buddy-title small { opacity: .85; margin-top: 2px; }
 .budget-buddy-title img { width: 46px; height: 46px; object-fit: cover; border-radius: 50%; border: 2px solid rgba(255,255,255,.75); background: white; }
 .budget-buddy-header button { border: 0; background: rgba(255,255,255,.18); color: white; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; }
-.budget-buddy-body { padding: 14px; flex: 1; min-height: 0; overflow-y: auto; }.buddy-message { background: #fff3e7; border-radius: 10px 10px 10px 3px; padding: 12px; color: #3d4152; line-height: 1.45; font-size: 14px; }
-.buddy-prompts { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 10px; }.buddy-prompts button { border: 1px solid #ffd0a8; background: white; color: #c95f10; border-radius: 16px; padding: 7px 9px; font-size: 12px; font-weight: 700; }
+.budget-buddy-body { padding: 16px; flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }.buddy-message { background: #fff3e7; border-radius: 12px; padding: 12px 14px; color: #3d4152; line-height: 1.48; font-size: 14px; flex-shrink: 0; }
+.buddy-prompts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; flex-shrink: 0; }.buddy-prompts button { border: 1px solid #ffd0a8; background: white; color: #c95f10; border-radius: 999px; padding: 7px 11px; font-size: 12.5px; font-weight: 700; }
 .budget-buddy-tabs { height: 46px; flex-shrink: 0; display: grid; grid-template-columns: repeat(5, 1fr); border-bottom: 1px solid #eee; }.budget-buddy-tabs button { border: 0; background: white; color: #686b78; font-size: 11px; font-weight: 700; }.budget-buddy-tabs button.active { color: #fc8019; border-bottom: 2px solid #fc8019; }
 .buddy-planner { display: grid; gap: 10px; }.buddy-period { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }.buddy-period button { height: 36px; border: 1px solid #eee; border-radius: 8px; background: white; }.buddy-period button.active { border-color: #fc8019; background: #fff3e7; color: #c95f10; }
 .buddy-planner label { display: grid; gap: 5px; color: #686b78; font-size: 12px; }.buddy-planner label div { height: 42px; border: 1px solid #ddd; border-radius: 8px; display: flex; align-items: center; padding: 0 10px; }.buddy-planner label span { color: #fc8019; font-weight: 800; }.buddy-planner input { flex: 1; height: 100%; border: 0; outline: 0; padding-left: 6px; }
@@ -433,7 +434,7 @@ main { min-height: calc(100vh - 80px); }
 .buddy-activity-pill.plan { background: #eef3ff; color: #3456b8; }
 .buddy-activity-pill.recipe { background: #f8effa; color: #7a34a6; }
 .buddy-meal-plan div.buddy-plan-row.over-budget b { color: #b25e00; }
-.buddy-conversation { display: grid; gap: 8px; margin-bottom: 10px; }.buddy-turn { max-width: 98%; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.45; }.buddy-turn.user { justify-self: end; max-width: 86%; background: #fff3e7; color: #8a4a16; font-weight: 600; }.buddy-turn.assistant { justify-self: start; width: 100%; background: #f8f9fa; border: 1px solid #eceef2; color: #1d1d1f; }
+.buddy-conversation { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; }.buddy-turn { max-width: 100%; padding: 12px 14px; border-radius: 12px; font-size: 13.5px; line-height: 1.5; flex-shrink: 0; overflow-wrap: break-word; }.buddy-turn.user { align-self: flex-end; max-width: 82%; background: #fff3e7; color: #8a4a16; font-weight: 600; }.buddy-turn.assistant { align-self: stretch; width: 100%; background: #f8f9fa; border: 1px solid #eceef2; color: #1d1d1f; }
 .buddy-loading { min-height: 54px; display: flex; align-items: center; gap: 5px; background: #f4f5f7; border-radius: 10px; padding: 10px; }.buddy-loading span { width: 7px; height: 7px; border-radius: 50%; background: #fc8019; animation: buddy-thinking .6s infinite alternate; }.buddy-loading span:nth-child(2) { animation-delay: .12s; }.buddy-loading span:nth-child(3) { animation-delay: .24s; }.buddy-loading b { color: #686b78; font-size: 12px; margin-left: 4px; }.buddy-chat-error { color: #d64545; font-size: 12px; margin-top: 8px; }
 @keyframes buddy-thinking { from { transform: translateY(3px); opacity: .45; } to { transform: translateY(-3px); opacity: 1; } }
 @keyframes coin-toss-arc {
@@ -556,7 +557,7 @@ main { min-height: calc(100vh - 80px); }
   .detail-page { padding-bottom: 90px; }
   .cart-drawer { width: 100%; }
   .budget-buddy-fab { right: 14px; bottom: 82px; }
-  .budget-buddy-panel { right: 14px; bottom: 158px; }
+  .budget-buddy-panel { width: 100%; }
 }
 
 @media (max-width: 560px) {

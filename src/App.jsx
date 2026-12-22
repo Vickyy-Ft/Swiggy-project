@@ -3089,7 +3089,8 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
   return (
     <>
       {open && (
-        <aside className="budget-buddy-panel" aria-label="Swiggy BudgetBuddy">
+        <div className="budget-buddy-backdrop" onClick={onToggle}>
+        <aside className="budget-buddy-panel" aria-label="Swiggy BudgetBuddy" onClick={event => event.stopPropagation()}>
           <div className="budget-buddy-header">
             <div className="budget-buddy-title"><img src="/budget-logo.png" alt="BudgetBuddy" /><div><b>BudgetBuddy</b><small>Smart saving assistant</small></div></div>
             <button onClick={onToggle} aria-label="Close BudgetBuddy"><X size={18} /></button>
@@ -3369,6 +3370,7 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
             <button disabled={loading} onClick={() => sendMessage()} aria-label="Send message">{loading ? '...' : '→'}</button>
           </div>
         </aside>
+        </div>
       )}
       <button
         className={`budget-buddy-fab ${open ? 'open' : ''} ${logoSpinning ? 'tossing' : ''}`}
@@ -3378,7 +3380,11 @@ function BudgetBuddy({ open, onToggle, cartTotal, budget, setBudget, cart, order
             window.requestAnimationFrame(() => setLogoSpinning(true))
           })
           window.setTimeout(() => setLogoSpinning(false), 950)
-          onToggle()
+          if (!open) {
+            window.setTimeout(() => onToggle(), 180)
+          } else {
+            onToggle()
+          }
         }}
         aria-label={open ? 'Close Swiggy BudgetBuddy' : 'Open Swiggy BudgetBuddy'}
         title="Swiggy BudgetBuddy"
